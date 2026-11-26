@@ -56,9 +56,7 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
 - CircuitPython
 - TBD
 
-## AI Usage
-
-This project is written by humans the old fashioned way. LLMs are utilized primarily as a search engine in the style of Stack Overflow, but any purely AI generated code will be listed below:
+## Generative AI Artifacts
 
 - Claude Sonnet 4.5
   - Documentation in the [doc/ai_generated](doc/ai_generated) folder
