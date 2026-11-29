@@ -1,5 +1,6 @@
+import time
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any, Deque, Generic, List, Optional, TypeVar
 
 T = TypeVar('T')
@@ -37,7 +38,7 @@ class LiveCache(Generic[T]):
     def _cleanup(self) -> None:
         """Remove items outside of the time window"""
 
-        cutoff_timestamp = (datetime.now() - self.time_window_minutes).timestamp()
+        cutoff_timestamp = time.time() * 1000 - self.time_window_minutes.total_seconds() * 1000
         while self._items and getattr(self._items[0], self.timestamp_attr) < cutoff_timestamp:
             self._items.popleft()    
 
