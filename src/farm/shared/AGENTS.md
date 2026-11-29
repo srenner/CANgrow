@@ -23,8 +23,7 @@ TypeScript client.
 ## Known landmines
 
 - `models/base_table.py` mixes seconds and milliseconds in `updated_at`.
-- `live_cache.py` compares millisecond timestamps to a seconds cutoff, so entries
-  never expire.
+- `live_cache.py` prunes on item timestamps, which must be epoch milliseconds.
 - `models/environment.py` makes `environment_profile_id` required in
   `EnvironmentPatch`.
 
