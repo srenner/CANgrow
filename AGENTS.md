@@ -34,7 +34,6 @@ from code are not implemented. Verify before extending.
 - Live history exists only in an in-memory cache; DB history tables are empty.
 - The web app hardcodes `localhost` for HTTP and WebSocket.
 - ESLint has existing errors.
-- The API and service have no dependency manifest yet.
 
 ## Toolchain
 
@@ -54,15 +53,25 @@ npm run build
 npm run openapi-ts
 ```
 
-Backend packaging is being introduced. Target command once a `pyproject.toml`
-exists:
+The Python packages form a uv workspace rooted at `pyproject.toml`, with members
+`src/farm/shared`, `src/farm/api`, and `src/farm/service`. One `uv.lock` and one
+`.venv` at the repo root serve all three. `shared` is an installable library;
+`api` and `service` are applications (`package = false`) that depend on it
+through the workspace.
+
+Run from the repo root:
+
+```bash
+uv sync          # install or refresh the workspace environment
+uv lock          # after changing any member's dependencies
+```
+
+Run the API:
 
 ```bash
 cd src/farm/api
 uv run uvicorn main:app --reload --port 8000
 ```
-
-Update this file when the backend manifest lands.
 
 ## Ask before acting
 

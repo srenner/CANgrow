@@ -1,0 +1,13 @@
+[project]
+name = "cangrow-service"
+version = "0.1.0"
+description = "CAN bus bridge service for the CANgrow farm node"
+requires-python = ">=3.13"
+dependencies = [
+    "python-can>=4.3.0",
+    "requests>=2.31.0",
+]
+
+[tool.uv]
+# Application, not a library: install dependencies only, never the project itself.
+package = false

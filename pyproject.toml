@@ -1,0 +1,6 @@
+[tool.uv.workspace]
+members = [
+    "src/farm/api",
+    "src/farm/service",
+    "src/farm/shared",
+]
