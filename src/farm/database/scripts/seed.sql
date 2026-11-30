@@ -4,7 +4,7 @@ INSERT INTO environmentprofile (
 	is_active,  
 	name, 
 	descr
-) VALUES (1777245895, 1777245895, 1, 'Growth Stage', '18h daylight');
+) VALUES (1777245895000, 1777245895000, 1, 'Growth Stage', '18h daylight');
 
 INSERT INTO environment (
     created_at,
@@ -15,4 +15,4 @@ INSERT INTO environment (
     descr,
     environment_profile_id,
     sort_order
-) VALUES (1777245895, 1777245895, 1, 'can01', 'Primary Tent', 'Indoor grow tent', 1, 1);
+) VALUES (1777245895000, 1777245895000, 1, 'can01', 'Primary Tent', 'Indoor grow tent', 1, 1);
