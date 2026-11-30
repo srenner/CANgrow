@@ -8,7 +8,7 @@ class BaseTable(SQLModel, table=False):
 
     created_at: int = Field(default_factory=lambda: int(time.time() * 1000))
     updated_at: int = Field(
-        default_factory=lambda: int(time.time()),
+        default_factory=lambda: int(time.time() * 1000),
         sa_column_kwargs={"onupdate": lambda: int(time.time() * 1000)}
     )
     is_active: bool = Field(default=True)
