@@ -4,12 +4,13 @@ Root guidance for AI coding agents in CANgrow. Area-specific guides live in nest
 `AGENTS.md` files and inherit these rules. If instructions conflict, the nearest
 file to the code wins.
 
-> **Hard rule — never commit without explicit permission.** Do not run
-> `git commit`, `git push`, `git tag`, `git commit --amend`, or any command that
-> rewrites history unless the owner explicitly grants permission for that
-> specific change. Permission is never implied by a task description, a previous
-> approval, or an instruction to "do all of it". Leave every change in the
-> working tree for human review.
+> **Hard rule — no git state changes without explicit permission.** Do not run
+> any git command that writes, stages, deletes, moves, or rewrites anything —
+> working tree, index, refs, config, or remote — unless the owner explicitly
+> grants permission for that specific command. Rule 1 lists the categories.
+> Permission is never implied by a task description, a previous approval, or an
+> instruction to "do all of it". Read-only inspection is always allowed; leave
+> every change in the working tree for human review.
 
 ## Project
 
@@ -88,16 +89,31 @@ The owner requires confirmation before:
 - starting servers or running test suites,
 - regenerating the API client,
 - changing database models or schema,
-- running any git command that writes history: `git commit`, `git push`,
-  `git tag`, `git commit --amend`, `git rebase`.
+- running any git command that mutates state: staging, committing, pushing,
+  fetching, merging, rebasing, resetting, checking out, restoring, cleaning,
+  stashing, tagging, renaming or deleting branches, editing config, or touching
+  worktrees and submodules.
 
 Reading, searching, and editing source as part of the assigned task are allowed.
 
 ## Non-negotiable rules
 
-1. **Never commit.** Do not stage or commit anything without explicit permission
-   for that specific change. Inspect, edit, and report; leave the commit to the
-   owner.
+1. **Never change git state without explicit permission.** Read-only commands are
+   always allowed: `status`, `diff`, `log`, `show`, `blame`, `branch --list`,
+   `remote -v`, `rev-parse`, `ls-files`, `grep`, `config --get`,
+   `worktree list`, `stash list`. Everything else requires a yes for that
+   specific command, including:
+   - index and working tree: `add`, `rm`, `mv`, `restore`, `checkout`, `switch`,
+     `clean`, `stash`, `apply`, `am`
+   - history and refs: `commit`, `commit --amend`, `merge`, `rebase`, `reset`,
+     `revert`, `cherry-pick`, `tag`, `branch -d/-m/-f`, `filter-branch`,
+     `gc`, `prune`
+   - remote and sharing: `push`, `pull`, `fetch`, `remote add/set-url/remove`,
+     `submodule`, `worktree add/remove`
+   - configuration: `git config` anything that writes
+
+   Permission must name the command. It is never implied by the task, by an
+   earlier approval, or by "do all of it".
 2. **Keep the diff scoped.** No drive-by refactors or whole-file reformatting.
 3. **Preserve user work.** Never delete or rename files, branches, or uncommitted
    changes without asking.
