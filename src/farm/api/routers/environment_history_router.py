@@ -22,14 +22,9 @@ def get_latest_environment_history(environmentId: int, session = Depends(get_ses
                                        .where(EnvironmentHistory.environment_id == environmentId)
                                        .order_by(EnvironmentHistory.datetime.desc())
                                        .limit(1)).one_or_none()
-    
-    print(f"Result type: {type(environment_history)}")
-    print(f"Result value: {environment_history}")
-    print(f"Is tuple: {isinstance(environment_history, tuple)}")
-
 
     if not environment_history:
-        raise HTTPException(status_code=204)
+        raise HTTPException(status_code=404, detail="Environment history not found")
     return environment_history
 
 @router.post("", response_model=EnvironmentHistoryPublic, operation_id="createEnvironmentHistory")
