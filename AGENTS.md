@@ -4,6 +4,13 @@ Root guidance for AI coding agents in CANgrow. Area-specific guides live in nest
 `AGENTS.md` files and inherit these rules. If instructions conflict, the nearest
 file to the code wins.
 
+> **Hard rule — never commit without explicit permission.** Do not run
+> `git commit`, `git push`, `git tag`, `git commit --amend`, or any command that
+> rewrites history unless the owner explicitly grants permission for that
+> specific change. Permission is never implied by a task description, a previous
+> approval, or an instruction to "do all of it". Leave every change in the
+> working tree for human review.
+
 ## Project
 
 CANgrow is a modular indoor-gardening system on a CAN bus:
@@ -81,18 +88,21 @@ The owner requires confirmation before:
 - starting servers or running test suites,
 - regenerating the API client,
 - changing database models or schema,
-- creating git commits.
+- running any git command that writes history: `git commit`, `git push`,
+  `git tag`, `git commit --amend`, `git rebase`.
 
 Reading, searching, and editing source as part of the assigned task are allowed.
 
 ## Non-negotiable rules
 
-1. **No commits.** Leave changes in the working tree for human review.
+1. **Never commit.** Do not stage or commit anything without explicit permission
+   for that specific change. Inspect, edit, and report; leave the commit to the
+   owner.
 2. **Keep the diff scoped.** No drive-by refactors or whole-file reformatting.
 3. **Preserve user work.** Never delete or rename files, branches, or uncommitted
    changes without asking.
-4. **Never commit** `.venv/`, `node_modules/`, `dist/`, `*.db`, `__pycache__/`,
-   secrets, or build output.
+4. **Never stage or commit** `.venv/`, `node_modules/`, `dist/`, `*.db`,
+   `__pycache__/`, secrets, or build output.
 5. **Never hand-edit generated code** under `src/farm/web/src/api/**`.
 6. **Canonical time is epoch milliseconds** in the database and API. Convert to
    seconds only at the uPlot boundary.
