@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { useDateFormatter } from '@/composables/useDateFormatter';
-    const props = defineProps(['record']);
+    defineProps(['record']);
     const { formatDate } = useDateFormatter();
 
     // get environment history
@@ -17,10 +17,6 @@
     */
 
     // use the history record datetime instead
-    const now = new Date(1767408837 * 1000).toLocaleString();
-
-
-
 </script>
 
 <template>
@@ -29,9 +25,9 @@
         <br>
         heat: {{ record.heat_status }}
         <br>
-        temp: {{ record.temperature.toFixed(1) }}
+        temp: {{ record.temperature != null ? record.temperature.toFixed(1) : '—' }}
         <br>
-        humid: {{ record.humidity.toFixed(1) }}
+        humid: {{ record.humidity != null ? record.humidity.toFixed(1) : '—' }}
         <br>
         as of {{ formatDate(record.datetime) }}
     </div>

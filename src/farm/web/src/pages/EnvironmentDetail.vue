@@ -1,9 +1,8 @@
 <script setup lang="ts">
     import { useRoute } from 'vue-router';
-    import { ref, onMounted, computed } from 'vue'
+    import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
     import { type EnvironmentHistoryPublic, type EnvironmentProfilePublic, type EnvironmentPublic } from '@/api/types.gen';
     import {    Environment as EnvironmentService, 
-                EnvironmentHistory as EnvironmentHistoryService,
                 EnvironmentProfile as EnvironmentProfileService,
                 Live as LiveService } from '@/api/sdk.gen';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
@@ -32,23 +31,24 @@
         return [timestamps, temps];
     });
 
+    let socket: WebSocket | null = null;
+
     onMounted(() => {
         loadEnvironment();
-        const ws = new WebSocket('ws://localhost:8000/live/ws/environment-history/' + id.value);
-        ws.onopen = () => {
-            console.log('WebSocket connected');
-        };
-        ws.onmessage = (event) => {
-            let msgObject = JSON.parse(event.data);
+        socket = new WebSocket('ws://localhost:8000/live/ws/environment-history/' + id.value);
+        socket.onmessage = (event) => {
+            const msgObject = JSON.parse(event.data);
             environmentHistoryLatest.value = msgObject;
             liveTemps.add(msgObject);
         };
-        ws.onerror = (error) => {
+        socket.onerror = (error) => {
             console.error('WebSocket error:', error);
         };
-        ws.onclose = (event) => {
-            console.log('WebSocket closed:', event.code, event.reason);
-        };
+    });
+
+    onBeforeUnmount(() => {
+        socket?.close();
+        socket = null;
     });
 
     async function loadEnvironment() {
@@ -58,27 +58,31 @@
             const { data } = await EnvironmentService.getEnvironment({ path: { id: id.value } });            
             environment.value = data;
         }
-        catch(err: any) {
-            error.value = err.message || 'Error loading environment ' + id;
+        catch (err) {
+            error.value = err instanceof Error ? err.message : 'Error loading environment ' + id.value;
         }
         finally {
             loading.value = false;
-            if(environment.value?.environment_profile_id !== null) {
-                await Promise.all([loadActiveProfile(), loadHistoryCacheFromServer()]);
+            if (environment.value) {
+                if (environment.value.environment_profile_id != null) {
+                    await loadActiveProfile();
+                }
+                // Live history is keyed by environment, not profile.
+                await loadHistoryCacheFromServer();
             }
         }
     }
 
     async function loadActiveProfile() {
+        const profileId = environment.value?.environment_profile_id;
+        if (profileId == null) return;
+
         try {
-            const { data } = await EnvironmentProfileService.getEnvironmentProfile({ path: { id: environment.value?.environment_profile_id! } });
+            const { data } = await EnvironmentProfileService.getEnvironmentProfile({ path: { id: profileId } });
             environmentProfile.value = data;
         }
-        catch(err: any) {
+        catch (err) {
             console.error(err);
-        }
-        finally {
-            // 
         }
     }
 
@@ -92,30 +96,8 @@
                 data.forEach((record) => liveTemps.add(record));
             }
         }
-        catch(err: any) {
-            //
+        catch (err) {
             console.error(err);
-        }
-        finally {
-            //
-        }
-    }
-
-    /**
-     * Loads the most recent EnvironmentHistory record
-     * @deprecated Use `loadHistoryCacheFromServer()` instead
-     */
-    async function loadLatestHistory() {
-        try {
-            const { data } = await EnvironmentHistoryService.getLatestEnvironmentHistory({path: { environmentId: id.value }})
-            environmentHistoryLatest.value = data;
-        }
-        catch(err: any) {
-            //
-            console.error(err);
-        }
-        finally {
-            //
         }
     }
 
@@ -150,9 +132,6 @@
         </div>
         <div>
             <LiveChart :data="liveTempAlignedData" :opts="opts"></LiveChart>
-        </div>
-        <div class="hidden">
-            {{ environmentHistoryLatest }}
         </div>
     </div>
     

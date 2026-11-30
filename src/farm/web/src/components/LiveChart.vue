@@ -11,10 +11,16 @@
     const chart = ref<HTMLDivElement>();
     let plot : uPlot | null = null;
 
+    /** Convert the canonical millisecond x-axis to the seconds uPlot expects. */
+    function toChartData(data: AlignedData): AlignedData {
+        const [x, ...series] = data;
+        return [Array.from(x, (t) => t / 1000), ...series] as AlignedData;
+    }
+
     // ### LIFECYCLE #######
 
     onMounted(() => {
-        plot = new uPlot(props.opts, props.data, chart.value);        
+        plot = new uPlot(props.opts, toChartData(props.data), chart.value);        
     });
 
     onBeforeUnmount(() => {
@@ -27,8 +33,7 @@
 
     watch(() => [props.data, props.opts], () => {
         plot?.destroy();
-        const processedData: any[] = [[...props.data[0].map(t => t / 1000)], props.data[1]];
-        plot = new uPlot(props.opts, processedData, chart.value);
+        plot = new uPlot(props.opts, toChartData(props.data), chart.value);
     }, { deep: true })
 
     // ### END WATCHERS ###

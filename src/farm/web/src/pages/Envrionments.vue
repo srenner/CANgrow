@@ -24,8 +24,8 @@
                 console.log(response);
             }
         }
-        catch {
-
+        catch (err) {
+            error.value = err instanceof Error ? err.message : 'Failed to load environments';
         }
         finally {
             loading.value = false;
