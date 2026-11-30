@@ -29,7 +29,7 @@ class EnvironmentPatch(SQLModel):
     can_id: str | None = Field(default=None)
     name: str | None = Field(default=None)
     descr: str = Field(default="")
-    environment_profile_id: int | None
+    environment_profile_id: int | None = Field(default=None)
     sort_order: int | None = Field(default=None)
     is_active: bool | None = Field(default=None)
 
