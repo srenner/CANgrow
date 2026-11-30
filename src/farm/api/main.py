@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI
 from sqlmodel import SQLModel, create_engine
 from contextlib import asynccontextmanager
@@ -11,6 +13,8 @@ from shared.config import Settings
 from fastapi.middleware.cors import CORSMiddleware
 
 
+logger = logging.getLogger(__name__)
+
 settings = Settings()
 engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
 
@@ -21,7 +25,7 @@ def create_db_and_tables():
 async def lifespan(app: FastAPI):
     create_db_and_tables()
     yield
-    print("Shutdown at " )
+    logger.info("Shutdown complete")
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(environment_router)
