@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import List
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
@@ -15,7 +16,13 @@ environment_history_cache = LiveCache[EnvironmentHistory](
     group_id_attr=EnvironmentHistory.environment_id.key, 
     time_window_minutes=15)
 
-ws_connections: dict[int, WebSocket] = {}
+ws_connections: dict[int, set[WebSocket]] = {}
+_environment_broadcast_locks: dict[int, asyncio.Lock] = {}
+
+
+def _get_environment_broadcast_lock(environment_id: int) -> asyncio.Lock:
+    """Gets the lock used to send broadcasts to one environment at a time."""
+    return _environment_broadcast_locks.setdefault(environment_id, asyncio.Lock())
 
 settings = Settings()
 engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
@@ -44,26 +51,44 @@ def get_live_environment_history_by_group(environmentId: int):
 @router.websocket("/ws/environment-history/{environmentId}")
 async def environment_history_ws(websocket: WebSocket, environmentId: int):
     await websocket.accept()
-    ws_connections[environmentId] = websocket
+    connections = ws_connections.setdefault(environmentId, set())
+    connections.add(websocket)
+    logger.info("Live socket connected for environment %s (%d open)", environmentId, len(connections))
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        ws_connections.pop(environmentId, None)
+        pass
+    finally:
+        connections.discard(websocket)
+        if not connections:
+            ws_connections.pop(environmentId, None)
+            _environment_broadcast_locks.pop(environmentId, None)
+        logger.info("Live socket closed for environment %s (%d open)", environmentId, len(connections))
 
 @router.post("/environment-history", response_model=int, operation_id="createLiveEnvironmentHistory")
 async def post_live_environment_history(*, environment_history: EnvironmentHistoryCreate):
     validated_environment_history = EnvironmentHistory.model_validate(environment_history)
     environment_history_cache.add(validated_environment_history)
 
-    disconnected = []
-    for env_id, connection in ws_connections.items():
-        try:
-              await connection.send_json(validated_environment_history.model_dump())
-        except:
-            disconnected.append(env_id)
-    for env_id in disconnected:
-         ws_connections.pop(env_id, None)
-         pass
+    environment_id = validated_environment_history.environment_id
+    payload = validated_environment_history.model_dump()
+
+    if environment_id is not None:
+        connections = ws_connections.get(environment_id)
+        if connections:
+            stale: list[WebSocket] = []
+            async with _get_environment_broadcast_lock(environment_id):
+                for connection in list(connections):
+                    try:
+                        await connection.send_json(payload)
+                    except Exception:
+                        logger.warning("Dropping live socket for environment %s", environment_id, exc_info=True)
+                        stale.append(connection)
+                for connection in stale:
+                    connections.discard(connection)
+                if not connections:
+                    ws_connections.pop(environment_id, None)
+                    _environment_broadcast_locks.pop(environment_id, None)
 
     return len(environment_history_cache.items)
