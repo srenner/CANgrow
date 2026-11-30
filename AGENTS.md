@@ -38,7 +38,7 @@ from code are not implemented. Verify before extending.
 
 ## Toolchain
 
-- **Python**: `uv`, minimum 3.12. Do not create a new ad-hoc venv.
+- **Python**: `uv`, minimum 3.13 (pinned in `.python-version`). Do not create a new ad-hoc venv.
 - **Frontend**: `npm` (Node 20.19+ or 22.12+).
 - **Database**: SQLite via SQLModel `create_all`. No Alembic yet.
 
