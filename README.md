@@ -62,3 +62,109 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
   - Documentation in the [doc/ai_generated](doc/ai_generated) folder
   - 3D print designs in the [3dprint/ai_generated](3dprint/ai_generated/) folder
   - SVG images in the Vuejs assets/ai folder
+
+## Runbook
+
+### Prerequisites
+
+- **uv** — manages Python and the backend workspace (Python 3.13). The version is
+  pinned in `.python-version`.
+- **Node** 20.19+ or 22.12+ for the web UI.
+- Raspberry Pi + PiCAN hardware is **not** required for software work; the CAN
+  service currently emits mock readings.
+
+### First-time setup
+
+```bash
+git clone git@github.com:srenner/CANgrow.git
+cd CANgrow
+uv sync                          # Python workspace: shared, api, service
+cd src/farm/web && npm ci        # web dependencies
+```
+
+`uv sync` creates **one** virtualenv at the repo root (`.venv`). Do not create
+per-package venvs.
+
+### Start the stack (three terminals)
+
+**1. API**
+
+```bash
+cd src/farm/api
+uv run uvicorn main:app --reload --port 8000
+```
+
+Serves <http://localhost:8000>; interactive docs at <http://localhost:8000/docs>.
+
+**2. CAN service (mock data)**
+
+```bash
+cd src/farm/service
+uv run python service.py
+```
+
+While `test_mode` is `True` (`service.py:12`) it POSTs a fake reading to
+`/live/environment-history` every 0.2 s. No CAN traffic is read or written yet.
+
+**3. Web UI**
+
+```bash
+cd src/farm/web
+npm run dev
+```
+
+Serves <http://localhost:5173>. It talks to the API at `localhost:8000` and
+`ws://localhost:8000` (currently hardcoded).
+
+### Python workspace
+
+The repo is a uv workspace rooted at `pyproject.toml` with three members:
+`src/farm/shared` (installable library), `src/farm/api` and
+`src/farm/service` (applications). One `uv.lock` and one `.venv` at the root
+serve all three.
+
+```bash
+uv sync                                    # install / refresh the environment
+uv lock                                    # after changing any member's deps
+uv add --package cangrow-api <package>     # add a dependency to the API
+uv add --package cangrow-service <package> # add a dependency to the service
+```
+
+### Database
+
+- SQLite file: `src/farm/database/cangrow.db` (path from `shared.config.Settings`,
+  relative to the API's working directory).
+- Schema is created by `SQLModel.metadata.create_all` on API startup. There are no
+  migrations.
+- **Changing a model may require a reset.** Back the file up first, then delete it
+  and let the API recreate it on next start.
+- History tables are never written yet. Live data lives only in the in-memory cache
+  and is lost when the API restarts.
+
+### Smoke checks
+
+```bash
+cd src/farm/api     && uv run python -c "import main"
+cd src/farm/service && uv run python -c "import can, requests, shared"
+cd src/farm/web     && npm run type-check && npm run lint && npm run test:unit -- --run
+```
+
+There is no Python test suite and no Python linter configured yet.
+
+### Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `No interpreter found for Python 3.13` | Python downloads are set to manual: `uv python install 3.13` |
+| `ModuleNotFoundError: No module named 'shared'` | Run `uv sync` at the repo root; `shared` is installed by the workspace, not by a separate pip install |
+| Web UI can't reach the API | Both are hardcoded to `localhost`. Check ports 8000/5173 and the CORS origins in `api/main.py` |
+| Need a clean database | Stop the API, move `cangrow.db` aside, restart; `create_all` recreates it |
+| Weird import error from `models_deprecated.py` | That module has a broken import and is unused. Ignore or delete it |
+
+### Hardware and safety
+
+- There is **no CAN implementation** yet: node firmware is a stub loop and the
+  service sends mock data.
+- Relays control lights, heaters, and the water valve. Treat control changes as
+  fail-safe: valve closed, bounded schedules, heaters never left on indefinitely.
+
