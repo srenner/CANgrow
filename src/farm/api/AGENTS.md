@@ -44,7 +44,6 @@ settings live in `src/farm/shared`; read that guide before changing the contract
 - `shared/models/base_table.py` mixes seconds and milliseconds in `updated_at`.
 - `shared/models/environment.py` makes `environment_profile_id` required in
   `EnvironmentPatch`.
-- `routers/live_router.py` broadcasts every environment's data to every client.
 - `models_deprecated.py` has a broken import; do not use or extend it.
 
 ## Verify
