@@ -28,7 +28,6 @@ from code are not implemented. Verify before extending.
 ## Read first
 
 1. `README.md`
-2. `doc/Project Plan.md`
 3. The nearest `AGENTS.md`:
    - `src/farm/api/AGENTS.md`
    - `src/farm/shared/AGENTS.md`

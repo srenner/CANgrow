@@ -56,6 +56,10 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
 - CircuitPython
 - TBD
 
+## Generative AI Coding
+
+- See AGENTS.md. Human contributors are expected to fully understand their code.
+
 ## Generative AI Artifacts
 
 - Claude Sonnet 4.5
@@ -63,7 +67,7 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
   - 3D print designs in the [3dprint/ai_generated](3dprint/ai_generated/) folder
   - SVG images in the Vuejs assets/ai folder
 
-## Runbook
+## Getting Started
 
 ### Prerequisites
 
