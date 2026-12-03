@@ -1,22 +1,19 @@
 import logging
 
 from fastapi import FastAPI
-from sqlmodel import SQLModel, create_engine
+from sqlmodel import SQLModel
 from contextlib import asynccontextmanager
+from database import engine
 from routers.environment_router import router as environment_router
 from routers.environment_history_router import router as environment_history_router
 from routers.environment_profile_router import router as environment_profile_router
 from routers.environment_target_router import router as environment_target_router
 from routers.plant_router import router as plant_router
 from routers.live_router import router as live_router
-from shared.config import Settings
 from fastapi.middleware.cors import CORSMiddleware
 
 
 logger = logging.getLogger(__name__)
-
-settings = Settings()
-engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
 
 def create_db_and_tables():
     SQLModel.metadata.create_all(engine)

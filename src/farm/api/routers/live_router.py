@@ -3,9 +3,7 @@ import logging
 from typing import List
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
-from sqlalchemy import create_engine
-from sqlmodel import Session
-from shared.config import Settings
+from database import get_session  # noqa: F401  shared session dependency for future persistence
 from shared.live_cache import LiveCache
 from shared.models.environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic
 
@@ -24,19 +22,12 @@ def _get_environment_broadcast_lock(environment_id: int) -> asyncio.Lock:
     """Gets the lock used to send broadcasts to one environment at a time."""
     return _environment_broadcast_locks.setdefault(environment_id, asyncio.Lock())
 
-settings = Settings()
-engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
-
-def get_session():
-    with Session(engine) as session:
-        yield session
-
 router = APIRouter(
     prefix="/live",
     tags=["live"]
 )
 
-@router.get("/environment-history", response_model=List[dict])
+@router.get("/environment-history", response_model=List[EnvironmentHistoryPublic])
 def get_live_environment_history():
     return jsonable_encoder(environment_history_cache.items)
 
