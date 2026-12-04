@@ -63,7 +63,6 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
 ## Generative AI Artifacts
 
 - Claude Sonnet 4.5
-  - Documentation in the [doc/ai_generated](doc/ai_generated) folder
   - 3D print designs in the [3dprint/ai_generated](3dprint/ai_generated/) folder
   - SVG images in the Vuejs assets/ai folder
 
