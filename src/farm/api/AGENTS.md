@@ -41,10 +41,12 @@ settings live in `src/farm/shared`; read that guide before changing the contract
 
 - `shared/live_cache.py` prunes on item timestamps, which must be epoch
   milliseconds.
-- `shared/models/base_table.py` mixes seconds and milliseconds in `updated_at`.
-- `shared/models/environment.py` makes `environment_profile_id` required in
-  `EnvironmentPatch`.
-- `models_deprecated.py` has a broken import; do not use or extend it.
+- `shared/models/environment.py` has no `environment_profile_id` in
+  `EnvironmentCreate`, so a new Environment must be PATCHed to get a profile.
+- `shared/models/environment_target.py` types `environment_profile_id` as non-null
+  but defaults it to `None`.
+- `EnvironmentProfilePatch` and `EnvironmentTarget` lack an all-optional Patch
+  schema; `Plant` and `Crop` have no Patch schema at all.
 
 ## Verify
 

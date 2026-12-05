@@ -1,4 +1,5 @@
 from sqlmodel import Session, create_engine
+import shared.models  # noqa: F401  register table models with SQLModel.metadata
 from shared.config import Settings
 
 settings = Settings()

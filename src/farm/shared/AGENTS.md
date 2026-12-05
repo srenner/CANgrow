@@ -22,10 +22,13 @@ TypeScript client.
 
 ## Known landmines
 
-- `models/base_table.py` mixes seconds and milliseconds in `updated_at`.
 - `live_cache.py` prunes on item timestamps, which must be epoch milliseconds.
-- `models/environment.py` makes `environment_profile_id` required in
-  `EnvironmentPatch`.
+- `models/environment.py` has no `environment_profile_id` in `EnvironmentCreate`,
+  so a new Environment must be PATCHed to get a profile.
+- `models/environment_target.py` types `environment_profile_id` as non-null but
+  defaults it to `None`.
+- `EnvironmentProfilePatch` and `EnvironmentTarget` lack an all-optional Patch
+  schema; `Plant` and `Crop` have no Patch schema at all.
 
 ## Time
 
