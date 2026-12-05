@@ -1,16 +1,9 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlmodel import Session, create_engine
-from shared.config import Settings
+from sqlmodel import Session
+from database import get_session
 from shared import EnvironmentProfile, EnvironmentProfileCreate, EnvironmentProfilePatch, EnvironmentProfilePublic
-
-settings = Settings()
-engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
-
-def get_session():
-    with Session(engine) as session:
-        yield session
 
 router = APIRouter(
     prefix="/environment-profile",
@@ -18,7 +11,7 @@ router = APIRouter(
 )
 
 @router.get("", response_model=List[EnvironmentProfilePublic], operation_id="listEnvironmentProfiles")
-def get_environment_profiles(*, session = Depends(get_session)):
+def get_environment_profiles(*, session: Session = Depends(get_session)):
     environment_profiles = session.exec(select(EnvironmentProfile)
                                         .where(EnvironmentProfile.is_active == True)).scalars().all()
     return environment_profiles

@@ -1,16 +1,9 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select # todo - move to sqlmodel import?
-from sqlmodel import Session, create_engine
-from shared.config import Settings
+from sqlmodel import Session
+from database import get_session
 from shared import Environment, EnvironmentPublic, EnvironmentCreate, EnvironmentPatch
-
-settings = Settings()
-engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
-
-def get_session():
-    with Session(engine) as session:
-        yield session
 
 router = APIRouter(
     prefix="/environment",
@@ -18,7 +11,7 @@ router = APIRouter(
 )
 
 @router.get("", response_model=List[EnvironmentPublic], operation_id="listEnvironments")
-def get_environments(*, session = Depends(get_session)):
+def get_environments(*, session: Session = Depends(get_session)):
     environments = session.exec(select(Environment)
                                 .where(Environment.is_active == True)).scalars().all()
     return environments

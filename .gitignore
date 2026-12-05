@@ -1,3 +1,4 @@
 *.pyc
 src/farm/database/cangrow*.db
 .vscode/*
+doc/private/*

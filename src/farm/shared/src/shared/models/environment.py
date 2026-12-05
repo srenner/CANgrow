@@ -11,7 +11,7 @@ class Environment(BaseTable, table=True):
     can_id: str = Field(index=True)
     name: str
     descr: str | None
-    environment_profile_id: int | None = Field(foreign_key="environmentprofile.id")
+    environment_profile_id: int | None = Field(default=None, foreign_key="environmentprofile.id")
     sort_order: int = Field(default=0)
     model_config = {"from_attributes": True}
 

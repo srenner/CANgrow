@@ -1,15 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import create_engine
 from sqlmodel import Session, select
-from shared.config import Settings
+from database import get_session
 from shared.models.environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic
-
-settings = Settings()
-engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
-
-def get_session():
-    with Session(engine) as session:
-        yield session
 
 router = APIRouter(
     prefix="/environment-history",
@@ -17,7 +9,7 @@ router = APIRouter(
 )
 
 @router.get("/latest/{environmentId}", response_model=EnvironmentHistoryPublic, operation_id="getLatestEnvironmentHistory")
-def get_latest_environment_history(environmentId: int, session = Depends(get_session)):
+def get_latest_environment_history(*, environmentId: int, session: Session = Depends(get_session)):
     environment_history = session.exec(select(EnvironmentHistory)
                                        .where(EnvironmentHistory.environment_id == environmentId)
                                        .order_by(EnvironmentHistory.datetime.desc())

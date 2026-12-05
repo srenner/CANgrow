@@ -1,16 +1,8 @@
 from typing import List
 from fastapi import APIRouter, Depends
-from sqlalchemy import create_engine
 from sqlmodel import Session, select
-from shared.config import Settings
+from database import get_session
 from shared.models.environment_target import EnvironmentTarget, EnvironmentTargetCreate, EnvironmentTargetPublic
-
-settings = Settings()
-engine = create_engine(settings.DATABASE_URL, echo=True, connect_args=settings.CONNECT_ARGS)
-
-def get_session():
-    with Session(engine) as session:
-        yield session
 
 router = APIRouter(
     prefix="/environment-target",
@@ -18,7 +10,7 @@ router = APIRouter(
 )
 
 @router.get("/{environmentProfileId}", response_model=List[EnvironmentTargetPublic], operation_id="getEnvironmentTargetsForProfile")
-def get_environment_targets(*, session = Depends(get_session), environmentProfileId: int):
+def get_environment_targets(*, session: Session = Depends(get_session), environmentProfileId: int):
     environment_targets = session.exec(select(EnvironmentTarget)
                                        .where(EnvironmentTarget.is_active == True)
                                        .where(EnvironmentTarget.environment_profile_id == environmentProfileId)
