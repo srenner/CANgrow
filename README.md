@@ -6,9 +6,9 @@ CANgrow consists of three main parts: A Farm, Environments, and Plants.
 
 The Farm is the brain of the system. It runs on a Raspberry Pi with a PiCAN hat and collects data, runs schedules, and hosts a website.
 
-The Environment is the room or tent your plants grow in. You can have more than one. It runs on a RP2040 microcontroller with a MCP2515 CAN controller and monitors temperature, humdity, and air quality. It can control relays to activate lights, heaters, and more.
+The Environment is the room or tent your plants grow in. You can have more than one. Each Environment is coupled with a RP2040 microcontroller with a MCP2515 CAN controller. The microcontroller monitors temperature, humdity, and air quality. It can control relays to activate lights, heaters, and more.
 
-And a Plant is a plant. Each Plant runs on a RP2040 microcontroller with MCP2515 CAN controller, and monitors soil moisture, and soil temperature. It can activate relays that control water flow, and measure the water usage.
+And a Plant is a plant. Each Plant is coupled with a a RP2040 microcontroller with MCP2515 CAN controller, and monitors soil moisture, and soil temperature. It can activate relays that control water flow, and measure the water usage.
 
 All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus network.
 
@@ -63,7 +63,6 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
 ## Generative AI Artifacts
 
 - Claude Sonnet 4.5
-  - Documentation in the [doc/ai_generated](doc/ai_generated) folder
   - 3D print designs in the [3dprint/ai_generated](3dprint/ai_generated/) folder
   - SVG images in the Vuejs assets/ai folder
 
@@ -163,7 +162,6 @@ There is no Python test suite and no Python linter configured yet.
 | `ModuleNotFoundError: No module named 'shared'` | Run `uv sync` at the repo root; `shared` is installed by the workspace, not by a separate pip install |
 | Web UI can't reach the API | Both are hardcoded to `localhost`. Check ports 8000/5173 and the CORS origins in `api/main.py` |
 | Need a clean database | Stop the API, move `cangrow.db` aside, restart; `create_all` recreates it |
-| Weird import error from `models_deprecated.py` | That module has a broken import and is unused. Ignore or delete it |
 
 ### Hardware and safety
 
