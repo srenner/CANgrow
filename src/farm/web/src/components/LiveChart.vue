@@ -2,18 +2,23 @@
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import uPlot, { type AlignedData } from 'uplot';
     import 'uplot/dist/uPlot.min.css';
+    import { timeRegionsPlugin, type TimeRegion } from '@/components/charts/timeRegionsPlugin';
 
     const props = withDefaults(defineProps<{
         data: AlignedData;
         label?: string;
         unit?: string;
+        bands?: TimeRegion[];
     }>(), {
         label: 'Temperature',
         unit: '°C',
+        bands: () => [],
     });
 
     const chart = ref<HTMLDivElement | null>(null);
     const isEmpty = computed(() => (props.data[0]?.length ?? 0) === 0);
+
+    const regionsPlugin = timeRegionsPlugin();
 
     let plot: uPlot | null = null;
     let resizeObserver: ResizeObserver | null = null;
@@ -56,7 +61,6 @@
         const axisColor = cssVar('--chart-axis', '#475569');
         const gridColor = cssVar('--chart-grid', 'rgba(100, 116, 139, 0.18)');
         const lineColor = cssVar('--chart-line', '#dc2626');
-        const fillColor = cssVar('--chart-fill', 'rgba(220, 38, 38, 0.08)');
         const axisFont = '11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         const labelFont = `600 ${axisFont}`;
         const seriesLabel = props.unit ? `${props.label} (${props.unit})` : props.label;
@@ -64,6 +68,7 @@
         return {
             ...chartSize(),
             padding: [8, 8, 0, 4],
+            plugins: [regionsPlugin],
             legend: { show: true, live: true },
             cursor: {
                 show: true,
@@ -125,7 +130,6 @@
                     label: seriesLabel,
                     stroke: lineColor,
                     width: 2,
-                    fill: fillColor,
                     points: { show: false },
                     value: (_u, v) => (Number.isFinite(v) ? v.toFixed(1) : '—'),
                 },
@@ -137,6 +141,7 @@
         if (!chart.value) return;
 
         plot?.destroy();
+        regionsPlugin.setRegions(props.bands);
         plot = new uPlot(buildOptions(), toChartData(props.data), chart.value);
         lastWidth = chart.value.clientWidth;
     }
@@ -183,12 +188,16 @@
         plot?.setData(toChartData(data));
     });
 
+    watch(() => props.bands, (bands) => {
+        regionsPlugin.setRegions(bands);
+    });
+
     // ### END WATCHERS ###
 
 </script>
 
 <template>
-    <div class="w-full rounded-lg border border-gray-200 bg-white p-2 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-3">
+    <div class="w-full rounded-lg border border-gray-200 bg-white p-2 shadow-sm dark:border-gray-800 dark:bg-black sm:p-3">
         <div class="relative w-full">
             <div
                 ref="chart"

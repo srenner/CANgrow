@@ -25,6 +25,12 @@ DEFAULT_API_URL = "http://localhost:8000"
 DEFAULT_INTERVAL_SECONDS = 0.1
 DEFAULT_PROFILE_ID = 1
 
+# Fast relay cycles keep light/heat transitions visible inside the 15-minute
+# live chart. Set either cycle to 0 to fall back to realistic behavior
+# (daily photoperiod for lights, thermostat hysteresis for heat).
+DEFAULT_LIGHT_CYCLE_SECONDS = 300.0
+DEFAULT_HEAT_CYCLE_SECONDS = 240.0
+
 
 @dataclass
 class EnvironmentSimulator:
@@ -34,6 +40,9 @@ class EnvironmentSimulator:
     cycles around a hysteresis band, humidity responds to temperature and
     heating, and gas (CO2-equivalent ppm) rises while plants respire in the
     dark and falls while they photosynthesize under lights.
+
+    For demos, the lights and heater can instead toggle on fixed cycles so
+    their on/off bands are visible in a short live window.
     """
 
     environment_id: int
@@ -49,6 +58,11 @@ class EnvironmentSimulator:
     gas: float
     light_status: bool = False
     heat_status: bool = False
+    light_cycle_seconds: float = 0.0
+    heat_cycle_seconds: float = 0.0
+    light_phase_offset: float = 0.0
+    heat_phase_offset: float = 0.0
+    elapsed_seconds: float = 0.0
 
     TEMPERATURE_TAU_SECONDS = 180.0
     HUMIDITY_TAU_SECONDS = 300.0
@@ -60,6 +74,8 @@ class EnvironmentSimulator:
         environment_id: int,
         environment_profile_id: int,
         rng: random.Random,
+        light_cycle_seconds: float = DEFAULT_LIGHT_CYCLE_SECONDS,
+        heat_cycle_seconds: float = DEFAULT_HEAT_CYCLE_SECONDS,
     ) -> "EnvironmentSimulator":
         base_temperature = rng.uniform(19.5, 23.5)
         base_humidity = rng.uniform(42.0, 62.0)
@@ -79,12 +95,31 @@ class EnvironmentSimulator:
             temperature=base_temperature,
             humidity=base_humidity,
             gas=base_gas,
+            light_cycle_seconds=light_cycle_seconds,
+            heat_cycle_seconds=heat_cycle_seconds,
+            light_phase_offset=rng.random(),
+            heat_phase_offset=rng.random(),
         )
-        # Start near the values the current time of day would settle at,
+        # Start near the values the initial light/heat state would settle at,
         # instead of ramping from a generic baseline.
         now = datetime.now()
-        simulator.light_status = simulator._is_light_on(simulator._hour_of_day(now))
+        if light_cycle_seconds > 0:
+            simulator.light_status = simulator._is_demo_on(
+                light_cycle_seconds, simulator.light_phase_offset
+            )
+        else:
+            simulator.light_status = simulator._is_light_on(
+                simulator._hour_of_day(now)
+            )
+        if heat_cycle_seconds > 0:
+            simulator.heat_status = simulator._is_demo_on(
+                heat_cycle_seconds, simulator.heat_phase_offset
+            )
         simulator.temperature = simulator._temperature_target(simulator.light_status)
+        if simulator.heat_status:
+            simulator.temperature = max(
+                simulator.temperature, simulator.base_temperature - 0.5
+            )
         simulator.temperature += rng.gauss(0.0, 0.25)
         simulator.humidity = simulator._humidity_target(
             simulator.light_status, simulator.heat_status, simulator.temperature
@@ -104,6 +139,11 @@ class EnvironmentSimulator:
 
     def _is_light_on(self, hour: float) -> bool:
         return (hour - self.light_on_hour) % 24.0 < self.light_hours
+
+    def _is_demo_on(self, cycle_seconds: float, phase_offset: float) -> bool:
+        """Half-on/half-off demo cycle driven by elapsed simulated time."""
+        phase = (self.elapsed_seconds / cycle_seconds + phase_offset) % 1.0
+        return phase < 0.5
 
     def _temperature_target(self, light_on: bool) -> float:
         if light_on:
@@ -132,14 +172,26 @@ class EnvironmentSimulator:
         return current + (target - current) * alpha
 
     def sample(self, now: datetime, dt_seconds: float) -> dict[str, object]:
-        self.light_status = self._is_light_on(self._hour_of_day(now))
+        self.elapsed_seconds += max(dt_seconds, 0.0)
 
-        heat_on_threshold = self.base_temperature - 2.0
-        heat_off_threshold = self.base_temperature - 1.0
-        if self.temperature <= heat_on_threshold:
-            self.heat_status = True
-        elif self.temperature >= heat_off_threshold:
-            self.heat_status = False
+        if self.light_cycle_seconds > 0:
+            self.light_status = self._is_demo_on(
+                self.light_cycle_seconds, self.light_phase_offset
+            )
+        else:
+            self.light_status = self._is_light_on(self._hour_of_day(now))
+
+        if self.heat_cycle_seconds > 0:
+            self.heat_status = self._is_demo_on(
+                self.heat_cycle_seconds, self.heat_phase_offset
+            )
+        else:
+            heat_on_threshold = self.base_temperature - 2.0
+            heat_off_threshold = self.base_temperature - 1.0
+            if self.temperature <= heat_on_threshold:
+                self.heat_status = True
+            elif self.temperature >= heat_off_threshold:
+                self.heat_status = False
 
         target_temperature = self._temperature_target(self.light_status)
         if self.heat_status:
@@ -333,6 +385,26 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="seed for reproducible simulations",
     )
+    parser.add_argument(
+        "--light-cycle",
+        type=float,
+        default=DEFAULT_LIGHT_CYCLE_SECONDS,
+        metavar="SECONDS",
+        help=(
+            "demo on/off cycle for the lights (default: "
+            f"{DEFAULT_LIGHT_CYCLE_SECONDS:g}); 0 uses the daily photoperiod"
+        ),
+    )
+    parser.add_argument(
+        "--heat-cycle",
+        type=float,
+        default=DEFAULT_HEAT_CYCLE_SECONDS,
+        metavar="SECONDS",
+        help=(
+            "demo on/off cycle for the heater (default: "
+            f"{DEFAULT_HEAT_CYCLE_SECONDS:g}); 0 uses thermostat hysteresis"
+        ),
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -342,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.interval <= 0:
         parser.error("--interval must be greater than zero")
+    if args.light_cycle < 0 or args.heat_cycle < 0:
+        parser.error("--light-cycle and --heat-cycle must be zero or greater")
 
     try:
         environment_ids = parse_environment_ids(args.environment_ids)
@@ -366,6 +440,8 @@ def main(argv: list[str] | None = None) -> int:
             environment_id,
             args.profile_id,
             rng,
+            light_cycle_seconds=args.light_cycle,
+            heat_cycle_seconds=args.heat_cycle,
         )
         thread = threading.Thread(
             target=run_environment,
