@@ -1,38 +1,60 @@
 <script setup lang="ts">
     import { useDateFormatter } from '@/composables/useDateFormatter';
-    defineProps(['record']);
+    import type { EnvironmentHistoryPublic } from '@/api/types.gen';
+
+    defineProps<{ record?: EnvironmentHistoryPublic }>();
+
     const { formatDate } = useDateFormatter();
 
-    // get environment history
+    function formatStatus(value: boolean | null | undefined): string {
+        if (value == null) return '—';
+        return value ? 'On' : 'Off';
+    }
 
-    /*
-        id: int | None = Field(default=None, primary_key=True)
-        environment_id: int | None = Field(default=None, foreign_key="environment.id")
-        light_status: bool | None
-        heat_status: bool | None
-        temperature: float | None
-        humidity: float | None
-        gas: float | None
-        datetime: int = Field(default=int(time.time()))
-    */
+    function statusDotClass(value: boolean | null | undefined, onClass: string): string {
+        return value ? onClass : 'bg-gray-300 dark:bg-gray-600';
+    }
 
-    // use the history record datetime instead
+    function formatMeasurement(value: number | null | undefined, unit: string): string {
+        return value == null ? '—' : `${value.toFixed(1)} ${unit}`;
+    }
 </script>
 
 <template>
-    <div v-if="record">
-        light: {{ record.light_status }}
-        <br>
-        heat: {{ record.heat_status }}
-        <br>
-        temp: {{ record.temperature != null ? record.temperature.toFixed(1) : '—' }}
-        <br>
-        humid: {{ record.humidity != null ? record.humidity.toFixed(1) : '—' }}
-        <br>
-        as of {{ formatDate(record.datetime) }}
+    <div
+        v-if="record"
+        class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900"
+    >
+        <div class="flex items-center gap-2 whitespace-nowrap">
+            <span class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Light</span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
+                <span class="size-2 rounded-full" :class="statusDotClass(record.light_status, 'bg-amber-400')" aria-hidden="true"></span>
+                {{ formatStatus(record.light_status) }}
+            </span>
+        </div>
+        <div class="flex items-center gap-2 whitespace-nowrap">
+            <span class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Heat</span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
+                <span class="size-2 rounded-full" :class="statusDotClass(record.heat_status, 'bg-orange-500')" aria-hidden="true"></span>
+                {{ formatStatus(record.heat_status) }}
+            </span>
+        </div>
+        <div class="flex items-baseline gap-2 whitespace-nowrap">
+            <span class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Temp</span>
+            <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+                {{ formatMeasurement(record.temperature, '°C') }}
+            </span>
+        </div>
+        <div class="flex items-baseline gap-2 whitespace-nowrap">
+            <span class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Humid</span>
+            <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+                {{ formatMeasurement(record.humidity, '%') }}
+            </span>
+        </div>
+        <div class="w-full text-xs text-gray-500 dark:text-gray-400 sm:ml-auto sm:w-auto">
+            as of {{ formatDate(record.datetime) }}
+        </div>
     </div>
 </template>
 
-<style scoped>
-
-</style>
+<style scoped></style>
