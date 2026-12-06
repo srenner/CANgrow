@@ -7,10 +7,20 @@
   :root {
     --color-bg: var(--color-bg-light);
     --color-text: var(--color-text-light);
+    --chart-axis: #475569;
+    --chart-grid: rgba(100, 116, 139, 0.18);
+    --chart-text: #334155;
+    --chart-line: #dc2626;
+    --chart-fill: rgba(220, 38, 38, 0.08);
   }
   .dark {
     --color-bg: var(--color-bg-dark);
     --color-text: var(--color-text-dark);
+    --chart-axis: #cbd5e1;
+    --chart-grid: rgba(148, 163, 184, 0.22);
+    --chart-text: #e2e8f0;
+    --chart-line: #f87171;
+    --chart-fill: rgba(248, 113, 113, 0.12);
   }
   body {
     background-color: var(--color-bg);

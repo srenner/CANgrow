@@ -22,12 +22,12 @@
     const liveTemps = useLiveCache<EnvironmentHistoryPublic>(
         (t) => t.temperature!,
         (t) => t.datetime,
-        1 * 60 * 1000 // 1min
+        15 * 60 * 1000 // matches the API live cache window
     )
 
     const liveTempAlignedData = computed<AlignedData>(() => {
         const timestamps: number[] = liveTemps.items.value.map((t) => t.datetime);
-        const temps: number[] = liveTemps.items.value.map((t) => t.temperature ?? NaN);
+        const temps: (number | null)[] = liveTemps.items.value.map((t) => t.temperature ?? null);
         return [timestamps, temps];
     });
 
@@ -101,40 +101,26 @@
         }
     }
 
-    const opts: uPlot.Options = {
-        width: 999,
-        height: 300,
-        series: [
-            {},
-            {
-                label: "Temp",
-                stroke: "red",
-            },
-        ]
-    };
-
 </script>
 
 <template>
-    
-    <h1>
-        <span><strong>ENVIRONMENT:</strong> {{ environment?.name }}</span>
-        <span v-if="environment?.descr">{{ ' - ' + environment.descr }}</span>
-    </h1>
-    <div v-if="loading">Loading...</div>
-    <div v-else-if="error">{{ error }}</div>
-    <div v-else>
-        <div>
-            <strong>ACTIVE PROFILE:</strong> {{ environmentProfile?.name }} - {{ environmentProfile?.descr }}
-        </div>
-        <div>
-            <EnvironmentHistorySnapshot :record="environmentHistoryLatest" />
-        </div>
-        <div>
-            <LiveChart :data="liveTempAlignedData" :opts="opts"></LiveChart>
+    <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
+        <h1>
+            <span><strong>ENVIRONMENT:</strong> {{ environment?.name }}</span>
+            <span v-if="environment?.descr">{{ ' - ' + environment.descr }}</span>
+        </h1>
+        <div v-if="loading">Loading...</div>
+        <div v-else-if="error">{{ error }}</div>
+        <div v-else class="space-y-4">
+            <div>
+                <strong>ACTIVE PROFILE:</strong> {{ environmentProfile?.name }} - {{ environmentProfile?.descr }}
+            </div>
+            <div>
+                <EnvironmentHistorySnapshot :record="environmentHistoryLatest" />
+            </div>
+            <LiveChart :data="liveTempAlignedData" label="Temperature" unit="°C"></LiveChart>
         </div>
     </div>
-    
 </template>
 
 <style scoped></style>
