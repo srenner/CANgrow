@@ -20,9 +20,6 @@
             if(response.data) {
                 environments.value = response.data;
             }
-            else {
-                console.log(response);
-            }
         }
         catch (err) {
             error.value = err instanceof Error ? err.message : 'Failed to load environments';
@@ -35,15 +32,40 @@
 </script>
 
 <template>
-    <h1>Environments</h1>
-    <div>
-        
-        <div v-if="loading">Loading...</div>
-        <div v-else-if="error">{{ error }}</div>
-        <div v-else class="gap-4">
-            <div v-for="env in environments" :key="env.id!" class="mb-4">
-                <EnvironmentCard :env="env"/>
-            </div>
+    <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h1><strong>ENVIRONMENTS</strong></h1>
+            <span
+                v-if="!loading && !error && environments.length"
+                class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium tracking-wide text-gray-600 uppercase dark:bg-gray-800 dark:text-gray-300"
+            >
+                {{ environments.length }} {{ environments.length === 1 ? 'environment' : 'environments' }}
+            </span>
+        </div>
+
+        <div
+            v-if="loading"
+            class="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-500 shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
+        >
+            Loading environments…
+        </div>
+        <div
+            v-else-if="error"
+            class="rounded-lg border border-red-200 bg-red-50 px-4 py-6 text-sm text-red-700 shadow-sm dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
+            {{ error }}
+        </div>
+        <div
+            v-else-if="environments.length === 0"
+            class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-10 text-center shadow-sm dark:border-gray-700 dark:bg-gray-900"
+        >
+            <p class="text-sm font-medium text-gray-900 dark:text-gray-100">No environments yet.</p>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Add an environment to start monitoring it.
+            </p>
+        </div>
+        <div v-else class="space-y-3">
+            <EnvironmentCard v-for="env in environments" :key="env.id" :env="env" />
         </div>
     </div>
 </template>
