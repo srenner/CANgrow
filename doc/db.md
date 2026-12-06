@@ -7,6 +7,8 @@ erDiagram
     Environment ||--o{ EnvironmentHistory : has
     Environment ||--o{ Plant : contains
     Environment ||--o{ CameraLink : monitors
+    EnvironmentProfile ||--o{ Environment : configures
+    EnvironmentProfile ||--o{ EnvironmentHistory : tags
     EnvironmentProfile ||--o{ EnvironmentTarget : defines
     Plant ||--o{ PlantHistory : records
     Plant ||--o{ PlantObservation : observes
@@ -16,6 +18,8 @@ erDiagram
         int id PK
         string can_id
         string name
+        string descr
+        int environment_profile_id FK
         int sort_order
         int created_at
         bool is_active
@@ -32,6 +36,7 @@ erDiagram
     EnvironmentHistory {
         int id PK
         int environment_id FK
+        int environment_profile_id FK
         bool light_status
         bool heat_status
         float temperature
@@ -91,6 +96,17 @@ erDiagram
         int created_at
         bool is_active
     }
+
+    Crop {
+        int id PK
+        string name
+        string descr
+        string batch_number
+        int start_date
+        int end_date
+        int created_at
+        bool is_active
+    }
 ```
 
 ## Table Descriptions
@@ -110,12 +126,14 @@ single `datetime`/`created_at` column instead.
 
 - **Environment**: Represents the physical growing space (room, tent, etc.)
   - Inherits: `created_at`, `updated_at`, `is_active`
+  - Optionally links to an `EnvironmentProfile` via `environment_profile_id`
   
 - **EnvironmentProfile**: Reusable configuration templates for environment settings (e.g., "Seedling", "Growth Stage")
   - Inherits: `created_at`, `updated_at`, `is_active`
   
 - **EnvironmentHistory**: Time-series records of actual environmental conditions
   - No inheritance - uses `datetime` field for timestamps
+  - Optionally records the active `environment_profile_id`
   
 - **EnvironmentTarget**: Scheduled target conditions linked to profiles
   - Inherits: `created_at`, `updated_at`, `is_active`
@@ -130,6 +148,15 @@ single `datetime`/`created_at` column instead.
   
 - **PlantObservation**: Manual observations and subjective assessments
   - Uses `created_at` but doesn't inherit from BaseTable
+
+### Crop Models
+
+- **Crop**: A batch of plants grown together at the same time
+  - Inherits: `created_at`, `updated_at`, `is_active`
+  - Uses `start_date`/`end_date` for the batch lifetime and `batch_number` as an
+    external reference
+  - Currently model-only: not exposed by any API router and has no
+    `Create`/`Patch`/`Public` schemas
 
 ### Miscellaneous
 
