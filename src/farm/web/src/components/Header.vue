@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import { ref, onMounted } from 'vue'
     import { MoonIcon, SunIcon } from '@heroicons/vue/24/solid'
+    import { RouterLink } from 'vue-router'
     import { useDarkMode } from '../composables/useDarkMode';
     const { isDark, toggleDark } = useDarkMode();
 </script>
@@ -15,7 +16,7 @@
             </button>
         </div>
         <div class="flex-1">
-            <a class="btn btn-ghost text-xl">CANgrow</a>
+            <RouterLink to="/" class="btn btn-ghost text-xl">CANgrow</RouterLink>
         </div>
         <div class="flex-none">
             <button class="btn btn-square btn-ghost" @click="toggleDark">
