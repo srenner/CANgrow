@@ -1,3 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V11l7-6 7 6v10M12 5v16M5 11h14M7 14h10M7 17h10" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Ground -->
+  <path fill="none" d="M6 54h52" />
+
+  <!-- Greenhouse shell and eaves -->
+  <path fill="none" d="M12 54V30a20 20 0 0 1 40 0v24" />
+  <path fill="none" d="M12 30h40" />
+
+  <!-- Roof ridge and ribs -->
+  <path fill="none" d="M32 10v20" />
+  <path fill="none" d="M32 11c-6 4-11 11-14 19" />
+  <path fill="none" d="M32 11c6 4 11 11 14 19" />
+
+  <!-- Side glazing bars -->
+  <path fill="none" d="M12 42h10M42 42h10" />
+
+  <!-- Door -->
+  <path fill="none" d="M25 54V43a7 7 0 0 1 14 0v11" />
+  <path fill="none" d="M35 46v4" />
+
+  <!-- Plants -->
+  <path fill="none" d="M17 54v-5" />
+  <path fill="none" d="M17 51c-3 0-4.5-2-4.5-4.5C15.5 46.5 17 48.5 17 51Z" />
+  <path fill="none" d="M17 52c2.5 0 4-1.8 4-4-2.5 0-4 1.8-4 4Z" />
+
+  <path fill="none" d="M47 54v-5" />
+  <path fill="none" d="M47 51c3 0 4.5-2 4.5-4.5C48.5 46.5 47 48.5 47 51Z" />
+  <path fill="none" d="M47 52c-2.5 0-4-1.8-4-4 2.5 0 4 1.8 4 4Z" />
 </svg>

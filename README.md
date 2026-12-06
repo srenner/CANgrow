@@ -64,6 +64,7 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
 
 - Claude Sonnet 4.5
   - 3D print designs in the [3dprint/ai_generated](3dprint/ai_generated/) folder
+- Deepseek V 4.1 Flash
   - SVG images in the Vuejs assets/ai folder
 
 ## Getting Started
