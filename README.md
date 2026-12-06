@@ -95,3 +95,21 @@ cd src/farm/web && npm ci        # web dependencies
 ```
 
 This opens a tmux session named `cangrow` with one window per service (`api`, `service`, `web`).
+
+The service streams realistic mock environment data. Pass a list of environment
+ids to give each one its own firehose:
+
+```bash
+./scripts/dev.sh 1 2
+```
+
+Without ids it simulates environment `1`. If the script keeps attaching to a
+session with dead panes, recreate the stack with:
+
+```bash
+./scripts/dev.sh --restart 1 2
+```
+
+You can also run the service on its own from `src/farm/service` with
+`uv run python service.py 1 2`; use `--interval`, `--api-url`, `--profile-id`,
+and `--seed` to tune the stream.

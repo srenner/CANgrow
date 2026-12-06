@@ -1,58 +1,400 @@
-import can
-import time
-import os
-import queue
+"""CANgrow mock data service.
+
+Streams realistic-looking environment readings to the Farm API live endpoint.
+One worker thread is started per environment id so every environment gets its
+own independent firehose of samples.
+
+Real CAN bus RX/TX handling is not implemented yet.
+"""
+
+import argparse
 import logging
-from threading import Thread
-import requests
-import datetime
+import math
 import random
+import threading
+import time
+from dataclasses import dataclass
+from datetime import datetime
 
-# setup gpio pins, etc
+import requests
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-test_mode: bool = True
+API_PATH = "/live/environment-history"
+DEFAULT_API_URL = "http://localhost:8000"
+DEFAULT_INTERVAL_SECONDS = 0.1
+DEFAULT_PROFILE_ID = 1
 
-def can_rx_task():
-    previous_temp = 22.5
-    previous_humidity = 50.0
-    while True:
-        if not test_mode:
-            time.sleep(1)
-            continue
 
-        current_temp = previous_temp + random.uniform(-0.01, 0.01)
-        current_humidity = previous_humidity + random.uniform(-0.01, 0.01)
-        payload: dict[str, str | int | float | bool] = {
-                "environment_id": 1,
-                "environment_profile_id": 1,
-                "light_status": True,
-                "heat_status": False,
-                "temperature": current_temp,
-                "humidity": current_humidity,
-                "gas": 0
+@dataclass
+class EnvironmentSimulator:
+    """Generates plausible sensor readings for one environment.
+
+    Readings follow a simple physical model: lights warm the air, the heater
+    cycles around a hysteresis band, humidity responds to temperature and
+    heating, and gas (CO2-equivalent ppm) rises while plants respire in the
+    dark and falls while they photosynthesize under lights.
+    """
+
+    environment_id: int
+    environment_profile_id: int
+    rng: random.Random
+    base_temperature: float
+    base_humidity: float
+    base_gas: float
+    light_on_hour: float
+    light_hours: float
+    temperature: float
+    humidity: float
+    gas: float
+    light_status: bool = False
+    heat_status: bool = False
+
+    TEMPERATURE_TAU_SECONDS = 180.0
+    HUMIDITY_TAU_SECONDS = 300.0
+    GAS_TAU_SECONDS = 420.0
+
+    @classmethod
+    def create(
+        cls,
+        environment_id: int,
+        environment_profile_id: int,
+        rng: random.Random,
+    ) -> "EnvironmentSimulator":
+        base_temperature = rng.uniform(19.5, 23.5)
+        base_humidity = rng.uniform(42.0, 62.0)
+        base_gas = rng.uniform(410.0, 470.0)
+        light_on_hour = rng.choice((5.0, 6.0, 7.0))
+        light_hours = rng.choice((16.0, 18.0))
+
+        simulator = cls(
+            environment_id=environment_id,
+            environment_profile_id=environment_profile_id,
+            rng=rng,
+            base_temperature=base_temperature,
+            base_humidity=base_humidity,
+            base_gas=base_gas,
+            light_on_hour=light_on_hour,
+            light_hours=light_hours,
+            temperature=base_temperature,
+            humidity=base_humidity,
+            gas=base_gas,
+        )
+        # Start near the values the current time of day would settle at,
+        # instead of ramping from a generic baseline.
+        now = datetime.now()
+        simulator.light_status = simulator._is_light_on(simulator._hour_of_day(now))
+        simulator.temperature = simulator._temperature_target(simulator.light_status)
+        simulator.temperature += rng.gauss(0.0, 0.25)
+        simulator.humidity = simulator._humidity_target(
+            simulator.light_status, simulator.heat_status, simulator.temperature
+        )
+        simulator.gas = simulator._gas_target(simulator.light_status, simulator.heat_status)
+        simulator.gas += rng.gauss(0.0, 5.0)
+        return simulator
+
+    @staticmethod
+    def _hour_of_day(now: datetime) -> float:
+        return (
+            now.hour
+            + now.minute / 60.0
+            + now.second / 3600.0
+            + now.microsecond / 3_600_000_000.0
+        )
+
+    def _is_light_on(self, hour: float) -> bool:
+        return (hour - self.light_on_hour) % 24.0 < self.light_hours
+
+    def _temperature_target(self, light_on: bool) -> float:
+        if light_on:
+            return self.base_temperature + 2.0
+        return self.base_temperature - 3.0
+
+    def _humidity_target(
+        self, light_on: bool, heat_on: bool, temperature: float
+    ) -> float:
+        target = self.base_humidity
+        target += 5.0 if light_on else -2.0
+        target -= 6.0 if heat_on else 0.0
+        target -= (temperature - self.base_temperature) * 1.5
+        return target
+
+    def _gas_target(self, light_on: bool, heat_on: bool) -> float:
+        target = self.base_gas
+        target += -30.0 if light_on else 380.0
+        target += 60.0 if heat_on else 0.0
+        return target
+
+    @staticmethod
+    def _relax(current: float, target: float, dt_seconds: float, tau: float) -> float:
+        """Move *current* toward *target* with a first-order time constant."""
+        alpha = 1.0 - math.exp(-max(dt_seconds, 0.0) / tau)
+        return current + (target - current) * alpha
+
+    def sample(self, now: datetime, dt_seconds: float) -> dict[str, object]:
+        self.light_status = self._is_light_on(self._hour_of_day(now))
+
+        heat_on_threshold = self.base_temperature - 2.0
+        heat_off_threshold = self.base_temperature - 1.0
+        if self.temperature <= heat_on_threshold:
+            self.heat_status = True
+        elif self.temperature >= heat_off_threshold:
+            self.heat_status = False
+
+        target_temperature = self._temperature_target(self.light_status)
+        if self.heat_status:
+            target_temperature = max(target_temperature, self.base_temperature - 0.5)
+
+        self.temperature = self._relax(
+            self.temperature,
+            target_temperature,
+            dt_seconds,
+            self.TEMPERATURE_TAU_SECONDS,
+        )
+        self.temperature += self.rng.gauss(0.0, 0.01)
+        self.temperature = min(max(self.temperature, 5.0), 40.0)
+
+        target_humidity = self._humidity_target(
+            self.light_status, self.heat_status, self.temperature
+        )
+        self.humidity = self._relax(
+            self.humidity,
+            target_humidity,
+            dt_seconds,
+            self.HUMIDITY_TAU_SECONDS,
+        )
+        self.humidity += self.rng.gauss(0.0, 0.05)
+        self.humidity = min(max(self.humidity, 20.0), 95.0)
+
+        target_gas = self._gas_target(self.light_status, self.heat_status)
+        self.gas = self._relax(
+            self.gas,
+            target_gas,
+            dt_seconds,
+            self.GAS_TAU_SECONDS,
+        )
+        self.gas += self.rng.gauss(0.0, 1.0)
+        self.gas = min(max(self.gas, 350.0), 3000.0)
+
+        return {
+            "environment_id": self.environment_id,
+            "environment_profile_id": self.environment_profile_id,
+            "light_status": self.light_status,
+            "heat_status": self.heat_status,
+            "temperature": round(self.temperature, 3),
+            "humidity": round(self.humidity, 2),
+            "gas": round(self.gas, 1),
         }
-        try:
-            response = requests.post('http://localhost:8000/live/environment-history', json=payload, timeout=5)
-            logger.info("%s %s", response.text, datetime.datetime.now())
-        except requests.RequestException:
-            logger.warning("Failed to post mock environment reading", exc_info=True)
-        previous_temp = current_temp
-        previous_humidity = current_humidity
-        time.sleep(.2)
 
-def can_tx_task():
-    while True:
-        # check for 
-        time.sleep(1)
 
-q = queue.Queue()
-rx = Thread(target = can_rx_task)  
-rx.start()
-tx = Thread(target = can_tx_task)
-tx.start()
+def run_environment(
+    simulator: EnvironmentSimulator,
+    endpoint: str,
+    interval_seconds: float,
+    stop_event: threading.Event,
+) -> None:
+    """Post samples for one environment until *stop_event* is set."""
+    session = requests.Session()
+    last_sample = time.monotonic()
+    last_summary = last_sample
+    last_failure_log = 0.0
+    sent = 0
+    failures = 0
 
-while True:
-    time.sleep(1)
+    logger.info(
+        "Environment %s: streaming to %s every %.3fs",
+        simulator.environment_id,
+        endpoint,
+        interval_seconds,
+    )
+
+    try:
+        while not stop_event.is_set():
+            sample_started = time.monotonic()
+            dt_seconds = max(sample_started - last_sample, 0.001)
+            last_sample = sample_started
+
+            payload = simulator.sample(datetime.now(), dt_seconds)
+            try:
+                response = session.post(endpoint, json=payload, timeout=5)
+                response.raise_for_status()
+                sent += 1
+                if failures:
+                    logger.info(
+                        "Environment %s: recovered after %d failed posts",
+                        simulator.environment_id,
+                        failures,
+                    )
+                    failures = 0
+            except requests.RequestException as exc:
+                failures += 1
+                now = time.monotonic()
+                if failures == 1 or now - last_failure_log >= 60.0:
+                    logger.warning(
+                        "Environment %s: post failed (%s); retrying",
+                        simulator.environment_id,
+                        exc,
+                    )
+                    last_failure_log = now
+
+            now = time.monotonic()
+            if now - last_summary >= 10.0:
+                logger.info(
+                    "Environment %s: %d sent, %d failed, last temp=%.1f°C "
+                    "humidity=%.0f%% gas=%.0f ppm light=%s heat=%s",
+                    simulator.environment_id,
+                    sent,
+                    failures,
+                    simulator.temperature,
+                    simulator.humidity,
+                    simulator.gas,
+                    simulator.light_status,
+                    simulator.heat_status,
+                )
+                last_summary = now
+
+            remaining = interval_seconds - (time.monotonic() - sample_started)
+            if remaining > 0:
+                stop_event.wait(remaining)
+    except Exception:
+        logger.exception("Environment %s: worker crashed", simulator.environment_id)
+    finally:
+        session.close()
+        logger.info(
+            "Environment %s: stopped after %d sent, %d failed",
+            simulator.environment_id,
+            sent,
+            failures,
+        )
+
+
+def parse_environment_ids(values: list[str]) -> list[int]:
+    """Parse ids from positional args, accepting space- or comma-separated lists."""
+    environment_ids: list[int] = []
+    seen: set[int] = set()
+
+    for value in values:
+        for part in value.replace(",", " ").split():
+            try:
+                environment_id = int(part)
+            except ValueError as exc:
+                raise ValueError(f"invalid environment id: {part!r}") from exc
+            if environment_id <= 0:
+                raise ValueError(
+                    f"environment id must be positive: {environment_id}"
+                )
+            if environment_id not in seen:
+                seen.add(environment_id)
+                environment_ids.append(environment_id)
+
+    return environment_ids
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Stream realistic mock environment readings to the CANgrow API. "
+            "One firehose is started per environment id."
+        )
+    )
+    parser.add_argument(
+        "environment_ids",
+        nargs="*",
+        metavar="ENVIRONMENT_ID",
+        help=(
+            "environment ids to simulate; accepts '1 2 3' or '1,2,3' "
+            "(defaults to 1)"
+        ),
+    )
+    parser.add_argument(
+        "--api-url",
+        default=DEFAULT_API_URL,
+        help=f"Farm API base URL (default: {DEFAULT_API_URL})",
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=DEFAULT_INTERVAL_SECONDS,
+        metavar="SECONDS",
+        help=(
+            "delay between samples per environment "
+            f"(default: {DEFAULT_INTERVAL_SECONDS})"
+        ),
+    )
+    parser.add_argument(
+        "--profile-id",
+        type=int,
+        default=DEFAULT_PROFILE_ID,
+        help=f"environment_profile_id to tag samples with (default: {DEFAULT_PROFILE_ID})",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="seed for reproducible simulations",
+    )
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+
+    if args.interval <= 0:
+        parser.error("--interval must be greater than zero")
+
+    try:
+        environment_ids = parse_environment_ids(args.environment_ids)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    if not environment_ids:
+        logger.info("No environment ids provided; simulating environment 1")
+        environment_ids = [1]
+
+    endpoint = f"{args.api_url.rstrip('/')}{API_PATH}"
+    stop_event = threading.Event()
+    threads: list[threading.Thread] = []
+
+    for environment_id in environment_ids:
+        rng = (
+            random.Random()
+            if args.seed is None
+            else random.Random(args.seed + environment_id)
+        )
+        simulator = EnvironmentSimulator.create(
+            environment_id,
+            args.profile_id,
+            rng,
+        )
+        thread = threading.Thread(
+            target=run_environment,
+            args=(simulator, endpoint, args.interval, stop_event),
+            name=f"environment-{environment_id}",
+            daemon=True,
+        )
+        thread.start()
+        threads.append(thread)
+
+    logger.info(
+        "Simulating environments %s against %s at %.3fs intervals",
+        environment_ids,
+        endpoint,
+        args.interval,
+    )
+
+    try:
+        while any(thread.is_alive() for thread in threads):
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        logger.info("Shutting down mock data service")
+    finally:
+        stop_event.set()
+        for thread in threads:
+            thread.join(timeout=5.0)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
