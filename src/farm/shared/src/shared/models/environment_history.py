@@ -39,3 +39,13 @@ class EnvironmentHistoryPublic(SQLModel):
     humidity: float | None
     gas: float | None
     datetime: int
+
+class EnvironmentSnapshot(SQLModel):
+    """Latest live reading for one environment, used by list views."""
+
+    environment_id: int
+    light_status: bool | None
+    heat_status: bool | None
+    temperature: float | None
+    humidity: float | None
+    datetime: int

@@ -3,10 +3,20 @@
     import type { EnvironmentPublic } from '@/api/types.gen';
     import { Environment as EnvironmentService } from '@/api/sdk.gen';
     import EnvironmentCard from '@/components/EnvironmentCard.vue';
+    import { DEFAULT_SNAPSHOT_POLL_INTERVAL_MS, useEnvironmentSnapshots } from '@/composables/useEnvironmentSnapshots';
 
     const environments = ref<EnvironmentPublic[]>([]);
     const loading = ref(false);
     const error = ref<string | null>(null);
+
+    // Override the list refresh rate at build time with
+    // VITE_ENVIRONMENT_SNAPSHOT_POLL_INTERVAL_MS.
+    const snapshotPollIntervalMs =
+        Number(import.meta.env.VITE_ENVIRONMENT_SNAPSHOT_POLL_INTERVAL_MS) || DEFAULT_SNAPSHOT_POLL_INTERVAL_MS;
+
+    const { snapshots, error: snapshotsError } = useEnvironmentSnapshots({
+        intervalMs: snapshotPollIntervalMs,
+    });
 
     onMounted(() => {
         loadEnvironments();
@@ -43,6 +53,10 @@
             </span>
         </div>
 
+        <p v-if="snapshotsError" class="text-xs text-amber-700 dark:text-amber-400">
+            {{ snapshotsError }}
+        </p>
+
         <div
             v-if="loading"
             class="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-500 shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
@@ -65,7 +79,12 @@
             </p>
         </div>
         <div v-else class="space-y-3">
-            <EnvironmentCard v-for="env in environments" :key="env.id" :env="env" />
+            <EnvironmentCard
+                v-for="env in environments"
+                :key="env.id"
+                :env="env"
+                :snapshot="snapshots.get(env.id)"
+            />
         </div>
     </div>
 </template>

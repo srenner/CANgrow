@@ -5,7 +5,12 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from database import get_session  # noqa: F401  shared session dependency for future persistence
 from shared.live_cache import LiveCache
-from shared.models.environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic
+from shared.models.environment_history import (
+    EnvironmentHistory,
+    EnvironmentHistoryCreate,
+    EnvironmentHistoryPublic,
+    EnvironmentSnapshot,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +18,8 @@ environment_history_cache = LiveCache[EnvironmentHistory](
     timestamp_attr=EnvironmentHistory.datetime.key, 
     group_id_attr=EnvironmentHistory.environment_id.key, 
     time_window_minutes=15)
+
+latest_environment_snapshots: dict[int, EnvironmentSnapshot] = {}
 
 ws_connections: dict[int, set[WebSocket]] = {}
 _environment_broadcast_locks: dict[int, asyncio.Lock] = {}
@@ -30,6 +37,10 @@ router = APIRouter(
 @router.get("/environment-history", response_model=List[EnvironmentHistoryPublic])
 def get_live_environment_history():
     return jsonable_encoder(environment_history_cache.items)
+
+@router.get("/environment-snapshots", response_model=List[EnvironmentSnapshot], operation_id="getLiveEnvironmentSnapshots")
+def get_live_environment_snapshots():
+    return [latest_environment_snapshots[key] for key in sorted(latest_environment_snapshots)]
 
 @router.get("/environment-history/{environmentId}", response_model=List[EnvironmentHistoryPublic])
 def get_live_environment_history_by_group(environmentId: int):
@@ -66,6 +77,15 @@ async def post_live_environment_history(*, environment_history: EnvironmentHisto
     payload = validated_environment_history.model_dump()
 
     if environment_id is not None:
+        latest_environment_snapshots[environment_id] = EnvironmentSnapshot(
+            environment_id=environment_id,
+            light_status=validated_environment_history.light_status,
+            heat_status=validated_environment_history.heat_status,
+            temperature=validated_environment_history.temperature,
+            humidity=validated_environment_history.humidity,
+            datetime=validated_environment_history.datetime,
+        )
+
         connections = ws_connections.get(environment_id)
         if connections:
             stale: list[WebSocket] = []

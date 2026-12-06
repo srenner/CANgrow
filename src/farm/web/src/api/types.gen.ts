@@ -129,7 +129,7 @@ export type EnvironmentPatch = {
     /**
      * Environment Profile Id
      */
-    environment_profile_id: number | null;
+    environment_profile_id?: number | null;
     /**
      * Sort Order
      */
@@ -230,6 +230,38 @@ export type EnvironmentPublic = {
      * Sort Order
      */
     sort_order: number;
+};
+
+/**
+ * EnvironmentSnapshot
+ *
+ * Latest live reading for one environment, used by list views.
+ */
+export type EnvironmentSnapshot = {
+    /**
+     * Environment Id
+     */
+    environment_id: number;
+    /**
+     * Light Status
+     */
+    light_status: boolean | null;
+    /**
+     * Heat Status
+     */
+    heat_status: boolean | null;
+    /**
+     * Temperature
+     */
+    temperature: number | null;
+    /**
+     * Humidity
+     */
+    humidity: number | null;
+    /**
+     * Datetime
+     */
+    datetime: number;
 };
 
 /**
@@ -410,6 +442,16 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
 };
 
 export type ListEnvironmentsData = {
@@ -766,9 +808,7 @@ export type GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses = {
      *
      * Successful Response
      */
-    200: Array<{
-        [key: string]: unknown;
-    }>;
+    200: Array<EnvironmentHistoryPublic>;
 };
 
 export type GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponse = GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses[keyof GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses];
@@ -799,6 +839,24 @@ export type CreateLiveEnvironmentHistoryResponses = {
 };
 
 export type CreateLiveEnvironmentHistoryResponse = CreateLiveEnvironmentHistoryResponses[keyof CreateLiveEnvironmentHistoryResponses];
+
+export type GetLiveEnvironmentSnapshotsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/live/environment-snapshots';
+};
+
+export type GetLiveEnvironmentSnapshotsResponses = {
+    /**
+     * Response Getliveenvironmentsnapshots
+     *
+     * Successful Response
+     */
+    200: Array<EnvironmentSnapshot>;
+};
+
+export type GetLiveEnvironmentSnapshotsResponse = GetLiveEnvironmentSnapshotsResponses[keyof GetLiveEnvironmentSnapshotsResponses];
 
 export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData = {
     body?: never;
