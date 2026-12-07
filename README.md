@@ -14,20 +14,6 @@ All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus ne
 
 See [HARDWARE.md](HARDWARE.md).
 
-## Raspberry Pi / PiCAN Pinout
-
-| Function      | Communication | GPIO Pin | Pin on board | Hookup                  |
-| ------------- | ------------- | -------- | ------------ | ----------------------- |
-| Digital pulse | CAN           | GPIO13   | D13          | Water meter yellow wire |
-| CAN_STANDBY   | CAN           | GPIO16   |              |                         |
-| CAN_TX0_RTS   | CAN           | GPIO17   |              |                         |
-| CAN_RESET     | CAN           | GPIO18   |              |                         |
-| CAN_CS        | CAN           | GPIO19   |              |                         |
-| CAN_INTERRUPT | CAN           | GPIO22   |              |                         |
-| CAN_RX0_BF    | CAN           | GPIO23   |              |                         |
-| SDA0          | I2C           | GPIO24   | D24          | Soil sensor white wire  |
-| SCL0          | I2C           | GPIO25   | D25          | Soil sensor green wire  |
-
 ## Software Stack
 
 ### Farm Node
@@ -51,7 +37,7 @@ See [HARDWARE.md](HARDWARE.md).
 
 - See AGENTS.md. Human contributors are expected to fully understand their code.
 
-## Generative AI Artifacts
+## Generative AI Assets
 
 - Claude Sonnet 4.5
   - 3D print designs in the [3dprint/ai_generated](3dprint/ai_generated/) folder

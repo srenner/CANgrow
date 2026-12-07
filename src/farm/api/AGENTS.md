@@ -15,8 +15,10 @@ settings live in `src/farm/shared`; read that guide before changing the contract
 
 ## Conventions
 
-- Use the schema family for each entity:
-  `X` (table), `XCreate`, `XPatch` (every field optional), `XPublic`.
+- Model the operations the API exposes: `X` (table), `XPublic` (read), plus
+  `XCreate`/`XPatch` only when a route needs them.
+- `XPatch` must make every field optional.
+- Don't add unused schemas for symmetry.
 - Give every route a unique camelCase `operation_id`. The generated frontend SDK
   derives class and method names from it.
 - Soft-delete with `is_active`; do not hard-delete rows in normal flows.
@@ -43,10 +45,10 @@ settings live in `src/farm/shared`; read that guide before changing the contract
   milliseconds.
 - `shared/models/environment.py` has no `environment_profile_id` in
   `EnvironmentCreate`, so a new Environment must be PATCHed to get a profile.
-- `shared/models/environment_target.py` types `environment_profile_id` as non-null
-  but defaults it to `None`.
-- `EnvironmentProfilePatch` and `EnvironmentTarget` lack an all-optional Patch
-  schema; `Plant` and `Crop` have no Patch schema at all.
+- `shared/models/environment_target.py` stores a weekly band; `day` is 0
+  (Monday) through 6 (Sunday), and `kind` is `light`, `temperature`, or
+  `humidity`.
+- `Plant` and `Crop` have no Patch schema at all.
 
 ## Verify
 
