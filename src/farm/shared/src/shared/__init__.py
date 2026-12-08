@@ -4,9 +4,19 @@ from .models.crop import Crop
 from .models.environment import Environment, EnvironmentCreate, EnvironmentPatch, EnvironmentPublic
 from .models.environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic, EnvironmentSnapshot
 from .models.environment_profile import EnvironmentProfile, EnvironmentProfileCreate, EnvironmentProfilePatch, EnvironmentProfilePublic
-from .models.environment_target import EnvironmentTarget, EnvironmentTargetCreate, EnvironmentTargetPublic
+from .models.environment_target import (
+    ActiveTargets,
+    EnvironmentSchedulePublic,
+    EnvironmentScheduleUpdate,
+    EnvironmentTarget,
+    EnvironmentTargetPublic,
+    ScheduleBandInput,
+    ScheduleTargets,
+)
 from .models.plant import Plant, PlantCreate, PlantPublic
 from .models.plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic
 from .models.plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
+from .models.system_defaults import SystemDefaultsPublic
+from .models.system_time import SystemTimePublic
 from .config import Settings
 from .live_cache import LiveCache

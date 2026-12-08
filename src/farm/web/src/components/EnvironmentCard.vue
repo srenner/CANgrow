@@ -4,7 +4,7 @@
   import greenhouseIcon from '@/assets/ai/placeholder-greenhouse.svg?raw';
   import type { EnvironmentPublic, EnvironmentSnapshot } from '@/api/types.gen';
 
-  const props = defineProps<{ env: EnvironmentPublic; snapshot?: EnvironmentSnapshot }>();
+  const props = defineProps<{ env: EnvironmentPublic; snapshot?: EnvironmentSnapshot; profileLabel?: string }>();
   const router = useRouter();
 
   function goToEnvironment() {
@@ -43,6 +43,9 @@
         <h2 class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">
           {{ env.name }}
         </h2>
+        <span v-if="profileLabel" class="truncate text-sm text-gray-500 dark:text-gray-400">
+          {{ profileLabel }}
+        </span>
       </div>
 
       <p v-if="env.descr" class="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-gray-400">
@@ -88,12 +91,6 @@
           <dt class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">CAN</dt>
           <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
             {{ env.can_id || '—' }}
-          </dd>
-        </div>
-        <div class="flex items-baseline gap-2">
-          <dt class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Profile</dt>
-          <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-            {{ env.environment_profile_id ?? '—' }}
           </dd>
         </div>
       </dl>

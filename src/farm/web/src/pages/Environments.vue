@@ -1,13 +1,27 @@
 <script setup lang="ts">
-    import { ref, onMounted } from 'vue'
-    import type { EnvironmentPublic } from '@/api/types.gen';
-    import { Environment as EnvironmentService } from '@/api/sdk.gen';
+    import { ref, onMounted, computed } from 'vue'
+    import type { EnvironmentProfilePublic, EnvironmentPublic } from '@/api/types.gen';
+    import { Environment as EnvironmentService, EnvironmentProfile as EnvironmentProfileService } from '@/api/sdk.gen';
     import EnvironmentCard from '@/components/EnvironmentCard.vue';
+    import ProfileManager from '@/components/ProfileManager.vue';
     import { DEFAULT_SNAPSHOT_POLL_INTERVAL_MS, useEnvironmentSnapshots } from '@/composables/useEnvironmentSnapshots';
 
     const environments = ref<EnvironmentPublic[]>([]);
+    const profiles = ref<EnvironmentProfilePublic[]>([]);
+    const profilesLoaded = ref(false);
     const loading = ref(false);
     const error = ref<string | null>(null);
+    const profileManagerOpen = ref(false);
+
+    const profileNames = computed(
+        () => new Map(profiles.value.map((profile) => [profile.id, profile.name])),
+    );
+
+    function profileLabel(env: EnvironmentPublic): string | undefined {
+        if (!profilesLoaded.value) return undefined;
+        if (env.environment_profile_id == null) return 'Unmanaged';
+        return profileNames.value.get(env.environment_profile_id);
+    }
 
     // Override the list refresh rate at build time with
     // VITE_ENVIRONMENT_SNAPSHOT_POLL_INTERVAL_MS.
@@ -20,7 +34,20 @@
 
     onMounted(() => {
         loadEnvironments();
+        loadProfiles();
     });
+
+    async function loadProfiles() {
+        try {
+            const { data, error: requestError } = await EnvironmentProfileService.listEnvironmentProfiles();
+            if (requestError) throw requestError;
+            profiles.value = data ?? [];
+            profilesLoaded.value = true;
+        }
+        catch (err) {
+            console.error(err);
+        }
+    }
 
     async function loadEnvironments() {
         loading.value = true;
@@ -45,12 +72,21 @@
     <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h1><strong>ENVIRONMENTS</strong></h1>
-            <span
-                v-if="!loading && !error && environments.length"
-                class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium tracking-wide text-gray-600 uppercase dark:bg-gray-800 dark:text-gray-300"
-            >
-                {{ environments.length }} {{ environments.length === 1 ? 'environment' : 'environments' }}
-            </span>
+            <div class="flex items-center gap-2">
+                <span
+                    v-if="!loading && !error && environments.length"
+                    class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium tracking-wide text-gray-600 uppercase dark:bg-gray-800 dark:text-gray-300"
+                >
+                    {{ environments.length }} {{ environments.length === 1 ? 'environment' : 'environments' }}
+                </span>
+                <button
+                    type="button"
+                    class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                    @click="profileManagerOpen = true"
+                >
+                    Profiles
+                </button>
+            </div>
         </div>
 
         <p v-if="snapshotsError" class="text-xs text-amber-700 dark:text-amber-400">
@@ -84,8 +120,15 @@
                 :key="env.id"
                 :env="env"
                 :snapshot="snapshots.get(env.id)"
+                :profile-label="profileLabel(env)"
             />
         </div>
+
+        <ProfileManager
+            :open="profileManagerOpen"
+            @close="profileManagerOpen = false"
+            @changed="loadProfiles"
+        />
     </div>
 </template>
 

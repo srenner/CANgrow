@@ -3,6 +3,7 @@
     import uPlot, { type AlignedData } from 'uplot';
     import 'uplot/dist/uPlot.min.css';
     import { timeRegionsPlugin, type TimeRegion } from '@/components/charts/timeRegionsPlugin';
+    import { useServerTime } from '@/composables/useServerTime';
 
     const props = withDefaults(defineProps<{
         data: AlignedData;
@@ -19,21 +20,12 @@
     const isEmpty = computed(() => (props.data[0]?.length ?? 0) === 0);
 
     const regionsPlugin = timeRegionsPlugin();
+    const { formatTime, timezone, utcOffsetMinutes } = useServerTime();
 
     let plot: uPlot | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let themeObserver: MutationObserver | null = null;
     let lastWidth = 0;
-
-    const timeWithSeconds = new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-    });
-    const timeWithMinutes = new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-    });
 
     /** Show seconds only while the visible range is short; otherwise minutes are enough. */
     const SECONDS_TICK_MAX_SPAN = 2 * 60;
@@ -104,8 +96,7 @@
                     space: 80,
                     values: (u, splits) => {
                         const span = Math.abs((u.scales.x?.max ?? 0) - (u.scales.x?.min ?? 0));
-                        const formatter = span <= SECONDS_TICK_MAX_SPAN ? timeWithSeconds : timeWithMinutes;
-                        return splits.map((v) => formatter.format(v * 1000));
+                        return splits.map((v) => formatTime(v * 1000, span <= SECONDS_TICK_MAX_SPAN));
                     },
                 },
                 {
@@ -190,6 +181,10 @@
 
     watch(() => props.bands, (bands) => {
         regionsPlugin.setRegions(bands);
+    });
+
+    watch([timezone, utcOffsetMinutes], () => {
+        if (chart.value) createPlot();
     });
 
     // ### END WATCHERS ###

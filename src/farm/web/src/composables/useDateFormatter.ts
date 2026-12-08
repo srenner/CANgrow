@@ -1,7 +1,12 @@
+import { useServerTime } from './useServerTime';
+
 export function useDateFormatter() {
-    const formatDate = (d:any) => {
-        if(!d) return '';
-        return new Date(d).toLocaleString();
-    }
+    const { formatDateTime } = useServerTime();
+
+    const formatDate = (d: number | null | undefined) => {
+        if (d == null) return '';
+        return formatDateTime(d);
+    };
+
     return { formatDate };
 }
