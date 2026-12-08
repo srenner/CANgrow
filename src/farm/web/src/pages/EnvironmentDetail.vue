@@ -7,7 +7,7 @@
                 EnvironmentSchedule as EnvironmentScheduleService,
                 Live as LiveService } from '@/api/sdk.gen';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
-    import LiveChart from '@/components/LiveChart.vue';
+    import LiveChart, { type LiveChartSeries } from '@/components/LiveChart.vue';
     import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useLiveCache } from '@/composables/useLiveCache';
     import { apiErrorMessage } from '@/util/apiError';
@@ -34,11 +34,17 @@
         15 * 60 * 1000 // matches the API live cache window
     )
 
-    const liveTempAlignedData = computed<AlignedData>(() => {
+    const liveChartData = computed<AlignedData>(() => {
         const timestamps: number[] = liveTemps.items.value.map((t) => t.datetime);
         const temps: (number | null)[] = liveTemps.items.value.map((t) => t.temperature ?? null);
-        return [timestamps, temps];
+        const humidities: (number | null)[] = liveTemps.items.value.map((t) => t.humidity ?? null);
+        return [timestamps, temps, humidities];
     });
+
+    const liveChartSeries: LiveChartSeries[] = [
+        { label: 'Temperature', unit: '°C', axis: 'left' },
+        { label: 'Humidity', unit: '%', colorVar: '--chart-line-2', axis: 'right' },
+    ];
 
     /** Very translucent slices marking when a relay was on. */
     const LIGHT_BAND_COLOR = 'rgba(251, 191, 36, 0.24)';
@@ -314,7 +320,7 @@
                     :humidity-range="humidityRange"
                 />
             </div>
-            <LiveChart :data="liveTempAlignedData" :bands="liveBands" label="Temperature" unit="°C"></LiveChart>
+            <LiveChart :data="liveChartData" :series="liveChartSeries" :bands="liveBands"></LiveChart>
         </div>
 
         <div

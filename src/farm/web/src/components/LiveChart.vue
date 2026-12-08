@@ -1,3 +1,14 @@
+<script lang="ts">
+    export type LiveChartSeries = {
+        label: string;
+        unit?: string;
+        /** CSS custom property that holds the line color. */
+        colorVar?: string;
+        /** Y-axis the series is measured against. */
+        axis?: 'left' | 'right';
+    };
+</script>
+
 <script setup lang="ts">
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import uPlot, { type AlignedData } from 'uplot';
@@ -5,16 +16,31 @@
     import { timeRegionsPlugin, type TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useServerTime } from '@/composables/useServerTime';
 
+    type ChartSeries = LiveChartSeries;
+
     const props = withDefaults(defineProps<{
         data: AlignedData;
-        label?: string;
-        unit?: string;
+        series: ChartSeries[];
         bands?: TimeRegion[];
     }>(), {
-        label: 'Temperature',
-        unit: '°C',
         bands: () => [],
     });
+
+    const DEFAULT_SERIES_COLORS = ['--chart-line', '--chart-line-2'];
+    const hasRightAxis = computed(() => props.series.some((series) => series.axis === 'right'));
+
+    function seriesLabel(series: ChartSeries): string {
+        return series.unit ? `${series.label} (${series.unit})` : series.label;
+    }
+
+    function seriesStroke(series: ChartSeries, index: number): string {
+        return cssVar(series.colorVar ?? DEFAULT_SERIES_COLORS[index] ?? '--chart-line', '#dc2626');
+    }
+
+    function axisLabel(axis: 'left' | 'right'): string {
+        const series = props.series.find((item) => (item.axis ?? 'left') === axis);
+        return series ? seriesLabel(series) : '';
+    }
 
     const chart = ref<HTMLDivElement | null>(null);
     const isEmpty = computed(() => (props.data[0]?.length ?? 0) === 0);
@@ -52,10 +78,64 @@
     function buildOptions(): uPlot.Options {
         const axisColor = cssVar('--chart-axis', '#475569');
         const gridColor = cssVar('--chart-grid', 'rgba(100, 116, 139, 0.18)');
-        const lineColor = cssVar('--chart-line', '#dc2626');
         const axisFont = '11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         const labelFont = `600 ${axisFont}`;
-        const seriesLabel = props.unit ? `${props.label} (${props.unit})` : props.label;
+
+        const yRange: uPlot.Scale.Range = (_u, min, max) => {
+            if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+            if (min === max) return [min - 1, max + 1];
+            const pad = Math.max((max - min) * 0.1, 0.5);
+            return [min - pad, max + pad];
+        };
+
+        const axisBase = {
+            stroke: axisColor,
+            font: axisFont,
+            ticks: { stroke: axisColor, width: 1, size: 4 },
+            border: { stroke: axisColor, width: 1 },
+            labelFont,
+            labelSize: 16,
+            labelGap: 4,
+        };
+
+        const axes: uPlot.Axis[] = [
+            {
+                ...axisBase,
+                grid: { stroke: gridColor, width: 1 },
+                label: 'Time',
+                size: 30,
+                gap: 4,
+                space: 80,
+                values: (u, splits) => {
+                    const span = Math.abs((u.scales.x?.max ?? 0) - (u.scales.x?.min ?? 0));
+                    return splits.map((v) => formatTime(v * 1000, span <= SECONDS_TICK_MAX_SPAN));
+                },
+            },
+            {
+                ...axisBase,
+                grid: { stroke: gridColor, width: 1 },
+                scale: 'y',
+                label: axisLabel('left'),
+                size: 44,
+                gap: 4,
+                space: 30,
+                values: (_u, splits) => splits.map((v) => v.toFixed(1)),
+            },
+        ];
+
+        if (hasRightAxis.value) {
+            axes.push({
+                ...axisBase,
+                grid: { show: false },
+                scale: 'y2',
+                side: 1,
+                label: axisLabel('right'),
+                size: 44,
+                gap: 4,
+                space: 30,
+                values: (_u, splits) => splits.map((v) => v.toFixed(1)),
+            });
+        }
 
         return {
             ...chartSize(),
@@ -70,60 +150,20 @@
             },
             scales: {
                 x: { time: true },
-                y: {
-                    auto: true,
-                    range: (_u, min, max) => {
-                        if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
-                        if (min === max) return [min - 1, max + 1];
-                        const pad = Math.max((max - min) * 0.1, 0.5);
-                        return [min - pad, max + pad];
-                    },
-                },
+                y: { auto: true, range: yRange },
+                ...(hasRightAxis.value ? { y2: { auto: true, range: yRange } } : {}),
             },
-            axes: [
-                {
-                    stroke: axisColor,
-                    font: axisFont,
-                    grid: { stroke: gridColor, width: 1 },
-                    ticks: { stroke: axisColor, width: 1, size: 4 },
-                    border: { stroke: axisColor, width: 1 },
-                    label: 'Time',
-                    labelFont,
-                    labelSize: 16,
-                    labelGap: 4,
-                    size: 30,
-                    gap: 4,
-                    space: 80,
-                    values: (u, splits) => {
-                        const span = Math.abs((u.scales.x?.max ?? 0) - (u.scales.x?.min ?? 0));
-                        return splits.map((v) => formatTime(v * 1000, span <= SECONDS_TICK_MAX_SPAN));
-                    },
-                },
-                {
-                    stroke: axisColor,
-                    font: axisFont,
-                    grid: { stroke: gridColor, width: 1 },
-                    ticks: { stroke: axisColor, width: 1, size: 4 },
-                    border: { stroke: axisColor, width: 1 },
-                    label: seriesLabel,
-                    labelFont,
-                    labelSize: 16,
-                    labelGap: 4,
-                    size: 44,
-                    gap: 4,
-                    space: 30,
-                    values: (_u, splits) => splits.map((v) => v.toFixed(1)),
-                },
-            ],
+            axes,
             series: [
                 {},
-                {
-                    label: seriesLabel,
-                    stroke: lineColor,
+                ...props.series.map((series, index) => ({
+                    label: seriesLabel(series),
+                    stroke: seriesStroke(series, index),
+                    scale: series.axis === 'right' ? 'y2' : 'y',
                     width: 2,
                     points: { show: false },
-                    value: (_u, v) => (Number.isFinite(v) ? v.toFixed(1) : '—'),
-                },
+                    value: (_u: uPlot, v: number | null) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '—'),
+                })),
             ],
         };
     }
@@ -183,6 +223,10 @@
         regionsPlugin.setRegions(bands);
     });
 
+    watch(() => props.series, () => {
+        if (chart.value) createPlot();
+    });
+
     watch([timezone, utcOffsetMinutes], () => {
         if (chart.value) createPlot();
     });
@@ -198,7 +242,7 @@
                 ref="chart"
                 class="live-chart w-full"
                 role="img"
-                :aria-label="`Live ${label} chart`"
+                :aria-label="`Live ${series.map((item) => item.label).join(', ')} chart`"
             ></div>
             <div
                 v-if="isEmpty"
