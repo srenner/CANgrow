@@ -118,10 +118,7 @@ erDiagram
 ## Table Descriptions
 
 ### Base Fields
-All tables with `created_at`, `updated_at`, and `is_active` inherit from `BaseTable`:
-- **created_at**: Timestamp when the record was created
-- **updated_at**: Timestamp when the record was last modified
-- **is_active**: Boolean flag for soft deletion/deactivation
+All tables with `created_at`, `updated_at`, and `is_active` inherit from `BaseTable`
 
 All timestamps are epoch **milliseconds** (`int`), set by Python-side
 `default_factory`/`onupdate` lambdas rather than by SQLite. History and
