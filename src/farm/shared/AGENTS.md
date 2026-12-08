@@ -10,8 +10,10 @@ TypeScript client.
 
 ## Rules
 
-- Keep the schema family: `X`, `XCreate`, `XPatch`, `XPublic`.
-- Patch schemas must make every field optional.
+- Model the operations the API exposes: `X` (table), `XPublic` (read), plus
+  `XCreate`/`XPatch` only when a route needs them.
+- `XPatch` must make every field optional.
+- Don't add unused schemas for symmetry.
 - Use epoch milliseconds for all stored and transmitted timestamps.
 - Keep `BaseTable` fields consistent: `created_at`, `updated_at`, `is_active`.
 - Do not add database engines or session management here.
@@ -25,10 +27,9 @@ TypeScript client.
 - `live_cache.py` prunes on item timestamps, which must be epoch milliseconds.
 - `models/environment.py` has no `environment_profile_id` in `EnvironmentCreate`,
   so a new Environment must be PATCHed to get a profile.
-- `models/environment_target.py` types `environment_profile_id` as non-null but
-  defaults it to `None`.
-- `EnvironmentProfilePatch` and `EnvironmentTarget` lack an all-optional Patch
-  schema; `Plant` and `Crop` have no Patch schema at all.
+- `models/environment_target.py` stores a weekly band; `day` is 0 (Monday)
+  through 6 (Sunday), and `kind` is `light`, `temperature`, or `humidity`.
+- `Plant` and `Crop` have no Patch schema at all.
 
 ## Time
 

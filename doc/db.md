@@ -29,6 +29,10 @@ erDiagram
         int id PK
         string name
         string descr
+        float target_temperature
+        float temperature_tolerance
+        float target_humidity
+        float humidity_tolerance
         int created_at
         bool is_active
     }
@@ -48,10 +52,12 @@ erDiagram
     EnvironmentTarget {
         int id PK
         int environment_profile_id FK
-        int timestamp
-        bool light_status
-        float target_temperature
-        float target_humidity
+        int day
+        int start_minute
+        int end_minute
+        string kind
+        float value
+        float tolerance
         int created_at
         bool is_active
     }
@@ -130,13 +136,22 @@ single `datetime`/`created_at` column instead.
   
 - **EnvironmentProfile**: Reusable configuration templates for environment settings (e.g., "Seedling", "Growth Stage")
   - Inherits: `created_at`, `updated_at`, `is_active`
-  
+  - Holds the profile-level temperature and humidity targets and tolerances
+    used when no scheduled band covers the current moment
+  - Tolerance defaults are 3 °C and 5 % RH until a more advanced editor exists
+
 - **EnvironmentHistory**: Time-series records of actual environmental conditions
   - No inheritance - uses `datetime` field for timestamps
   - Optionally records the active `environment_profile_id`
-  
-- **EnvironmentTarget**: Scheduled target conditions linked to profiles
+
+- **EnvironmentTarget**: A band in the repeating weekly schedule
   - Inherits: `created_at`, `updated_at`, `is_active`
+  - `day` is 0 (Monday) through 6 (Sunday); times are minutes from midnight
+  - Bands never cross midnight; split them into two rows
+  - `kind` is `light`, `temperature`, or `humidity`
+  - `light` bands switch lights on while present (`value=1.0`)
+  - `temperature` and `humidity` bands override the profile target; a null
+    `tolerance` inherits the profile tolerance
 
 ### Plant Models
 

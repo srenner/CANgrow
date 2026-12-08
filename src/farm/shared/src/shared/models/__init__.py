@@ -4,7 +4,17 @@ from .crop import Crop
 from .environment import Environment, EnvironmentCreate, EnvironmentPatch, EnvironmentPublic
 from .environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic, EnvironmentSnapshot
 from .environment_profile import EnvironmentProfile, EnvironmentProfileCreate, EnvironmentProfilePatch, EnvironmentProfilePublic
-from .environment_target import EnvironmentTarget, EnvironmentTargetCreate, EnvironmentTargetPublic
+from .environment_target import (
+    ActiveTargets,
+    EnvironmentSchedulePublic,
+    EnvironmentScheduleUpdate,
+    EnvironmentTarget,
+    EnvironmentTargetPublic,
+    ScheduleBandInput,
+    ScheduleTargets,
+)
 from .plant import Plant, PlantCreate, PlantPublic
 from .plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic
 from .plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
+from .system_defaults import SystemDefaultsPublic
+from .system_time import SystemTimePublic

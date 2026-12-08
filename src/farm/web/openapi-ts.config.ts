@@ -5,7 +5,10 @@ export default defineConfig({
   output: 'src/api',
   plugins: [
       '@hey-api/typescript',
-      '@hey-api/client-axios',
+      {
+        name: '@hey-api/client-axios',
+        baseUrl: 'http://localhost:8000',
+      },
       {
         name: '@hey-api/sdk',
         asClass: true,

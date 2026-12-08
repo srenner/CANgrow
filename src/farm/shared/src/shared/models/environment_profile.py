@@ -1,6 +1,13 @@
-
 from sqlmodel import Field, SQLModel
+
+from shared.defaults import (
+    DEFAULT_HUMIDITY_TOLERANCE,
+    DEFAULT_TARGET_HUMIDITY,
+    DEFAULT_TARGET_TEMPERATURE,
+    DEFAULT_TEMPERATURE_TOLERANCE,
+)
 from shared.models.base_table import BaseTable
+
 
 class EnvironmentProfile(BaseTable, table=True):
     """
@@ -14,18 +21,34 @@ class EnvironmentProfile(BaseTable, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     descr: str | None
+    target_temperature: float | None = Field(default=DEFAULT_TARGET_TEMPERATURE)
+    temperature_tolerance: float | None = Field(default=DEFAULT_TEMPERATURE_TOLERANCE)
+    target_humidity: float | None = Field(default=DEFAULT_TARGET_HUMIDITY)
+    humidity_tolerance: float | None = Field(default=DEFAULT_HUMIDITY_TOLERANCE)
+
 
 class EnvironmentProfileCreate(SQLModel):
     """Schema for POST requests"""
 
     name: str
     descr: str = Field(default="")
+    target_temperature: float | None = Field(default=DEFAULT_TARGET_TEMPERATURE)
+    temperature_tolerance: float | None = Field(default=DEFAULT_TEMPERATURE_TOLERANCE)
+    target_humidity: float | None = Field(default=DEFAULT_TARGET_HUMIDITY)
+    humidity_tolerance: float | None = Field(default=DEFAULT_HUMIDITY_TOLERANCE)
+
 
 class EnvironmentProfilePatch(SQLModel):
     """Schema for PATCH requests"""
 
-    name: str
-    descr: str = Field(default="")
+    name: str | None = Field(default=None)
+    descr: str | None = Field(default=None)
+    target_temperature: float | None = Field(default=None)
+    temperature_tolerance: float | None = Field(default=None)
+    target_humidity: float | None = Field(default=None)
+    humidity_tolerance: float | None = Field(default=None)
+    is_active: bool | None = Field(default=None)
+
 
 class EnvironmentProfilePublic(SQLModel):
     """Schema for GET response"""
@@ -36,3 +59,7 @@ class EnvironmentProfilePublic(SQLModel):
     is_active: bool
     name: str
     descr: str | None = Field(default="")
+    target_temperature: float | None = Field(default=DEFAULT_TARGET_TEMPERATURE)
+    temperature_tolerance: float | None = Field(default=DEFAULT_TEMPERATURE_TOLERANCE)
+    target_humidity: float | None = Field(default=DEFAULT_TARGET_HUMIDITY)
+    humidity_tolerance: float | None = Field(default=DEFAULT_HUMIDITY_TOLERANCE)

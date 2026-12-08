@@ -10,6 +10,7 @@ from routers.environment_profile_router import router as environment_profile_rou
 from routers.environment_target_router import router as environment_target_router
 from routers.plant_router import router as plant_router
 from routers.live_router import router as live_router
+from routers.system_router import router as system_router
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -32,6 +33,7 @@ app.include_router(environment_target_router)
 app.include_router(plant_router)
 
 app.include_router(live_router)
+app.include_router(system_router)
 
 origins = [
     "http://localhost:5173",

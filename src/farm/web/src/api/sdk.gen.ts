@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateEnvironmentData, CreateEnvironmentErrors, CreateEnvironmentHistoryData, CreateEnvironmentHistoryErrors, CreateEnvironmentHistoryResponses, CreateEnvironmentProfileData, CreateEnvironmentProfileErrors, CreateEnvironmentProfileResponses, CreateEnvironmentResponses, CreateEnvironmentTargetData, CreateEnvironmentTargetErrors, CreateEnvironmentTargetResponses, CreateLiveEnvironmentHistoryData, CreateLiveEnvironmentHistoryErrors, CreateLiveEnvironmentHistoryResponses, CreatePlantData, CreatePlantErrors, CreatePlantResponses, GetEnvironmentData, GetEnvironmentErrors, GetEnvironmentProfileData, GetEnvironmentProfileErrors, GetEnvironmentProfileResponses, GetEnvironmentResponses, GetEnvironmentTargetsForProfileData, GetEnvironmentTargetsForProfileErrors, GetEnvironmentTargetsForProfileResponses, GetLatestEnvironmentHistoryData, GetLatestEnvironmentHistoryErrors, GetLatestEnvironmentHistoryResponses, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetErrors, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetData, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses, GetLiveEnvironmentSnapshotsData, GetLiveEnvironmentSnapshotsResponses, ListEnvironmentProfilesData, ListEnvironmentProfilesResponses, ListEnvironmentsData, ListEnvironmentsResponses, ListPlantsData, ListPlantsResponses, UpdateEnvironmentData, UpdateEnvironmentErrors, UpdateEnvironmentResponses } from './types.gen';
+import type { CreateEnvironmentData, CreateEnvironmentErrors, CreateEnvironmentHistoryData, CreateEnvironmentHistoryErrors, CreateEnvironmentHistoryResponses, CreateEnvironmentProfileData, CreateEnvironmentProfileErrors, CreateEnvironmentProfileResponses, CreateEnvironmentResponses, CreateLiveEnvironmentHistoryData, CreateLiveEnvironmentHistoryErrors, CreateLiveEnvironmentHistoryResponses, CreatePlantData, CreatePlantErrors, CreatePlantResponses, DeleteEnvironmentProfileData, DeleteEnvironmentProfileErrors, DeleteEnvironmentProfileResponses, GetEnvironmentData, GetEnvironmentErrors, GetEnvironmentProfileData, GetEnvironmentProfileErrors, GetEnvironmentProfileResponses, GetEnvironmentResponses, GetEnvironmentScheduleData, GetEnvironmentScheduleErrors, GetEnvironmentScheduleResponses, GetLatestEnvironmentHistoryData, GetLatestEnvironmentHistoryErrors, GetLatestEnvironmentHistoryResponses, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetErrors, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetData, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses, GetLiveEnvironmentSnapshotsData, GetLiveEnvironmentSnapshotsResponses, GetSystemDefaultsData, GetSystemDefaultsResponses, GetSystemTimeData, GetSystemTimeResponses, ListEnvironmentProfilesData, ListEnvironmentProfilesResponses, ListEnvironmentsData, ListEnvironmentsResponses, ListPlantsData, ListPlantsResponses, UpdateEnvironmentData, UpdateEnvironmentErrors, UpdateEnvironmentProfileData, UpdateEnvironmentProfileErrors, UpdateEnvironmentProfileResponses, UpdateEnvironmentResponses, UpdateEnvironmentScheduleData, UpdateEnvironmentScheduleErrors, UpdateEnvironmentScheduleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean> = Options2<TData, ThrowOnError> & {
     /**
@@ -128,6 +128,17 @@ export class EnvironmentProfile {
     }
     
     /**
+     * Delete Environment Profile
+     */
+    public static deleteEnvironmentProfile<ThrowOnError extends boolean = false>(options: Options<DeleteEnvironmentProfileData, ThrowOnError>) {
+        return (options.client ?? client).delete<DeleteEnvironmentProfileResponses, DeleteEnvironmentProfileErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/environment-profile/{id}',
+            ...options
+        });
+    }
+    
+    /**
      * Get Environment Profile
      */
     public static getEnvironmentProfile<ThrowOnError extends boolean = false>(options: Options<GetEnvironmentProfileData, ThrowOnError>) {
@@ -137,27 +148,42 @@ export class EnvironmentProfile {
             ...options
         });
     }
+    
+    /**
+     * Patch Environment Profile
+     */
+    public static updateEnvironmentProfile<ThrowOnError extends boolean = false>(options: Options<UpdateEnvironmentProfileData, ThrowOnError>) {
+        return (options.client ?? client).patch<UpdateEnvironmentProfileResponses, UpdateEnvironmentProfileErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/environment-profile/{id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
 }
 
-export class EnvironnmentTarget {
+export class EnvironmentSchedule {
     /**
-     * Get Environment Targets
+     * Get Environment Schedule
      */
-    public static getEnvironmentTargetsForProfile<ThrowOnError extends boolean = false>(options: Options<GetEnvironmentTargetsForProfileData, ThrowOnError>) {
-        return (options.client ?? client).get<GetEnvironmentTargetsForProfileResponses, GetEnvironmentTargetsForProfileErrors, ThrowOnError>({
+    public static getEnvironmentSchedule<ThrowOnError extends boolean = false>(options: Options<GetEnvironmentScheduleData, ThrowOnError>) {
+        return (options.client ?? client).get<GetEnvironmentScheduleResponses, GetEnvironmentScheduleErrors, ThrowOnError>({
             responseType: 'json',
-            url: '/environment-target/{environmentProfileId}',
+            url: '/environment-schedule/{environmentProfileId}',
             ...options
         });
     }
     
     /**
-     * Post Environment Target
+     * Update Environment Schedule
      */
-    public static createEnvironmentTarget<ThrowOnError extends boolean = false>(options: Options<CreateEnvironmentTargetData, ThrowOnError>) {
-        return (options.client ?? client).post<CreateEnvironmentTargetResponses, CreateEnvironmentTargetErrors, ThrowOnError>({
+    public static updateEnvironmentSchedule<ThrowOnError extends boolean = false>(options: Options<UpdateEnvironmentScheduleData, ThrowOnError>) {
+        return (options.client ?? client).put<UpdateEnvironmentScheduleResponses, UpdateEnvironmentScheduleErrors, ThrowOnError>({
             responseType: 'json',
-            url: '/environment-target',
+            url: '/environment-schedule/{environmentProfileId}',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -240,6 +266,30 @@ export class Live {
         return (options.client ?? client).get<GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetErrors, ThrowOnError>({
             responseType: 'json',
             url: '/live/environment-history/{environmentId}',
+            ...options
+        });
+    }
+}
+
+export class System {
+    /**
+     * Get System Defaults
+     */
+    public static getSystemDefaults<ThrowOnError extends boolean = false>(options?: Options<GetSystemDefaultsData, ThrowOnError>) {
+        return (options?.client ?? client).get<GetSystemDefaultsResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            url: '/system/defaults',
+            ...options
+        });
+    }
+    
+    /**
+     * Get System Time
+     */
+    public static getSystemTime<ThrowOnError extends boolean = false>(options?: Options<GetSystemTimeData, ThrowOnError>) {
+        return (options?.client ?? client).get<GetSystemTimeResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            url: '/system/time',
             ...options
         });
     }
