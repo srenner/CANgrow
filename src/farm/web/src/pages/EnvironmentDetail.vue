@@ -8,6 +8,7 @@
                 Live as LiveService } from '@/api/sdk.gen';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
     import LiveChart, { type LiveChartSeries } from '@/components/LiveChart.vue';
+    import ProfileAssignmentDialog from '@/components/ProfileAssignmentDialog.vue';
     import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useLiveCache } from '@/composables/useLiveCache';
     import { apiErrorMessage } from '@/util/apiError';
@@ -22,7 +23,6 @@
     const loading = ref(false);
     const error = ref<string | null>(null);
     const profiles = ref<EnvironmentProfilePublic[]>([]);
-    const selectedProfileId = ref<number | null>(null);
     const assignmentOpen = ref(false);
     const assigningProfile = ref(false);
     const profileError = ref<string | null>(null);
@@ -147,7 +147,6 @@
         finally {
             loading.value = false;
             if (environment.value) {
-                selectedProfileId.value = environment.value.environment_profile_id ?? null;
                 await loadProfiles();
                 await loadActiveProfile();
                 await loadScheduleTargets();
@@ -204,13 +203,12 @@
         }
     }
 
-    async function applyProfile() {
+    async function applyProfile(profileId: number | null) {
         if (!environment.value || assigningProfile.value) return;
 
         assigningProfile.value = true;
         profileError.value = null;
         try {
-            const profileId = selectedProfileId.value;
             const { data, error: requestError } = await EnvironmentService.updateEnvironment({
                 path: { id: environment.value.id },
                 body: { environment_profile_id: profileId },
@@ -235,7 +233,6 @@
     }
 
     function openAssignment() {
-        selectedProfileId.value = environment.value?.environment_profile_id ?? null;
         profileError.value = null;
         assignmentOpen.value = true;
     }
@@ -244,10 +241,6 @@
         assignmentOpen.value = false;
         profileError.value = null;
     }
-
-    const profileAssignmentChanged = computed(
-        () => selectedProfileId.value !== (environment.value?.environment_profile_id ?? null),
-    );
 
     const currentProfileLabel = computed(() => {
         if (!environment.value) return '';
@@ -323,51 +316,15 @@
             <LiveChart :data="liveChartData" :series="liveChartSeries" :bands="liveBands"></LiveChart>
         </div>
 
-        <div
-            v-if="assignmentOpen"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="assign-profile-dialog-title"
-            @click.self="closeAssignment"
-        >
-            <div class="w-full max-w-sm rounded-lg bg-white p-4 shadow-xl dark:bg-gray-900">
-                <h3 id="assign-profile-dialog-title" class="text-base font-semibold text-gray-900 dark:text-gray-100">
-                    Change profile
-                </h3>
-                <label for="profile-select" class="mt-3 block text-sm font-medium text-gray-700 dark:text-gray-200">
-                    Profile
-                    <select
-                        id="profile-select"
-                        v-model="selectedProfileId"
-                        class="mt-1 block w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-800"
-                    >
-                        <option :value="null">Unmanaged</option>
-                        <option v-for="profile in profiles" :key="profile.id" :value="profile.id">
-                            {{ profile.name }}
-                        </option>
-                    </select>
-                </label>
-                <p v-if="profileError" class="mt-3 text-sm text-red-700 dark:text-red-300">{{ profileError }}</p>
-                <div class="mt-4 flex items-center justify-end gap-2">
-                    <button
-                        type="button"
-                        class="text-sm font-medium text-gray-600 hover:underline dark:text-gray-300"
-                        @click="closeAssignment"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-                        :disabled="!profileAssignmentChanged || assigningProfile"
-                        @click="applyProfile"
-                    >
-                        {{ assigningProfile ? 'Assigning…' : 'Apply' }}
-                    </button>
-                </div>
-            </div>
-        </div>
+        <ProfileAssignmentDialog
+            :open="assignmentOpen"
+            :profiles="profiles"
+            :current-profile-id="environment?.environment_profile_id ?? null"
+            :saving="assigningProfile"
+            :error="profileError"
+            @close="closeAssignment"
+            @apply="applyProfile"
+        />
     </div>
 </template>
 
