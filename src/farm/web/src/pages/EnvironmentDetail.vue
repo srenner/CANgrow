@@ -11,6 +11,7 @@
     import ProfileAssignmentDialog from '@/components/ProfileAssignmentDialog.vue';
     import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useLiveCache } from '@/composables/useLiveCache';
+    import { useDarkMode } from '@/composables/useDarkMode';
     import { apiErrorMessage } from '@/util/apiError';
     import type { AlignedData } from 'uplot';
 
@@ -46,9 +47,12 @@
         { label: 'Humidity', unit: '%', colorVar: '--chart-line-2', axis: 'right' },
     ];
 
-    /** Very translucent slices marking when a relay was on. */
-    const LIGHT_BAND_COLOR = 'rgba(251, 191, 36, 0.24)';
-    const HEAT_BAND_COLOR = 'rgba(239, 68, 68, 0.14)';
+    const { isDark } = useDarkMode();
+    function bandColors(): { light: string; heat: string } {
+        return isDark.value
+            ? { light: 'rgba(251, 191, 36, 0.09)', heat: 'rgba(248, 32, 32, 0.06)' }
+            : { light: 'rgba(251, 191, 36, 0.24)', heat: 'rgba(239, 68, 68, 0.14)' };
+    }
 
     type RelayState = 'light' | 'heat' | 'both';
 
@@ -60,11 +64,12 @@
     }
 
     function relayStyle(state: RelayState): Pick<TimeRegion, 'color' | 'stripeColor'> {
+        const { light, heat } = bandColors();
         if (state === 'both') {
             // Diagonally striped instead of compositing yellow + red into green.
-            return { color: LIGHT_BAND_COLOR, stripeColor: HEAT_BAND_COLOR };
+            return { color: light, stripeColor: heat };
         }
-        return { color: state === 'light' ? LIGHT_BAND_COLOR : HEAT_BAND_COLOR };
+        return { color: state === 'light' ? light : heat };
     }
 
     /**
