@@ -12,6 +12,7 @@ from routers.plant_router import router as plant_router
 from routers.live_router import router as live_router
 from routers.system_router import router as system_router
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 
 logger = logging.getLogger(__name__)
@@ -47,3 +48,5 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
+
+app.add_middleware(GZipMiddleware, minimum_size=1024)
