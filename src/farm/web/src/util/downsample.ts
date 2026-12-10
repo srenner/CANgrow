@@ -4,9 +4,9 @@ export type FilterableField = 'temperature' | 'humidity' | 'gas';
 
 /** `bucketMs <= 0` means "plot every sample"; otherwise one point per bucket. */
 export const ALL_POINTS_BUCKET_MS = 0;
-export const MIN_BUCKET_MS = 100;
-export const MAX_BUCKET_MS = 5000;
-export const DEFAULT_BUCKET_MS = 1000;
+export const MIN_BUCKET_MS = 1000;
+export const MAX_BUCKET_MS = 10000;
+export const DEFAULT_BUCKET_MS = 0;
 
 export interface FieldFilter {
     /** Absolute deviation always tolerated, so a steady window still rejects a lone spike. */
@@ -57,10 +57,11 @@ function isRowOutlier(record: EnvironmentHistoryPublic, windows: Record<Filterab
 /**
  * Reduce ordered records to the series the chart draws.
  *
- * `bucketMs <= 0` returns the input untouched. Otherwise the first sample of
- * each `bucketMs` window is kept, and a bucket is dropped outright when any
- * plotted field looks like an outlier, so the chart connects the neighbouring
- * points across it.
+ * `bucketMs <= 0` returns the input untouched. Otherwise outliers are removed
+ * at the raw sample rate first, then the first surviving sample of each
+ * `bucketMs` window is kept. Filtering before bucketing keeps the excluded
+ * samples independent of the chosen density: bucketed points are far apart, so
+ * real drift between them would otherwise look like a spike.
  *
  * Records must be sorted by `datetime`; `useLiveCache` maintains that order.
  */
@@ -75,17 +76,13 @@ export function downsampleSeries(
         humidity: [],
         gas: [],
     };
-    const result: EnvironmentHistoryPublic[] = [];
-    let lastBucket = -1;
 
+    const clean: EnvironmentHistoryPublic[] = [];
     for (const record of records) {
-        const bucket = Math.floor(record.datetime / bucketMs);
-        if (bucket === lastBucket) continue;
-        lastBucket = bucket;
+        const outlier = isRowOutlier(record, windows);
 
-        if (isRowOutlier(record, windows)) continue;
-
-        result.push(record);
+        // Track every sample, accepted or not, so a sustained level change is
+        // adopted after a few samples instead of being rejected indefinitely.
         for (const field of PLOTTED_FIELDS) {
             const filter = FIELD_FILTERS[field];
             const value = record[field];
@@ -95,6 +92,17 @@ export function downsampleSeries(
             window.push(value);
             if (window.length > filter.window) window.shift();
         }
+
+        if (!outlier) clean.push(record);
+    }
+
+    const result: EnvironmentHistoryPublic[] = [];
+    let lastBucket = -1;
+    for (const record of clean) {
+        const bucket = Math.floor(record.datetime / bucketMs);
+        if (bucket === lastBucket) continue;
+        lastBucket = bucket;
+        result.push(record);
     }
 
     return result;

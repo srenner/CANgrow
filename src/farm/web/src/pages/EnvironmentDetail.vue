@@ -38,13 +38,40 @@
 
     /** One plotted point per `bucketMs`; 0 plots every firehose sample. */
     const bucketMs = ref(DEFAULT_BUCKET_MS);
+
+    /**
+     * Slider runs min→max left→right: least detail (one point per
+     * `MAX_BUCKET_MS`) on the left, every sample on the right.
+     */
+    const plotDetail = computed({
+        get: () => MAX_BUCKET_MS - bucketMs.value,
+        set: (value: number) => {
+            bucketMs.value = MAX_BUCKET_MS - value;
+        },
+    });
+
     const chartData = shallowRef<AlignedData>([[], [], []]);
     const liveBands = shallowRef<TimeRegion[]>([]);
     let lastRenderedBucket = -1;
 
+    /** Minimum gap between chart rebuilds while the density slider moves. */
+    const REBUILD_THROTTLE_MS = 100;
+    let rebuildTimer: number | undefined;
+    let pendingForce = false;
+
+    /**
+     * Full time extent of the live cache. Kept separate from the downsampled
+     * series so changing the plot density never changes the x-axis range.
+     */
+    const xRange = computed<[number, number] | null>(() => {
+        const records = liveTemps.items.value;
+        if (records.length === 0) return null;
+        return [records[0]!.datetime, records[records.length - 1]!.datetime];
+    });
+
     function bucketLabel(ms: number): string {
-        if (ms <= 0) return 'All points';
-        return ms >= 1000 ? `1 pt / ${ms / 1000} s` : `1 pt / ${ms} ms`;
+        if (ms <= 0) return 'All';
+        return ms >= 1000 ? `${ms / 1000} s` : `${ms} ms`;
     }
 
     function toChartData(records: EnvironmentHistoryPublic[]): AlignedData {
@@ -75,11 +102,27 @@
         liveBands.value = buildBands(records);
     }
 
-    watch(() => liveTemps.items.value, () => rebuildChartData(), { immediate: true });
-    watch(bucketMs, () => {
-        lastRenderedBucket = -1;
-        rebuildChartData(true);
-    });
+    /**
+     * Coalesce rebuilds to at most one per `REBUILD_THROTTLE_MS`. Dragging the
+     * density slider fires an input event per frame; without this each event
+     * runs a full downsample plus a uPlot redraw. The trailing timer makes sure
+     * the position the slider is released on is always rendered.
+     */
+    function scheduleRebuild(force = false) {
+        pendingForce = pendingForce || force;
+        if (rebuildTimer !== undefined) return;
+
+        rebuildTimer = window.setTimeout(() => {
+            rebuildTimer = undefined;
+            const nextForce = pendingForce;
+            pendingForce = false;
+            if (nextForce) lastRenderedBucket = -1;
+            rebuildChartData(nextForce);
+        }, REBUILD_THROTTLE_MS);
+    }
+
+    watch(() => liveTemps.items.value, () => scheduleRebuild(), { immediate: true });
+    watch(bucketMs, () => scheduleRebuild(true));
 
     const liveChartSeries: LiveChartSeries[] = [
         { label: 'Temperature', unit: '°C', axis: 'left' },
@@ -170,6 +213,7 @@
 
     onBeforeUnmount(() => {
         if (scheduleTargetsTimer !== undefined) window.clearInterval(scheduleTargetsTimer);
+        if (rebuildTimer !== undefined) window.clearTimeout(rebuildTimer);
         socket?.close();
         socket = null;
     });
@@ -355,13 +399,14 @@
                 />
             </div>
             <div>
-                <div class="mb-2 flex items-center justify-end gap-2 text-xs">
+                <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands" :x-range="xRange"></LiveChart>
+                <div class="mt-2 flex items-center justify-end gap-2 text-xs">
                     <label for="plot-density" class="text-gray-500 dark:text-gray-400">
                         {{ bucketLabel(bucketMs) }}
                     </label>
                     <input
                         id="plot-density"
-                        v-model.number="bucketMs"
+                        v-model.number="plotDetail"
                         type="range"
                         class="h-2 w-40 cursor-pointer accent-emerald-600"
                         :min="ALL_POINTS_BUCKET_MS"
@@ -370,7 +415,6 @@
                         aria-label="Plot density (time per point)"
                     />
                 </div>
-                <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands"></LiveChart>
             </div>
         </div>
 

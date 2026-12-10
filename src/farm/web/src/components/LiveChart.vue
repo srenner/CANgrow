@@ -22,8 +22,11 @@
         data: AlignedData;
         series: ChartSeries[];
         bands?: TimeRegion[];
+        /** Full x extent in canonical milliseconds; keeps the axis stable while downsampling. */
+        xRange?: [number, number] | null;
     }>(), {
         bands: () => [],
+        xRange: null,
     });
 
     const DEFAULT_SERIES_COLORS = ['--chart-line', '--chart-line-2'];
@@ -137,6 +140,11 @@
             });
         }
 
+        const xScaleRange: uPlot.Scale.Range = (_u, min, max) => {
+            const range = props.xRange;
+            return range ? [range[0] / 1000, range[1] / 1000] : [min, max];
+        };
+
         return {
             ...chartSize(),
             padding: [8, 8, 0, 4],
@@ -149,7 +157,7 @@
                 drag: { setScale: false, x: false, y: false },
             },
             scales: {
-                x: { time: true },
+                x: { time: true, range: xScaleRange },
                 y: { auto: true, range: yRange },
                 ...(hasRightAxis.value ? { y2: { auto: true, range: yRange } } : {}),
             },
@@ -217,6 +225,11 @@
 
     watch(() => props.data, (data) => {
         plot?.setData(toChartData(data));
+    });
+
+    watch(() => props.xRange, (range) => {
+        if (!plot || !range) return;
+        plot.setScale('x', { min: range[0] / 1000, max: range[1] / 1000 });
     });
 
     watch(() => props.bands, (bands) => {
