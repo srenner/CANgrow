@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { useRoute } from 'vue-router';
-    import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
+    import { ref, shallowRef, onMounted, onBeforeUnmount, computed, watch } from 'vue'
     import { type EnvironmentHistoryPublic, type EnvironmentProfilePublic, type EnvironmentPublic, type ActiveTargets } from '@/api/types.gen';
     import {    Environment as EnvironmentService, 
                 EnvironmentProfile as EnvironmentProfileService,
@@ -13,6 +13,7 @@
     import { useLiveCache } from '@/composables/useLiveCache';
     import { useDarkMode } from '@/composables/useDarkMode';
     import { apiErrorMessage } from '@/util/apiError';
+    import { downsampleSeries, ALL_POINTS_BUCKET_MS, DEFAULT_BUCKET_MS, MIN_BUCKET_MS, MAX_BUCKET_MS } from '@/util/downsample';
     import type { AlignedData } from 'uplot';
 
     const route = useRoute()
@@ -35,11 +36,49 @@
         15 * 60 * 1000 // matches the API live cache window
     )
 
-    const liveChartData = computed<AlignedData>(() => {
-        const timestamps: number[] = liveTemps.items.value.map((t) => t.datetime);
-        const temps: (number | null)[] = liveTemps.items.value.map((t) => t.temperature ?? null);
-        const humidities: (number | null)[] = liveTemps.items.value.map((t) => t.humidity ?? null);
-        return [timestamps, temps, humidities];
+    /** One plotted point per `bucketMs`; 0 plots every firehose sample. */
+    const bucketMs = ref(DEFAULT_BUCKET_MS);
+    const chartData = shallowRef<AlignedData>([[], [], []]);
+    const liveBands = shallowRef<TimeRegion[]>([]);
+    let lastRenderedBucket = -1;
+
+    function bucketLabel(ms: number): string {
+        if (ms <= 0) return 'All points';
+        return ms >= 1000 ? `1 pt / ${ms / 1000} s` : `1 pt / ${ms} ms`;
+    }
+
+    function toChartData(records: EnvironmentHistoryPublic[]): AlignedData {
+        return [
+            records.map((record) => record.datetime),
+            records.map((record) => record.temperature ?? null),
+            records.map((record) => record.humidity ?? null),
+        ] as AlignedData;
+    }
+
+    /**
+     * Rebuild the plotted series. While `bucketMs > 0` only redraw when the
+     * current bucket advances, so uPlot repaints at the chosen density instead
+     * of on every firehose sample. `bucketMs === 0` redraws every message.
+     */
+    function rebuildChartData(force = false) {
+        const records = liveTemps.items.value;
+
+        if (bucketMs.value > 0 && !force) {
+            const latest = records[records.length - 1];
+            const bucket = latest ? Math.floor(latest.datetime / bucketMs.value) : -1;
+            if (bucket === lastRenderedBucket) return;
+            lastRenderedBucket = bucket;
+        }
+
+        const series = downsampleSeries(records, bucketMs.value);
+        chartData.value = toChartData(series);
+        liveBands.value = buildBands(records);
+    }
+
+    watch(() => liveTemps.items.value, () => rebuildChartData(), { immediate: true });
+    watch(bucketMs, () => {
+        lastRenderedBucket = -1;
+        rebuildChartData(true);
     });
 
     const liveChartSeries: LiveChartSeries[] = [
@@ -76,8 +115,7 @@
      * Collapse consecutive samples into one region per relay state. A sample's
      * state is held until the next sample; the last one spans one extra interval.
      */
-    function buildBands(): TimeRegion[] {
-        const records = liveTemps.items.value;
+    function buildBands(records: EnvironmentHistoryPublic[]): TimeRegion[] {
         const bands: TimeRegion[] = [];
         let run: { start: number; end: number; state: RelayState } | null = null;
 
@@ -112,8 +150,6 @@
         flush();
         return bands;
     }
-
-    const liveBands = computed<TimeRegion[]>(buildBands);
 
     let socket: WebSocket | null = null;
     let scheduleTargetsTimer: number | undefined;
@@ -318,7 +354,24 @@
                     :humidity-range="humidityRange"
                 />
             </div>
-            <LiveChart :data="liveChartData" :series="liveChartSeries" :bands="liveBands"></LiveChart>
+            <div>
+                <div class="mb-2 flex items-center justify-end gap-2 text-xs">
+                    <label for="plot-density" class="text-gray-500 dark:text-gray-400">
+                        {{ bucketLabel(bucketMs) }}
+                    </label>
+                    <input
+                        id="plot-density"
+                        v-model.number="bucketMs"
+                        type="range"
+                        class="h-2 w-40 cursor-pointer accent-emerald-600"
+                        :min="ALL_POINTS_BUCKET_MS"
+                        :max="MAX_BUCKET_MS"
+                        :step="MIN_BUCKET_MS"
+                        aria-label="Plot density (time per point)"
+                    />
+                </div>
+                <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands"></LiveChart>
+            </div>
         </div>
 
         <ProfileAssignmentDialog
