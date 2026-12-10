@@ -36,21 +36,21 @@
         class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900"
     >
         <div class="flex items-center gap-2 whitespace-nowrap">
-            <span class="w-12 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Light</span>
+            <span class="w-10 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Light</span>
             <span class="inline-flex items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
                 <span class="size-2 rounded-full" :class="statusDotClass(record.light_status, 'bg-amber-400')" aria-hidden="true"></span>
                 {{ formatStatus(record.light_status) }}
             </span>
         </div>
         <div class="flex items-center gap-2 whitespace-nowrap">
-            <span class="w-12 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Heat</span>
+            <span class="w-10 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Heat</span>
             <span class="inline-flex items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
                 <span class="size-2 rounded-full" :class="statusDotClass(record.heat_status, 'bg-orange-500')" aria-hidden="true"></span>
                 {{ formatStatus(record.heat_status) }}
             </span>
         </div>
         <div class="flex items-center gap-2 whitespace-nowrap">
-            <span class="w-12 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Temp</span>
+            <span class="w-10 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Temp</span>
             <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
                 {{ formatMeasurement(record.temperature, '°C') }}
             </span>
@@ -62,7 +62,7 @@
             />
         </div>
         <div class="flex items-center gap-2 whitespace-nowrap">
-            <span class="w-12 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Humid</span>
+            <span class="w-10 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Humid</span>
             <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
                 {{ formatMeasurement(record.humidity, '%') }}
             </span>
@@ -73,7 +73,7 @@
                 unit="%"
             />
         </div>
-        <div class="w-full text-xs text-gray-500 dark:text-gray-400 sm:ml-auto sm:w-auto">
+        <div class="w-full whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-gray-400 sm:ml-auto sm:w-auto">
             as of {{ formatDate(record.datetime) }}
         </div>
     </div>
