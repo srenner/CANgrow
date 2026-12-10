@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { useRoute } from 'vue-router';
-    import { ref, shallowRef, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+    import { ref, shallowRef, onMounted, onBeforeUnmount, computed } from 'vue'
     import { type EnvironmentHistoryPublic, type EnvironmentProfilePublic, type EnvironmentPublic, type ActiveTargets } from '@/api/types.gen';
     import {    Environment as EnvironmentService, 
                 EnvironmentProfile as EnvironmentProfileService,
@@ -8,9 +8,11 @@
                 Live as LiveService } from '@/api/sdk.gen';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
     import LiveChart, { type LiveChartSeries } from '@/components/LiveChart.vue';
+    import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
     import ProfileAssignmentDialog from '@/components/ProfileAssignmentDialog.vue';
     import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useLiveCache } from '@/composables/useLiveCache';
+    import { useLiveChartData } from '@/composables/useLiveChartData';
     import { useDarkMode } from '@/composables/useDarkMode';
     import { apiErrorMessage } from '@/util/apiError';
     import { downsampleSeries, ALL_POINTS_BUCKET_MS, DEFAULT_BUCKET_MS, MIN_BUCKET_MS, MAX_BUCKET_MS } from '@/util/downsample';
@@ -36,44 +38,6 @@
         15 * 60 * 1000 // matches the API live cache window
     )
 
-    /** One plotted point per `bucketMs`; 0 plots every firehose sample. */
-    const bucketMs = ref(DEFAULT_BUCKET_MS);
-
-    /**
-     * Slider runs min→max left→right: least detail (one point per
-     * `MAX_BUCKET_MS`) on the left, every sample on the right.
-     */
-    const plotDetail = computed({
-        get: () => MAX_BUCKET_MS - bucketMs.value,
-        set: (value: number) => {
-            bucketMs.value = MAX_BUCKET_MS - value;
-        },
-    });
-
-    const chartData = shallowRef<AlignedData>([[], [], []]);
-    const liveBands = shallowRef<TimeRegion[]>([]);
-    let lastRenderedBucket = -1;
-
-    /** Minimum gap between chart rebuilds while the density slider moves. */
-    const REBUILD_THROTTLE_MS = 100;
-    let rebuildTimer: number | undefined;
-    let pendingForce = false;
-
-    /**
-     * Full time extent of the live cache. Kept separate from the downsampled
-     * series so changing the plot density never changes the x-axis range.
-     */
-    const xRange = computed<[number, number] | null>(() => {
-        const records = liveTemps.items.value;
-        if (records.length === 0) return null;
-        return [records[0]!.datetime, records[records.length - 1]!.datetime];
-    });
-
-    function bucketLabel(ms: number): string {
-        if (ms <= 0) return 'All';
-        return ms >= 1000 ? `${ms / 1000} s` : `${ms} ms`;
-    }
-
     function toChartData(records: EnvironmentHistoryPublic[]): AlignedData {
         return [
             records.map((record) => record.datetime),
@@ -81,48 +45,6 @@
             records.map((record) => record.humidity ?? null),
         ] as AlignedData;
     }
-
-    /**
-     * Rebuild the plotted series. While `bucketMs > 0` only redraw when the
-     * current bucket advances, so uPlot repaints at the chosen density instead
-     * of on every firehose sample. `bucketMs === 0` redraws every message.
-     */
-    function rebuildChartData(force = false) {
-        const records = liveTemps.items.value;
-
-        if (bucketMs.value > 0 && !force) {
-            const latest = records[records.length - 1];
-            const bucket = latest ? Math.floor(latest.datetime / bucketMs.value) : -1;
-            if (bucket === lastRenderedBucket) return;
-            lastRenderedBucket = bucket;
-        }
-
-        const series = downsampleSeries(records, bucketMs.value);
-        chartData.value = toChartData(series);
-        liveBands.value = buildBands(records);
-    }
-
-    /**
-     * Coalesce rebuilds to at most one per `REBUILD_THROTTLE_MS`. Dragging the
-     * density slider fires an input event per frame; without this each event
-     * runs a full downsample plus a uPlot redraw. The trailing timer makes sure
-     * the position the slider is released on is always rendered.
-     */
-    function scheduleRebuild(force = false) {
-        pendingForce = pendingForce || force;
-        if (rebuildTimer !== undefined) return;
-
-        rebuildTimer = window.setTimeout(() => {
-            rebuildTimer = undefined;
-            const nextForce = pendingForce;
-            pendingForce = false;
-            if (nextForce) lastRenderedBucket = -1;
-            rebuildChartData(nextForce);
-        }, REBUILD_THROTTLE_MS);
-    }
-
-    watch(() => liveTemps.items.value, () => scheduleRebuild(), { immediate: true });
-    watch(bucketMs, () => scheduleRebuild(true));
 
     const liveChartSeries: LiveChartSeries[] = [
         { label: 'Temperature', unit: '°C', axis: 'left' },
@@ -194,6 +116,32 @@
         return bands;
     }
 
+    const liveBands = shallowRef<TimeRegion[]>([]);
+
+    const {
+        plotDetail,
+        bucketLabel,
+        chartData,
+        xRange,
+        bucketMin,
+        bucketMax,
+        bucketStep,
+    } = useLiveChartData<EnvironmentHistoryPublic>({
+        records: liveTemps.items,
+        getTime: (record) => record.datetime,
+        toAlignedData: toChartData,
+        downsample: downsampleSeries,
+        density: {
+            min: ALL_POINTS_BUCKET_MS,
+            max: MAX_BUCKET_MS,
+            step: MIN_BUCKET_MS,
+            default: DEFAULT_BUCKET_MS,
+        },
+        onRebuild: (records) => {
+            liveBands.value = buildBands(records);
+        },
+    });
+
     let socket: WebSocket | null = null;
     let scheduleTargetsTimer: number | undefined;
 
@@ -213,7 +161,6 @@
 
     onBeforeUnmount(() => {
         if (scheduleTargetsTimer !== undefined) window.clearInterval(scheduleTargetsTimer);
-        if (rebuildTimer !== undefined) window.clearTimeout(rebuildTimer);
         socket?.close();
         socket = null;
     });
@@ -400,21 +347,13 @@
             </div>
             <div>
                 <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands" :x-range="xRange"></LiveChart>
-                <div class="mt-2 flex items-center justify-end gap-2 text-xs">
-                    <label for="plot-density" class="text-gray-500 dark:text-gray-400">
-                        {{ bucketLabel(bucketMs) }}
-                    </label>
-                    <input
-                        id="plot-density"
-                        v-model.number="plotDetail"
-                        type="range"
-                        class="h-2 w-40 cursor-pointer accent-emerald-600"
-                        :min="ALL_POINTS_BUCKET_MS"
-                        :max="MAX_BUCKET_MS"
-                        :step="MIN_BUCKET_MS"
-                        aria-label="Plot density (time per point)"
-                    />
-                </div>
+                <ChartDensitySlider
+                    v-model="plotDetail"
+                    :min="bucketMin"
+                    :max="bucketMax"
+                    :step="bucketStep"
+                    :label="bucketLabel"
+                />
             </div>
         </div>
 
