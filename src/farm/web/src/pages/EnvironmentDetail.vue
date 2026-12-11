@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { useRoute } from 'vue-router';
-    import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
+    import { ref, shallowRef, onMounted, onBeforeUnmount, computed } from 'vue'
     import { type EnvironmentHistoryPublic, type EnvironmentProfilePublic, type EnvironmentPublic, type ActiveTargets } from '@/api/types.gen';
     import {    Environment as EnvironmentService, 
                 EnvironmentProfile as EnvironmentProfileService,
@@ -8,11 +8,14 @@
                 Live as LiveService } from '@/api/sdk.gen';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
     import LiveChart, { type LiveChartSeries } from '@/components/LiveChart.vue';
+    import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
     import ProfileAssignmentDialog from '@/components/ProfileAssignmentDialog.vue';
     import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useLiveCache } from '@/composables/useLiveCache';
+    import { useLiveChartData } from '@/composables/useLiveChartData';
     import { useDarkMode } from '@/composables/useDarkMode';
     import { apiErrorMessage } from '@/util/apiError';
+    import { downsampleSeries, ALL_POINTS_BUCKET_MS, DEFAULT_BUCKET_MS, MIN_BUCKET_MS, MAX_BUCKET_MS } from '@/util/downsample';
     import type { AlignedData } from 'uplot';
 
     const route = useRoute()
@@ -35,12 +38,13 @@
         15 * 60 * 1000 // matches the API live cache window
     )
 
-    const liveChartData = computed<AlignedData>(() => {
-        const timestamps: number[] = liveTemps.items.value.map((t) => t.datetime);
-        const temps: (number | null)[] = liveTemps.items.value.map((t) => t.temperature ?? null);
-        const humidities: (number | null)[] = liveTemps.items.value.map((t) => t.humidity ?? null);
-        return [timestamps, temps, humidities];
-    });
+    function toChartData(records: EnvironmentHistoryPublic[]): AlignedData {
+        return [
+            records.map((record) => record.datetime),
+            records.map((record) => record.temperature ?? null),
+            records.map((record) => record.humidity ?? null),
+        ] as AlignedData;
+    }
 
     const liveChartSeries: LiveChartSeries[] = [
         { label: 'Temperature', unit: '°C', axis: 'left' },
@@ -76,8 +80,7 @@
      * Collapse consecutive samples into one region per relay state. A sample's
      * state is held until the next sample; the last one spans one extra interval.
      */
-    function buildBands(): TimeRegion[] {
-        const records = liveTemps.items.value;
+    function buildBands(records: EnvironmentHistoryPublic[]): TimeRegion[] {
         const bands: TimeRegion[] = [];
         let run: { start: number; end: number; state: RelayState } | null = null;
 
@@ -113,7 +116,31 @@
         return bands;
     }
 
-    const liveBands = computed<TimeRegion[]>(buildBands);
+    const liveBands = shallowRef<TimeRegion[]>([]);
+
+    const {
+        plotDetail,
+        bucketLabel,
+        chartData,
+        xRange,
+        bucketMin,
+        bucketMax,
+        bucketStep,
+    } = useLiveChartData<EnvironmentHistoryPublic>({
+        records: liveTemps.items,
+        getTime: (record) => record.datetime,
+        toAlignedData: toChartData,
+        downsample: downsampleSeries,
+        density: {
+            min: ALL_POINTS_BUCKET_MS,
+            max: MAX_BUCKET_MS,
+            step: MIN_BUCKET_MS,
+            default: DEFAULT_BUCKET_MS,
+        },
+        onRebuild: (records) => {
+            liveBands.value = buildBands(records);
+        },
+    });
 
     let socket: WebSocket | null = null;
     let scheduleTargetsTimer: number | undefined;
@@ -318,7 +345,16 @@
                     :humidity-range="humidityRange"
                 />
             </div>
-            <LiveChart :data="liveChartData" :series="liveChartSeries" :bands="liveBands"></LiveChart>
+            <div>
+                <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands" :x-range="xRange"></LiveChart>
+                <ChartDensitySlider
+                    v-model="plotDetail"
+                    :min="bucketMin"
+                    :max="bucketMax"
+                    :step="bucketStep"
+                    :label="bucketLabel"
+                />
+            </div>
         </div>
 
         <ProfileAssignmentDialog
