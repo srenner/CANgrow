@@ -12,6 +12,7 @@ class Plant(BaseTable, table=True):
     name: str
     can_id: str = Field(index=True)
     environment_id: int | None = Field(default=None, foreign_key="environment.id")
+    crop_id: int | None = Field(default=None, foreign_key="crop.id", index=True)
     auto_watering: bool
     sort_order: int = Field(default=0)
 
@@ -21,7 +22,8 @@ class PlantCreate(SQLModel):
     species: str
     name: str
     can_id: str
-    environment_id: int
+    environment_id: int | None = Field(default=None)
+    crop_id: int | None = Field(default=None)
     auto_watering: bool
     sort_order: int
 
@@ -35,6 +37,7 @@ class PlantPublic(SQLModel):
     species: str
     name: str
     can_id: str
-    environment_id: int
+    environment_id: int | None
+    crop_id: int | None
     auto_watering: bool
     sort_order: int

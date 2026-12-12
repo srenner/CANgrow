@@ -29,7 +29,7 @@ TypeScript client.
   so a new Environment must be PATCHed to get a profile.
 - `models/environment_target.py` stores a weekly band; `day` is 0 (Monday)
   through 6 (Sunday), and `kind` is `light`, `temperature`, or `humidity`.
-- `Plant` and `Crop` have no Patch schema at all.
+- `Plant` has no Patch schema at all.
 
 ## Time
 

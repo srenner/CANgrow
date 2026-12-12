@@ -5,6 +5,7 @@ from sqlmodel import SQLModel
 from contextlib import asynccontextmanager
 from database import engine
 from routers.environment_router import router as environment_router
+from routers.crop_router import router as crop_router
 from routers.environment_history_router import router as environment_history_router
 from routers.environment_profile_router import router as environment_profile_router
 from routers.environment_target_router import router as environment_target_router
@@ -28,6 +29,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(environment_router)
+app.include_router(crop_router)
 app.include_router(environment_history_router)
 app.include_router(environment_profile_router)
 app.include_router(environment_target_router)

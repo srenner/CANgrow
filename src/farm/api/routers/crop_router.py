@@ -1,0 +1,286 @@
+import logging
+from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlmodel import Session, select
+
+from database import get_session
+from shared import (
+    Crop,
+    CropCreate,
+    CropPatch,
+    CropPlantAssignment,
+    CropPlantAssignmentResult,
+    CropPublic,
+    Environment,
+    Plant,
+    PlantMove,
+    PlantPublic,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/crop",
+    tags=["crop"]
+)
+
+
+def _get_crop(session: Session, crop_id: int) -> Crop:
+    crop = session.exec(
+        select(Crop)
+        .where(Crop.id == crop_id)
+        .where(Crop.is_active == True)  # noqa: E712
+    ).one_or_none()
+    if crop is None:
+        raise HTTPException(status_code=404, detail="Crop not found")
+    return crop
+
+
+def _validate_environment(session: Session, environment_id: int | None) -> None:
+    if environment_id is None:
+        return
+    environment = session.exec(
+        select(Environment)
+        .where(Environment.id == environment_id)
+        .where(Environment.is_active == True)  # noqa: E712
+    ).one_or_none()
+    if environment is None:
+        raise HTTPException(status_code=404, detail="Environment not found")
+
+
+def _validate_fields(
+    *,
+    name: str | None,
+    start_date: int | None,
+    end_date: int | None,
+) -> None:
+    if name is not None and not name.strip():
+        raise HTTPException(status_code=422, detail="Crop name cannot be blank")
+    if start_date is not None and end_date is not None and end_date < start_date:
+        raise HTTPException(status_code=422, detail="Crop end date cannot precede its start date")
+
+
+def _crop_plants(session: Session, crop_id: int) -> List[Plant]:
+    return list(
+        session.exec(
+            select(Plant)
+            .where(Plant.crop_id == crop_id)
+            .where(Plant.is_active == True)  # noqa: E712
+            .order_by(Plant.sort_order, Plant.id)
+        ).all()
+    )
+
+
+@router.get("", response_model=List[CropPublic], operation_id="listCrops")
+def list_crops(
+    *,
+    session: Session = Depends(get_session),
+    environmentId: int | None = None,
+):
+    query = select(Crop).where(Crop.is_active == True)  # noqa: E712
+    if environmentId is not None:
+        query = query.where(Crop.environment_id == environmentId)
+    return session.exec(query.order_by(Crop.id)).all()
+
+
+@router.get("/{id}", response_model=CropPublic, operation_id="getCrop")
+def get_crop(*, session: Session = Depends(get_session), id: int):
+    return _get_crop(session, id)
+
+
+@router.post("", response_model=CropPublic, operation_id="createCrop")
+def create_crop(*, session: Session = Depends(get_session), crop: CropCreate):
+    _validate_fields(
+        name=crop.name,
+        start_date=crop.start_date,
+        end_date=crop.end_date,
+    )
+    _validate_environment(session, crop.environment_id)
+
+    db_crop = Crop.model_validate(crop)
+    db_crop.name = crop.name.strip()
+    session.add(db_crop)
+    session.commit()
+    session.refresh(db_crop)
+    logger.info("Created crop %s in environment %s", db_crop.id, db_crop.environment_id)
+    return db_crop
+
+
+@router.patch("/{id}", response_model=CropPublic, operation_id="updateCrop")
+def update_crop(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    crop: CropPatch,
+):
+    db_crop = _get_crop(session, id)
+    updates = crop.model_dump(exclude_unset=True)
+
+    if "name" in updates and updates["name"] is None:
+        raise HTTPException(status_code=422, detail="Crop name cannot be null")
+
+    _validate_fields(
+        name=updates.get("name"),
+        start_date=updates.get("start_date", db_crop.start_date),
+        end_date=updates.get("end_date", db_crop.end_date),
+    )
+
+    if (
+        "environment_id" in updates
+        and updates["environment_id"] != db_crop.environment_id
+    ):
+        _validate_environment(session, updates["environment_id"])
+
+    for field, value in updates.items():
+        if field == "name" and value is not None:
+            value = value.strip()
+        setattr(db_crop, field, value)
+    session.add(db_crop)
+
+    session.commit()
+    session.refresh(db_crop)
+    logger.info(
+        "Updated crop %s (environment %s)", db_crop.id, db_crop.environment_id
+    )
+    return db_crop
+
+
+@router.delete("/{id}", response_model=CropPublic, operation_id="deleteCrop")
+def delete_crop(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    deletePlants: bool = False,
+):
+    db_crop = _get_crop(session, id)
+    plants = _crop_plants(session, id)
+
+    for plant in plants:
+        if deletePlants:
+            plant.is_active = False
+        else:
+            plant.crop_id = None
+        session.add(plant)
+
+    db_crop.is_active = False
+    session.add(db_crop)
+    session.commit()
+    session.refresh(db_crop)
+    logger.info(
+        "Deleted crop %s (%d plants, deletePlants=%s)",
+        db_crop.id,
+        len(plants),
+        deletePlants,
+    )
+    return db_crop
+
+
+@router.get("/{id}/plants", response_model=List[PlantPublic], operation_id="listCropPlants")
+def list_crop_plants(*, session: Session = Depends(get_session), id: int):
+    _get_crop(session, id)
+    return _crop_plants(session, id)
+
+
+@router.post(
+    "/{id}/plants",
+    response_model=CropPlantAssignmentResult,
+    operation_id="assignPlantsToCrop",
+)
+def assign_plants_to_crop(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    assignment: CropPlantAssignment,
+):
+    db_crop = _get_crop(session, id)
+
+    plant_ids = list(dict.fromkeys(assignment.plant_ids))
+    if not plant_ids:
+        return CropPlantAssignmentResult(assigned=[], moved=[])
+
+    plants = list(
+        session.exec(
+            select(Plant)
+            .where(Plant.id.in_(plant_ids))
+            .where(Plant.is_active == True)  # noqa: E712
+        ).all()
+    )
+    found_ids = {plant.id for plant in plants}
+    missing_ids = [plant_id for plant_id in plant_ids if plant_id not in found_ids]
+    if missing_ids:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Plants not found: {', '.join(str(pid) for pid in missing_ids)}",
+        )
+
+    moved: list[PlantMove] = []
+    for plant in plants:
+        previous_crop_id = plant.crop_id
+        previous_environment_id = plant.environment_id
+
+        crop_changed = (
+            previous_crop_id is not None and previous_crop_id != db_crop.id
+        )
+        environment_cleared = previous_environment_id is not None
+
+        if crop_changed or environment_cleared:
+            previous_crop = (
+                session.get(Crop, previous_crop_id)
+                if previous_crop_id is not None
+                else None
+            )
+            moved.append(
+                PlantMove(
+                    plant_id=plant.id or 0,
+                    previous_crop_id=previous_crop_id,
+                    previous_crop_name=previous_crop.name if previous_crop else None,
+                    previous_environment_id=previous_environment_id,
+                )
+            )
+
+        plant.crop_id = db_crop.id
+        plant.environment_id = None
+        session.add(plant)
+
+    session.commit()
+    for plant in plants:
+        session.refresh(plant)
+
+    logger.info(
+        "Assigned %d plants to crop %s (%d moved)", len(plants), db_crop.id, len(moved)
+    )
+    return CropPlantAssignmentResult(
+        assigned=[PlantPublic.model_validate(plant, from_attributes=True) for plant in plants],
+        moved=moved,
+    )
+
+
+@router.delete(
+    "/{id}/plants/{plantId}",
+    response_model=PlantPublic,
+    operation_id="removePlantFromCrop",
+)
+def remove_plant_from_crop(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    plantId: int,
+):
+    _get_crop(session, id)
+
+    plant = session.exec(
+        select(Plant)
+        .where(Plant.id == plantId)
+        .where(Plant.crop_id == id)
+        .where(Plant.is_active == True)  # noqa: E712
+    ).one_or_none()
+    if plant is None:
+        raise HTTPException(status_code=404, detail="Plant not found in crop")
+
+    plant.crop_id = None
+    session.add(plant)
+    session.commit()
+    session.refresh(plant)
+    logger.info("Removed plant %s from crop %s", plantId, id)
+    return plant

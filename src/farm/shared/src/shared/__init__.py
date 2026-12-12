@@ -1,6 +1,14 @@
 from .models.base_table import BaseTable
 from .models.camera_link import CameraLink, CameraLinkCreate, CameraLinkPatch, CameraLinkPublic
-from .models.crop import Crop
+from .models.crop import (
+    Crop,
+    CropCreate,
+    CropPatch,
+    CropPlantAssignment,
+    CropPlantAssignmentResult,
+    CropPublic,
+    PlantMove,
+)
 from .models.environment import Environment, EnvironmentCreate, EnvironmentPatch, EnvironmentPublic
 from .models.environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic, EnvironmentSnapshot
 from .models.environment_profile import EnvironmentProfile, EnvironmentProfileCreate, EnvironmentProfilePatch, EnvironmentProfilePublic

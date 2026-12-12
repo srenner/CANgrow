@@ -5,8 +5,10 @@
 ```mermaid
 erDiagram
     Environment ||--o{ EnvironmentHistory : has
-    Environment ||--o{ Plant : contains
+    Environment |o--o{ Plant : contains
+    Environment |o--o{ Crop : hosts
     Environment ||--o{ CameraLink : monitors
+    Crop |o--o{ Plant : groups
     EnvironmentProfile ||--o{ Environment : configures
     EnvironmentProfile ||--o{ EnvironmentHistory : tags
     EnvironmentProfile ||--o{ EnvironmentTarget : defines
@@ -68,6 +70,7 @@ erDiagram
         string name
         string can_id
         int environment_id FK
+        int crop_id FK
         bool auto_watering
         int sort_order
         int created_at
@@ -110,6 +113,7 @@ erDiagram
         string batch_number
         int start_date
         int end_date
+        int environment_id FK
         int created_at
         bool is_active
     }
@@ -154,6 +158,11 @@ single `datetime`/`created_at` column instead.
 
 - **Plant**: Individual plant monitoring nodes with sensors
   - Inherits: `created_at`, `updated_at`, `is_active`
+  - Optionally belongs to one Crop via `crop_id`
+  - Uses `environment_id` only when it is **not** in a crop. A plant must never
+    have both: when `crop_id` is set, its environment is the crop's
+    `environment_id` and the plant's own field is null
+  - Uncropped plants may be unplaced (`environment_id` null)
   
 - **PlantHistory**: Time-series sensor data for soil conditions
   - No inheritance - uses `datetime` field for timestamps
@@ -167,8 +176,15 @@ single `datetime`/`created_at` column instead.
   - Inherits: `created_at`, `updated_at`, `is_active`
   - Uses `start_date`/`end_date` for the batch lifetime and `batch_number` as an
     external reference
-  - Currently model-only: not exposed by any API router and has no
-    `Create`/`Patch`/`Public` schemas
+  - Optionally placed in one Environment via `environment_id`
+  - Groups plants through `Plant.crop_id`; a plant belongs to at most one crop
+  - Authoritative location for its plants: assigning a plant to a crop clears
+    the plant's own `environment_id`, and moving the crop moves the plants
+  - Deleting a crop is a soft delete; `deletePlants` defaults to `false`
+    (detach member plants, leaving them unplaced) and `true` soft-deletes them
+    instead
+  - Growth stages, biological targets, and watering settings are not modelled
+    yet
 
 ### Miscellaneous
 

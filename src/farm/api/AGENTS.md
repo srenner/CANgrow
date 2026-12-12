@@ -48,7 +48,7 @@ settings live in `src/farm/shared`; read that guide before changing the contract
 - `shared/models/environment_target.py` stores a weekly band; `day` is 0
   (Monday) through 6 (Sunday), and `kind` is `light`, `temperature`, or
   `humidity`.
-- `Plant` and `Crop` have no Patch schema at all.
+- `Plant` has no Patch schema at all.
 
 ## Verify
 
