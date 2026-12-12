@@ -54,8 +54,8 @@
     const { isDark } = useDarkMode();
     function bandColors(): { light: string; heat: string } {
         return isDark.value
-            ? { light: 'rgba(251, 191, 36, 0.09)', heat: 'rgba(248, 32, 32, 0.06)' }
-            : { light: 'rgba(251, 191, 36, 0.24)', heat: 'rgba(239, 68, 68, 0.14)' };
+            ? { light: 'rgba(251, 191, 36, 0.18)', heat: 'rgba(248, 32, 32, 0.16)' }
+            : { light: 'rgba(251, 191, 36, 0.38)', heat: 'rgba(239, 68, 68, 0.26)' };
     }
 
     type RelayState = 'light' | 'heat' | 'both';
@@ -76,9 +76,13 @@
         return { color: state === 'light' ? light : heat };
     }
 
+    /** Height of the relay-state strips pinned to the top of the plot. */
+    const RELAY_STRIP_PX = 16;
+
     /**
      * Collapse consecutive samples into one region per relay state. A sample's
      * state is held until the next sample; the last one spans one extra interval.
+     * Each region is a thin strip at the top of the plot, not a full-height band.
      */
     function buildBands(records: EnvironmentHistoryPublic[]): TimeRegion[] {
         const bands: TimeRegion[] = [];
@@ -86,7 +90,12 @@
 
         function flush() {
             if (!run) return;
-            bands.push({ start: run.start, end: run.end, ...relayStyle(run.state) });
+            bands.push({
+                start: run.start,
+                end: run.end,
+                topStripPx: RELAY_STRIP_PX,
+                ...relayStyle(run.state),
+            });
             run = null;
         }
 

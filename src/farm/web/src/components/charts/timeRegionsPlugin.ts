@@ -1,4 +1,4 @@
-import type uPlot from 'uplot';
+import uPlot from 'uplot';
 
 /** A shaded vertical slice on the chart's time axis, in epoch milliseconds. */
 export interface TimeRegion {
@@ -12,6 +12,11 @@ export interface TimeRegion {
      * do not composite into a muddy third color.
      */
     stripeColor?: string;
+    /**
+     * When set, the region is drawn as a strip this many CSS pixels tall,
+     * anchored to the top of the plot area instead of filling its height.
+     */
+    topStripPx?: number;
 }
 
 export interface TimeRegionsPlugin extends uPlot.Plugin {
@@ -135,8 +140,12 @@ export function timeRegionsPlugin(initial: readonly TimeRegion[] = []): TimeRegi
                     const width = right - left;
                     if (width <= 0) continue;
 
+                    const height = region.topStripPx != null
+                        ? Math.min(region.topStripPx * uPlot.pxRatio, bbox.height)
+                        : bbox.height;
+
                     ctx.fillStyle = fillFor(ctx, region);
-                    ctx.fillRect(left, bbox.top, width, bbox.height);
+                    ctx.fillRect(left, bbox.top, width, height);
                 }
             },
         },
