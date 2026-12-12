@@ -58,70 +58,63 @@
             : { light: 'rgba(251, 191, 36, 0.38)', heat: 'rgba(239, 68, 68, 0.26)' };
     }
 
-    type RelayState = 'light' | 'heat' | 'both';
+    type Relay = 'light' | 'heat';
 
-    function relayState(record: EnvironmentHistoryPublic): RelayState | null {
-        if (record.light_status && record.heat_status) return 'both';
-        if (record.light_status) return 'light';
-        if (record.heat_status) return 'heat';
-        return null;
+    const RELAY_STRIP_PX = 14; // height per strip
+    const RELAY_ROW_GAP_PX = 2;
+
+    const RELAY_ROWS: { relay: Relay; topOffsetPx: number }[] = [
+        { relay: 'light', topOffsetPx: 0 },
+        { relay: 'heat', topOffsetPx: RELAY_STRIP_PX + RELAY_ROW_GAP_PX },
+    ];
+
+    function relayColor(relay: Relay): string {
+        return bandColors()[relay];
     }
-
-    function relayStyle(state: RelayState): Pick<TimeRegion, 'color' | 'stripeColor'> {
-        const { light, heat } = bandColors();
-        if (state === 'both') {
-            // Diagonally striped instead of compositing yellow + red into green.
-            return { color: light, stripeColor: heat };
-        }
-        return { color: state === 'light' ? light : heat };
-    }
-
-    /** Height of the relay-state strips pinned to the top of the plot. */
-    const RELAY_STRIP_PX = 16;
-
-    /**
-     * Collapse consecutive samples into one region per relay state. A sample's
-     * state is held until the next sample; the last one spans one extra interval.
-     * Each region is a thin strip at the top of the plot, not a full-height band.
-     */
+    /** Merge adjacent active relay samples into continuous time bands. */
     function buildBands(records: EnvironmentHistoryPublic[]): TimeRegion[] {
         const bands: TimeRegion[] = [];
-        let run: { start: number; end: number; state: RelayState } | null = null;
 
-        function flush() {
-            if (!run) return;
-            bands.push({
-                start: run.start,
-                end: run.end,
-                topStripPx: RELAY_STRIP_PX,
-                ...relayStyle(run.state),
-            });
-            run = null;
-        }
+        for (const row of RELAY_ROWS) {
+            let run: { start: number; end: number } | null = null;
 
-        for (let i = 0; i < records.length; i += 1) {
-            const record = records[i]!;
-            const state = relayState(record);
-
-            if (state == null) {
-                flush();
-                continue;
+            function flush() {
+                if (!run) return;
+                bands.push({
+                    start: run.start,
+                    end: run.end,
+                    topStripPx: RELAY_STRIP_PX,
+                    topOffsetPx: row.topOffsetPx,
+                    color: relayColor(row.relay),
+                });
+                run = null;
             }
 
-            const next = records[i + 1];
-            const previous = records[i - 1];
-            const interval = previous ? record.datetime - previous.datetime : 1000;
-            const end = next ? next.datetime : record.datetime + Math.max(interval, 1000);
+            for (let i = 0; i < records.length; i += 1) {
+                const record = records[i]!;
+                const active = row.relay === 'light' ? record.light_status : record.heat_status;
 
-            if (run && run.state === state && run.end === record.datetime) {
-                run.end = end;
-            } else {
-                flush();
-                run = { start: record.datetime, end, state };
+                if (!active) {
+                    flush();
+                    continue;
+                }
+
+                const next = records[i + 1];
+                const previous = records[i - 1];
+                const interval = previous ? record.datetime - previous.datetime : 1000;
+                const end = next ? next.datetime : record.datetime + Math.max(interval, 1000);
+
+                if (run && run.end === record.datetime) {
+                    run.end = end;
+                } else {
+                    flush();
+                    run = { start: record.datetime, end };
+                }
             }
+
+            flush();
         }
 
-        flush();
         return bands;
     }
 

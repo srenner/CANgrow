@@ -2,9 +2,7 @@
     export type LiveChartSeries = {
         label: string;
         unit?: string;
-        /** CSS custom property that holds the line color. */
         colorVar?: string;
-        /** Y-axis the series is measured against. */
         axis?: 'left' | 'right';
     };
 </script>
@@ -13,7 +11,7 @@
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import uPlot, { type AlignedData } from 'uplot';
     import 'uplot/dist/uPlot.min.css';
-    import { timeRegionsPlugin, type TimeRegion } from '@/components/charts/timeRegionsPlugin';
+    import { stripGutterPx, timeRegionsPlugin, type TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useServerTime } from '@/composables/useServerTime';
 
     type ChartSeries = LiveChartSeries;
@@ -22,7 +20,7 @@
         data: AlignedData;
         series: ChartSeries[];
         bands?: TimeRegion[];
-        /** Full x extent in canonical milliseconds; keeps the axis stable while downsampling. */
+        /** Full range of x axis; keeps the axis stable while downsampling. */
         xRange?: [number, number] | null;
     }>(), {
         bands: () => [],
@@ -47,6 +45,11 @@
 
     const chart = ref<HTMLDivElement | null>(null);
     const isEmpty = computed(() => (props.data[0]?.length ?? 0) === 0);
+
+    /** Room above the plot reserved for stacked strip regions (relay rows). */
+    const topGutter = computed(() => stripGutterPx(props.bands));
+    /** Breathing room above any strips. */
+    const CHART_TOP_PAD = 8;
 
     const regionsPlugin = timeRegionsPlugin();
     const { formatTime, timezone, utcOffsetMinutes } = useServerTime();
@@ -147,7 +150,7 @@
 
         return {
             ...chartSize(),
-            padding: [8, 8, 0, 4],
+            padding: [CHART_TOP_PAD + topGutter.value, 8, 0, 4],
             plugins: [regionsPlugin],
             legend: { show: true, live: true },
             cursor: {
@@ -234,6 +237,12 @@
 
     watch(() => props.bands, (bands) => {
         regionsPlugin.setRegions(bands);
+    });
+
+    // Padding is fixed at construction, so reserve the strip gutter by
+    // rebuilding the plot when its height changes.
+    watch(topGutter, () => {
+        if (chart.value) createPlot();
     });
 
     watch(() => props.series, () => {
