@@ -15,6 +15,7 @@
     "type-check": "vue-tsc --build",
     "lint": "eslint . --fix --cache",
     "format": "prettier --write --experimental-cli src/",
+    "codegen": "openapi-ts",
     "openapi-ts": "openapi-ts"
   },
   "dependencies": {
