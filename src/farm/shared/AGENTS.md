@@ -16,7 +16,8 @@ TypeScript client.
 - Don't add unused schemas for symmetry.
 - Use epoch milliseconds for all stored and transmitted timestamps.
 - Keep `BaseTable` fields consistent: `created_at`, `updated_at`, `is_active`.
-- Do not add database engines or session management here.
+- Database engines and schema bootstrap live in `shared/db.py`; keep sessions
+  in each application.
 - Export new public models from `shared/__init__.py` and
   `shared/models/__init__.py`.
 - Prefer additive changes. Tell the owner when a schema change may require a

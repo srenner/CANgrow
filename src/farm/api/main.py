@@ -1,9 +1,7 @@
 import logging
 
 from fastapi import FastAPI
-from sqlmodel import SQLModel
 from contextlib import asynccontextmanager
-from database import engine
 from routers.environment_router import router as environment_router
 from routers.crop_router import router as crop_router
 from routers.environment_history_router import router as environment_history_router
@@ -18,12 +16,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 logger = logging.getLogger(__name__)
 
-def create_db_and_tables():
-    SQLModel.metadata.create_all(engine)
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    create_db_and_tables()
+    logger.info("Farm API starting; schema is owned by the CAN service")
     yield
     logger.info("Shutdown complete")
 

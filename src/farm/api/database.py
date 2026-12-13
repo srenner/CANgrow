@@ -1,9 +1,7 @@
-from sqlmodel import Session, create_engine
-import shared.models  # noqa: F401  register table models with SQLModel.metadata
-from shared.config import Settings
+from sqlmodel import Session
+from shared.db import build_engine
 
-settings = Settings()
-engine = create_engine(settings.DATABASE_URL, connect_args=settings.CONNECT_ARGS)
+engine = build_engine()
 
 
 def get_session():

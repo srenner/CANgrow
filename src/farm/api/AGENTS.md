@@ -34,8 +34,12 @@ settings live in `src/farm/shared`; read that guide before changing the contract
 ## Persistence
 
 - `create_all` is the only schema mechanism. There are no migrations.
-- History persistence is **not implemented**. If adding it, write to SQLite in
-  batches, then update the live cache. A restart must lose at most a few seconds.
+- The schema is **owned by the CAN service**: it creates the database and tables
+  on startup. The API never creates tables and fails if the DB is missing.
+  Bootstrap a standalone API dev DB with
+  `cd src/farm/service && uv run python service.py --init-db`.
+- The service persists one `EnvironmentHistory` row per environment per minute.
+  Live history still comes from the in-memory cache.
 - WebSocket broadcasts must be filtered by `environment_id`. Support multiple
   concurrent sockets per environment.
 

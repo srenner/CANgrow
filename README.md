@@ -62,8 +62,11 @@ uv add --package cangrow-service <package> # add a dependency to the service
 
 ### Database
 
-- SQLite file: `src/farm/database/cangrow.db`
-- Schema is created by `SQLModel.metadata.create_all` on API startup. There are no migrations.
+- SQLite file: `src/farm/database/cangrow.db` (absolute path resolved from the
+  shared package; override with `CANGROW_DATABASE_URL`)
+- Schema is created by the CAN service with `SQLModel.metadata.create_all` on
+  startup; run `uv run python service.py --init-db` from `src/farm/service` to
+  create it without starting the simulation. There are no migrations.
 
 ### First-time setup
 

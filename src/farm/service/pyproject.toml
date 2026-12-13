@@ -6,8 +6,12 @@ requires-python = ">=3.13"
 dependencies = [
     "python-can>=4.3.0",
     "requests>=2.31.0",
+    "cangrow-shared",
 ]
 
 [tool.uv]
 # Application, not a library: install dependencies only, never the project itself.
 package = false
+
+[tool.uv.sources]
+cangrow-shared = { workspace = true }
