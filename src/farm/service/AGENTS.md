@@ -4,8 +4,15 @@ Inherits `../../AGENTS.md`.
 
 ## Scope
 
-`service.py` currently streams mock environment readings to the API and persists
+The service currently streams mock environment readings to the API and persists
 minute-level history. Real CAN RX/TX is not implemented yet.
+
+## Layout
+
+`service.py` is a shim; the code is in `cangrow_service/`. `cli.py` parses and
+wires, `runner.py` owns threads and shutdown, `simulation/` is the pure model,
+`sinks/` holds each consumer. Add consumers as sinks, not branches in the sample
+loop.
 
 ## Ownership
 
@@ -18,14 +25,14 @@ minute-level history. Real CAN RX/TX is not implemented yet.
 
 ## History writes
 
-- One `EnvironmentHistory` row per environment per closed minute.
-- Values come from the **last sample** of the minute; `datetime` is the minute
-  start in epoch milliseconds.
-- Partial minutes are flushed on shutdown, so a restart inside the same minute
-  can produce one duplicate row for that minute.
-- DB errors are logged and the minute is dropped; they must never stop the
-  sample loop.
-- WAL mode is enabled at bootstrap so the API can read while the service writes.
+- One `EnvironmentHistory` row per environment per closed minute, from the last
+  sample of that minute, stamped at the minute start in epoch milliseconds.
+- Partial minutes flush on shutdown; a restart in the same minute can produce one
+  duplicate row.
+- Workers never open a session. They enqueue on a bounded queue and one
+  `history-writer` thread commits in batches. A full queue or a failed batch
+  drops rows and logs; neither may stop sampling.
+- WAL is enabled at bootstrap so the API can read while the service writes.
 
 ## Conventions
 

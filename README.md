@@ -104,4 +104,5 @@ You can also run the service on its own from `src/farm/service` with
 and `--seed` to tune the stream. Lights and heat toggle on short demo cycles
 (`--light-cycle`, `--heat-cycle`, in seconds) so their on/off bands are visible
 in the live chart; pass `0` for either to use the realistic daily photoperiod or
-thermostat hysteresis instead.
+thermostat hysteresis instead. `service.py` is a shim; the code is in
+`cangrow_service/` (see `src/farm/service/README.md`).
