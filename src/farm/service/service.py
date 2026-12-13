@@ -1,10 +1,12 @@
 """CANgrow mock data service.
 
-Streams realistic-looking environment readings to the Farm API live endpoint.
+Streams realistic-looking environment readings to the Farm API live endpoint and
+persists one aggregated `EnvironmentHistory` row per environment per minute.
 One worker thread is started per environment id so every environment gets its
 own independent firehose of samples.
 
-Real CAN bus RX/TX handling is not implemented yet.
+The service owns database creation (see `--init-db`); the API does not create
+tables. Real CAN bus RX/TX handling is not implemented yet.
 """
 
 import argparse
@@ -17,6 +19,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 import requests
+from sqlalchemy import Engine
+from sqlalchemy.exc import SQLAlchemyError
+
+from shared.config import Settings
+from shared.db import bootstrap_database, build_engine, open_session
+from shared.models.environment_history import EnvironmentHistory
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +32,8 @@ API_PATH = "/live/environment-history"
 DEFAULT_API_URL = "http://localhost:8000"
 DEFAULT_INTERVAL_SECONDS = 0.1
 DEFAULT_PROFILE_ID = 1
+
+MINUTE_MS = 60_000
 
 # Fast relay cycles keep light/heat transitions visible inside the 15-minute
 # live chart. Set either cycle to 0 to fall back to realistic behavior
@@ -239,19 +249,52 @@ class EnvironmentSimulator:
         }
 
 
+def persist_environment_minute(
+    engine: Engine,
+    minute_start_ms: int,
+    payload: dict[str, object],
+) -> None:
+    """Persist the last sample of a closed minute, timestamped at minute start."""
+    record = EnvironmentHistory(
+        environment_id=payload["environment_id"],
+        environment_profile_id=payload["environment_profile_id"],
+        light_status=payload["light_status"],
+        heat_status=payload["heat_status"],
+        temperature=payload["temperature"],
+        humidity=payload["humidity"],
+        gas=payload["gas"],
+        datetime=minute_start_ms,
+    )
+
+    try:
+        with open_session(engine) as session:
+            session.add(record)
+            session.commit()
+    except SQLAlchemyError:
+        logger.warning(
+            "Environment %s: failed to persist minute %d",
+            payload.get("environment_id"),
+            minute_start_ms,
+            exc_info=True,
+        )
+
+
 def run_environment(
     simulator: EnvironmentSimulator,
     endpoint: str,
     interval_seconds: float,
     stop_event: threading.Event,
+    engine: Engine,
 ) -> None:
-    """Post samples for one environment until *stop_event* is set."""
+    """Post samples and persist minute rows for one environment until stopped."""
     session = requests.Session()
     last_sample = time.monotonic()
     last_summary = last_sample
     last_failure_log = 0.0
     sent = 0
     failures = 0
+    bucket_minute_ms: int | None = None
+    bucket_payload: dict[str, object] | None = None
 
     logger.info(
         "Environment %s: streaming to %s every %.3fs",
@@ -266,7 +309,16 @@ def run_environment(
             dt_seconds = max(sample_started - last_sample, 0.001)
             last_sample = sample_started
 
-            payload = simulator.sample(datetime.now(), dt_seconds)
+            now_dt = datetime.now()
+            payload = simulator.sample(now_dt, dt_seconds)
+            minute_start_ms = int(now_dt.timestamp() * 1000) // MINUTE_MS * MINUTE_MS
+            if bucket_minute_ms is not None and minute_start_ms != bucket_minute_ms:
+                if bucket_payload is not None:
+                    persist_environment_minute(
+                        engine, bucket_minute_ms, bucket_payload
+                    )
+            bucket_minute_ms = minute_start_ms
+            bucket_payload = payload
             try:
                 response = session.post(endpoint, json=payload, timeout=5)
                 response.raise_for_status()
@@ -311,6 +363,10 @@ def run_environment(
     except Exception:
         logger.exception("Environment %s: worker crashed", simulator.environment_id)
     finally:
+        # Flush the partially collected minute so a restart loses at most a
+        # few seconds of history.
+        if bucket_minute_ms is not None and bucket_payload is not None:
+            persist_environment_minute(engine, bucket_minute_ms, bucket_payload)
         session.close()
         logger.info(
             "Environment %s: stopped after %d sent, %d failed",
@@ -405,6 +461,11 @@ def main(argv: list[str] | None = None) -> int:
             f"{DEFAULT_HEAT_CYCLE_SECONDS:g}); 0 uses thermostat hysteresis"
         ),
     )
+    parser.add_argument(
+        "--init-db",
+        action="store_true",
+        help="create the database and tables, then exit",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -416,6 +477,18 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--interval must be greater than zero")
     if args.light_cycle < 0 or args.heat_cycle < 0:
         parser.error("--light-cycle and --heat-cycle must be zero or greater")
+
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        bootstrap_database(engine)
+    except Exception:
+        logger.exception("Failed to initialize the database at %s", settings.DATABASE_URL)
+        return 1
+
+    if args.init_db:
+        logger.info("Database initialized; exiting")
+        return 0
 
     try:
         environment_ids = parse_environment_ids(args.environment_ids)
@@ -445,7 +518,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         thread = threading.Thread(
             target=run_environment,
-            args=(simulator, endpoint, args.interval, stop_event),
+            args=(simulator, endpoint, args.interval, stop_event, engine),
             name=f"environment-{environment_id}",
             daemon=True,
         )

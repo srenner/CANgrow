@@ -37,8 +37,10 @@ from code are not implemented. Verify before extending.
 ## Current state — do not assume
 
 - Node firmware is a stub loop; no CAN implementation.
-- The CAN service runs mock data only and never persists history.
-- Live history exists only in an in-memory cache; DB history tables are empty.
+- The CAN service runs mock data, creates the database, and persists one
+  `EnvironmentHistory` row per environment per minute.
+- Live history still comes from an in-memory cache; the API does not create
+  tables.
 - The web app hardcodes `localhost` for HTTP and WebSocket.
 - ESLint has existing errors.
 

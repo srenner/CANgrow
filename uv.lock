@@ -66,12 +66,14 @@ name = "cangrow-service"
 version = "0.1.0"
 source = { virtual = "src/farm/service" }
 dependencies = [
+    { name = "cangrow-shared" },
     { name = "python-can" },
     { name = "requests" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cangrow-shared", editable = "src/farm/shared" },
     { name = "python-can", specifier = ">=4.3.0" },
     { name = "requests", specifier = ">=2.31.0" },
 ]
