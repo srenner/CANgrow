@@ -255,22 +255,21 @@ def persist_environment_minute(
     payload: dict[str, object],
 ) -> None:
     """Persist the last sample of a closed minute, timestamped at minute start."""
-    record = EnvironmentHistory(
-        environment_id=payload["environment_id"],
-        environment_profile_id=payload["environment_profile_id"],
-        light_status=payload["light_status"],
-        heat_status=payload["heat_status"],
-        temperature=payload["temperature"],
-        humidity=payload["humidity"],
-        gas=payload["gas"],
-        datetime=minute_start_ms,
-    )
-
     try:
+        record = EnvironmentHistory(
+            environment_id=payload["environment_id"],
+            environment_profile_id=payload["environment_profile_id"],
+            light_status=payload["light_status"],
+            heat_status=payload["heat_status"],
+            temperature=payload["temperature"],
+            humidity=payload["humidity"],
+            gas=payload["gas"],
+            datetime=minute_start_ms,
+        )
         with open_session(engine) as session:
             session.add(record)
             session.commit()
-    except SQLAlchemyError:
+    except (KeyError, ValueError, SQLAlchemyError):
         logger.warning(
             "Environment %s: failed to persist minute %d",
             payload.get("environment_id"),
