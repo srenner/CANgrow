@@ -11,6 +11,7 @@ from shared.models.environment_history import (
     EnvironmentHistoryPublic,
     EnvironmentSnapshot,
 )
+from shared.models.reading import ReadingMessage
 
 logger = logging.getLogger(__name__)
 
@@ -68,9 +69,23 @@ async def environment_history_ws(websocket: WebSocket, environmentId: int):
             _environment_broadcast_locks.pop(environmentId, None)
         logger.info("Live socket closed for environment %s (%d open)", environmentId, len(connections))
 
-@router.post("/environment-history", response_model=int, operation_id="createLiveEnvironmentHistory")
-async def post_live_environment_history(*, environment_history: EnvironmentHistoryCreate):
-    validated_environment_history = EnvironmentHistory.model_validate(environment_history)
+async def ingest(reading: ReadingMessage) -> None:
+    """Feed one MQTT reading through the same path as the HTTP endpoint."""
+    await _ingest_entry(
+        EnvironmentHistory(
+            environment_id=reading.environment_id,
+            environment_profile_id=reading.environment_profile_id,
+            light_status=reading.light_status,
+            heat_status=reading.heat_status,
+            temperature=reading.temperature,
+            humidity=reading.humidity,
+            gas=reading.gas,
+            datetime=reading.at,
+        )
+    )
+
+
+async def _ingest_entry(validated_environment_history: EnvironmentHistory) -> None:
     environment_history_cache.add(validated_environment_history)
 
     environment_id = validated_environment_history.environment_id
@@ -102,4 +117,8 @@ async def post_live_environment_history(*, environment_history: EnvironmentHisto
                     ws_connections.pop(environment_id, None)
                     _environment_broadcast_locks.pop(environment_id, None)
 
+
+@router.post("/environment-history", response_model=int, operation_id="createLiveEnvironmentHistory")
+async def post_live_environment_history(*, environment_history: EnvironmentHistoryCreate):
+    await _ingest_entry(EnvironmentHistory.model_validate(environment_history))
     return len(environment_history_cache.items)

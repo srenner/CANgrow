@@ -4,8 +4,9 @@ Inherits `../../AGENTS.md`.
 
 ## Scope
 
-The service currently streams mock environment readings to the API and persists
-minute-level history. Real CAN RX/TX is not implemented yet.
+The service publishes mock environment readings to MQTT by default (HTTP with
+`--sink http`) and persists minute-level history. Real CAN RX/TX is not
+implemented yet.
 
 ## Layout
 

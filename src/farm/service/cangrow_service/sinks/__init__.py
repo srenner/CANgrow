@@ -7,5 +7,6 @@ loop in `run_environment`.
 from cangrow_service.sinks.base import Sink
 from cangrow_service.sinks.history import HistorySink
 from cangrow_service.sinks.live import LiveApiSink
+from cangrow_service.sinks.mqtt import MqttSink
 
-__all__ = ["HistorySink", "LiveApiSink", "Sink"]
+__all__ = ["HistorySink", "LiveApiSink", "MqttSink", "Sink"]

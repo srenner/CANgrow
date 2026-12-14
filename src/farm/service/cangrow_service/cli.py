@@ -7,16 +7,18 @@ import threading
 
 from shared.config import Settings
 from shared.db import bootstrap_database, build_engine
+from shared.rates import DEFAULT_INTERVAL_MS, hz_to_interval_ms, validate_interval_ms
 
 from cangrow_service.config import (
     API_PATH,
     DEFAULT_API_URL,
     DEFAULT_HEAT_CYCLE_SECONDS,
-    DEFAULT_INTERVAL_SECONDS,
     DEFAULT_LIGHT_CYCLE_SECONDS,
     DEFAULT_PROFILE_ID,
+    DEFAULT_SINK,
     ServiceConfig,
 )
+from cangrow_service.rates import NodeRates, start_rate_poller
 from cangrow_service.runner import (
     install_signal_handlers,
     start_workers,
@@ -25,6 +27,7 @@ from cangrow_service.runner import (
 from cangrow_service.simulation.model import EnvironmentSimulator
 from cangrow_service.sinks.history import HistorySink
 from cangrow_service.sinks.live import LiveApiSink
+from cangrow_service.sinks.mqtt import MqttSink
 
 logger = logging.getLogger(__name__)
 
@@ -73,13 +76,33 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"Farm API base URL (default: {DEFAULT_API_URL})",
     )
     parser.add_argument(
-        "--interval",
-        type=float,
-        default=DEFAULT_INTERVAL_SECONDS,
-        metavar="SECONDS",
+        "--sink",
+        choices=("mqtt", "http"),
+        default=None,
         help=(
-            "delay between samples per environment "
-            f"(default: {DEFAULT_INTERVAL_SECONDS})"
+            "where samples go: MQTT, or the legacy HTTP live endpoint "
+            "(default: mqtt, or http when CANGROW_MQTT_ENABLED is false)"
+        ),
+    )
+    parser.add_argument(
+        "--mqtt-host",
+        default=None,
+        help="MQTT broker host (default: CANGROW_MQTT_HOST or localhost)",
+    )
+    parser.add_argument(
+        "--mqtt-port",
+        type=int,
+        default=None,
+        help="MQTT broker port (default: CANGROW_MQTT_PORT or 1883)",
+    )
+    parser.add_argument(
+        "--hz",
+        type=float,
+        default=None,
+        metavar="RATE",
+        help=(
+            "firehose rate for every simulated node, in Hz; per-node overrides "
+            f"stored in the database still win (default: {DEFAULT_INTERVAL_MS} ms)"
         ),
     )
     parser.add_argument(
@@ -151,12 +174,30 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
 
-    if args.interval <= 0:
-        parser.error("--interval must be greater than zero")
     if args.light_cycle < 0 or args.heat_cycle < 0:
         parser.error("--light-cycle and --heat-cycle must be zero or greater")
+    if args.mqtt_port is not None and not 0 < args.mqtt_port < 65536:
+        parser.error("--mqtt-port must be between 1 and 65535")
 
     settings = Settings()
+    try:
+        interval_ms = (
+            hz_to_interval_ms(args.hz)
+            if args.hz is not None
+            else validate_interval_ms(settings.FIREHOSE_INTERVAL_MS)
+        )
+    except ValueError as exc:
+        parser.error(
+            f"firehose interval must be between 100 and 60000 ms: {exc} "
+            "(check --hz and CANGROW_FIREHOSE_INTERVAL_MS)"
+        )
+    if args.sink is None:
+        args.sink = DEFAULT_SINK if settings.MQTT_ENABLED else "http"
+    if args.sink == "mqtt" and not settings.MQTT_ENABLED:
+        parser.error(
+            "MQTT is disabled (CANGROW_MQTT_ENABLED=false); "
+            "use --sink http or enable MQTT"
+        )
     engine = build_engine(settings)
     try:
         bootstrap_database(engine)
@@ -180,32 +221,50 @@ def main(argv: list[str] | None = None) -> int:
     config = ServiceConfig(
         environment_ids=environment_ids,
         endpoint=f"{args.api_url.rstrip('/')}{API_PATH}",
-        interval_seconds=args.interval,
+        interval_ms=interval_ms,
         profile_id=args.profile_id,
         seed=args.seed,
         light_cycle_seconds=args.light_cycle,
         heat_cycle_seconds=args.heat_cycle,
+        sink=args.sink,
+        mqtt_host=args.mqtt_host or settings.MQTT_HOST,
+        mqtt_port=args.mqtt_port or settings.MQTT_PORT,
     )
     simulators = _build_simulators(config)
 
-    sinks = [
-        LiveApiSink(config.endpoint, config.interval_seconds, config.environment_ids),
-        HistorySink(engine, config.environment_ids),
-    ]
+    if config.sink == "http":
+        transport_sink = LiveApiSink(
+            config.endpoint, config.interval_ms / 1000.0, config.environment_ids
+        )
+        destination = config.endpoint
+        if not settings.MQTT_ENABLED:
+            logger.info("MQTT is disabled; samples go to the HTTP live endpoint")
+    else:
+        transport_sink = MqttSink(
+            config.mqtt_host, config.mqtt_port, config.environment_ids
+        )
+        destination = f"mqtt://{config.mqtt_host}:{config.mqtt_port}"
+
+    sinks = [transport_sink, HistorySink(engine, config.environment_ids)]
+    rates = NodeRates(config.interval_ms, config.environment_ids)
+    try:
+        rates.refresh(engine)
+    except Exception:
+        logger.exception("Failed to load firehose overrides; using the default")
+
     stop_event = threading.Event()
     install_signal_handlers(stop_event)
 
     try:
         for sink in sinks:
             sink.start()
-        threads = start_workers(
-            simulators, sinks, config.interval_seconds, stop_event
-        )
+        threads = start_workers(simulators, sinks, rates, stop_event)
+        threads.append(start_rate_poller(engine, rates, stop_event))
         logger.info(
-            "Simulating environments %s against %s at %.3fs intervals",
+            "Simulating environments %s at %d ms intervals via %s",
             config.environment_ids,
-            config.endpoint,
-            config.interval_seconds,
+            config.interval_ms,
+            destination,
         )
         wait_for_shutdown(threads, sinks, stop_event)
     finally:

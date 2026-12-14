@@ -40,6 +40,14 @@ settings live in `src/farm/shared`; read that guide before changing the contract
   `cd src/farm/service && uv run python service.py --init-db`.
 - The service persists one `EnvironmentHistory` row per environment per minute.
   Live history still comes from the in-memory cache.
+- Live readings arrive over MQTT (`mqtt_bridge.py`, subscribing to
+  `cangrow/env/+/state`). The legacy `POST /live/environment-history` still works.
+- Per-node firehose intervals live in `node_rate` (`kind`, `node_id`,
+  `interval_ms`) and are served by `routers/node_rate_router.py`. A missing row
+  means the node inherits `CANGROW_FIREHOSE_INTERVAL_MS` (250 ms default).
+- Mosquitto is optional: with `CANGROW_MQTT_ENABLED=false` the lifespan skips the
+  bridge and live readings only arrive over HTTP POST. The service makes the same
+  choice, so the two sides stay aligned.
 - WebSocket broadcasts must be filtered by `environment_id`. Support multiple
   concurrent sockets per environment.
 

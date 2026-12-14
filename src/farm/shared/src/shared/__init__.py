@@ -24,6 +24,8 @@ from .models.environment_target import (
 from .models.plant import Plant, PlantCreate, PlantPublic
 from .models.plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic
 from .models.plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
+from .models.node_rate import NodeRate, NodeRatePublic, NodeRateUpsert
+from .models.reading import ReadingMessage
 from .models.system_defaults import SystemDefaultsPublic
 from .models.system_time import SystemTimePublic
 from .config import Settings

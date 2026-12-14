@@ -1,9 +1,10 @@
 """CANgrow mock data service.
 
-Streams realistic-looking environment readings to the Farm API live endpoint and
-persists one aggregated `EnvironmentHistory` row per environment per minute.
-One worker thread is started per environment id so every environment gets its
-own independent firehose of samples.
+Publishes realistic-looking environment readings over MQTT (or the legacy HTTP
+live endpoint with `--sink http`) and persists one aggregated
+`EnvironmentHistory` row per environment per minute. One worker thread is
+started per environment id so every environment gets its own independent
+firehose of samples.
 
 The service owns database creation (see `--init-db`); the API does not create
 tables. Real CAN bus RX/TX handling is not implemented yet.

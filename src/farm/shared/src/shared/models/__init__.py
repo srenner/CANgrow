@@ -24,5 +24,7 @@ from .environment_target import (
 from .plant import Plant, PlantCreate, PlantPublic
 from .plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic
 from .plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
+from .node_rate import NodeRate, NodeRatePublic, NodeRateUpsert
+from .reading import ReadingMessage
 from .system_defaults import SystemDefaultsPublic
 from .system_time import SystemTimePublic

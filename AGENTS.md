@@ -38,7 +38,11 @@ from code are not implemented. Verify before extending.
 
 - Node firmware is a stub loop; no CAN implementation.
 - The CAN service runs mock data, creates the database, and persists one
-  `EnvironmentHistory` row per environment per minute.
+  `EnvironmentHistory` row per environment per minute. Readings reach the API
+  over local MQTT by default; `--sink http` keeps the old POST path, and
+  `CANGROW_MQTT_ENABLED=false` makes that the default on nodes without a broker.
+- Firehose rate: 250 ms system default (`CANGROW_FIREHOSE_INTERVAL_MS`), per-node
+  overrides in the `node_rate` table, polled every 5 s by the service.
 - Live history still comes from an in-memory cache; the API does not create
   tables.
 - The web app hardcodes `localhost` for HTTP and WebSocket.
