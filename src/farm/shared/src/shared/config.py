@@ -39,5 +39,3 @@ class Settings(BaseSettings):
             "CANGROW_FIREHOSE_INTERVAL_MS", "FIREHOSE_INTERVAL_MS"
         ),
     )
-
-settings = Settings

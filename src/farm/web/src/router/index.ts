@@ -1,6 +1,5 @@
 import EnvironmentDetail from '@/pages/EnvironmentDetail.vue'
 import Environments from '@/pages/Environments.vue'
-import Wizard from '@/pages/Wizard.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
 const router = createRouter({
@@ -15,11 +14,6 @@ const router = createRouter({
       path: '/environment/:id',
       name: 'Environment Detail',
       component: EnvironmentDetail
-    },
-    {
-      path: '/wizard',
-      name: 'Wizard',
-      component: Wizard
     }
   ],
 })

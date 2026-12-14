@@ -37,11 +37,11 @@ npm run build
 - If a runtime package is imported, declare it in `dependencies` (for example,
   the generated client imports `axios`).
 
-## Known issue
+## Time handling
 
-- `LiveChart.vue` renders the initial series in milliseconds and later updates in
-  seconds. Keep milliseconds canonical and convert once at the chart boundary;
-  do not replicate the current mixed handling.
+- Keep milliseconds canonical in data and composables. `LiveChart.vue` converts
+  to seconds in `toChartData` for both the initial render and later updates; keep
+  that single conversion point.
 
 ## Testing
 
