@@ -602,6 +602,42 @@ export type HttpValidationError = {
 };
 
 /**
+ * NodeRatePublic
+ *
+ * Schema for GET responses.
+ */
+export type NodeRatePublic = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Node Id
+     */
+    node_id: number;
+    /**
+     * Interval Ms
+     */
+    interval_ms: number;
+};
+
+/**
+ * NodeRateUpsert
+ *
+ * Schema for setting an override.
+ */
+export type NodeRateUpsert = {
+    /**
+     * Interval Ms
+     */
+    interval_ms: number;
+};
+
+/**
  * PlantCreate
  *
  * Schema for POST requests
@@ -1591,6 +1627,140 @@ export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdG
 };
 
 export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponse = GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses[keyof GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses];
+
+export type ListNodeRatesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Kind
+         */
+        kind?: string | null;
+    };
+    url: '/node-rate';
+};
+
+export type ListNodeRatesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListNodeRatesError = ListNodeRatesErrors[keyof ListNodeRatesErrors];
+
+export type ListNodeRatesResponses = {
+    /**
+     * Response Listnoderates
+     *
+     * Successful Response
+     */
+    200: Array<NodeRatePublic>;
+};
+
+export type ListNodeRatesResponse = ListNodeRatesResponses[keyof ListNodeRatesResponses];
+
+export type ClearNodeRateData = {
+    body?: never;
+    path: {
+        /**
+         * Kind
+         */
+        kind: string;
+        /**
+         * Nodeid
+         */
+        nodeId: number;
+    };
+    query?: never;
+    url: '/node-rate/{kind}/{nodeId}';
+};
+
+export type ClearNodeRateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClearNodeRateError = ClearNodeRateErrors[keyof ClearNodeRateErrors];
+
+export type ClearNodeRateResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodeRatePublic;
+};
+
+export type ClearNodeRateResponse = ClearNodeRateResponses[keyof ClearNodeRateResponses];
+
+export type GetNodeRateData = {
+    body?: never;
+    path: {
+        /**
+         * Kind
+         */
+        kind: string;
+        /**
+         * Nodeid
+         */
+        nodeId: number;
+    };
+    query?: never;
+    url: '/node-rate/{kind}/{nodeId}';
+};
+
+export type GetNodeRateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetNodeRateError = GetNodeRateErrors[keyof GetNodeRateErrors];
+
+export type GetNodeRateResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodeRatePublic;
+};
+
+export type GetNodeRateResponse = GetNodeRateResponses[keyof GetNodeRateResponses];
+
+export type SetNodeRateData = {
+    body: NodeRateUpsert;
+    path: {
+        /**
+         * Kind
+         */
+        kind: string;
+        /**
+         * Nodeid
+         */
+        nodeId: number;
+    };
+    query?: never;
+    url: '/node-rate/{kind}/{nodeId}';
+};
+
+export type SetNodeRateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetNodeRateError = SetNodeRateErrors[keyof SetNodeRateErrors];
+
+export type SetNodeRateResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodeRatePublic;
+};
+
+export type SetNodeRateResponse = SetNodeRateResponses[keyof SetNodeRateResponses];
 
 export type GetSystemDefaultsData = {
     body?: never;

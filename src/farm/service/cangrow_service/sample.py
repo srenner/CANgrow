@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from shared.models.reading import ReadingMessage
+
 
 @dataclass(frozen=True, slots=True)
 class Sample:
@@ -32,3 +34,16 @@ class Sample:
             "humidity": self.humidity,
             "gas": self.gas,
         }
+
+    def to_reading(self) -> ReadingMessage:
+        """MQTT wire form; capture time becomes epoch milliseconds."""
+        return ReadingMessage(
+            environment_id=self.environment_id,
+            environment_profile_id=self.environment_profile_id,
+            light_status=self.light_status,
+            heat_status=self.heat_status,
+            temperature=self.temperature,
+            humidity=self.humidity,
+            gas=self.gas,
+            at=int(self.captured_at.timestamp() * 1000),
+        )
