@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AssignPlantsToCropData, AssignPlantsToCropErrors, AssignPlantsToCropResponses, ClearNodeRateData, ClearNodeRateErrors, ClearNodeRateResponses, CreateCropData, CreateCropErrors, CreateCropResponses, CreateEnvironmentData, CreateEnvironmentErrors, CreateEnvironmentHistoryData, CreateEnvironmentHistoryErrors, CreateEnvironmentHistoryResponses, CreateEnvironmentProfileData, CreateEnvironmentProfileErrors, CreateEnvironmentProfileResponses, CreateEnvironmentResponses, CreateLiveEnvironmentHistoryData, CreateLiveEnvironmentHistoryErrors, CreateLiveEnvironmentHistoryResponses, CreatePlantData, CreatePlantErrors, CreatePlantResponses, DeleteCropData, DeleteCropErrors, DeleteCropResponses, DeleteEnvironmentProfileData, DeleteEnvironmentProfileErrors, DeleteEnvironmentProfileResponses, GetCropData, GetCropErrors, GetCropResponses, GetEnvironmentData, GetEnvironmentErrors, GetEnvironmentProfileData, GetEnvironmentProfileErrors, GetEnvironmentProfileResponses, GetEnvironmentResponses, GetEnvironmentScheduleData, GetEnvironmentScheduleErrors, GetEnvironmentScheduleResponses, GetLatestEnvironmentHistoryData, GetLatestEnvironmentHistoryErrors, GetLatestEnvironmentHistoryResponses, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetErrors, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetData, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses, GetLiveEnvironmentSnapshotsData, GetLiveEnvironmentSnapshotsResponses, GetNodeRateData, GetNodeRateErrors, GetNodeRateResponses, GetSystemDefaultsData, GetSystemDefaultsResponses, GetSystemTimeData, GetSystemTimeResponses, ListCropPlantsData, ListCropPlantsErrors, ListCropPlantsResponses, ListCropsData, ListCropsErrors, ListCropsResponses, ListEnvironmentProfilesData, ListEnvironmentProfilesResponses, ListEnvironmentsData, ListEnvironmentsResponses, ListNodeRatesData, ListNodeRatesErrors, ListNodeRatesResponses, ListPlantsData, ListPlantsResponses, RemovePlantFromCropData, RemovePlantFromCropErrors, RemovePlantFromCropResponses, SetNodeRateData, SetNodeRateErrors, SetNodeRateResponses, UpdateCropData, UpdateCropErrors, UpdateCropResponses, UpdateEnvironmentData, UpdateEnvironmentErrors, UpdateEnvironmentProfileData, UpdateEnvironmentProfileErrors, UpdateEnvironmentProfileResponses, UpdateEnvironmentResponses, UpdateEnvironmentScheduleData, UpdateEnvironmentScheduleErrors, UpdateEnvironmentScheduleResponses } from './types.gen';
+import type { AssignPlantsToCropData, AssignPlantsToCropErrors, AssignPlantsToCropResponses, CreateCropData, CreateCropErrors, CreateCropResponses, CreateEnvironmentData, CreateEnvironmentErrors, CreateEnvironmentHistoryData, CreateEnvironmentHistoryErrors, CreateEnvironmentHistoryResponses, CreateEnvironmentProfileData, CreateEnvironmentProfileErrors, CreateEnvironmentProfileResponses, CreateEnvironmentResponses, CreateLiveEnvironmentHistoryData, CreateLiveEnvironmentHistoryErrors, CreateLiveEnvironmentHistoryResponses, CreatePlantData, CreatePlantErrors, CreatePlantResponses, DeleteCropData, DeleteCropErrors, DeleteCropResponses, DeleteEnvironmentProfileData, DeleteEnvironmentProfileErrors, DeleteEnvironmentProfileResponses, GetCropData, GetCropErrors, GetCropResponses, GetEnvironmentData, GetEnvironmentErrors, GetEnvironmentProfileData, GetEnvironmentProfileErrors, GetEnvironmentProfileResponses, GetEnvironmentResponses, GetEnvironmentScheduleData, GetEnvironmentScheduleErrors, GetEnvironmentScheduleResponses, GetLatestEnvironmentHistoryData, GetLatestEnvironmentHistoryErrors, GetLatestEnvironmentHistoryResponses, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetErrors, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetData, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses, GetLiveEnvironmentSnapshotsData, GetLiveEnvironmentSnapshotsResponses, GetSystemDefaultsData, GetSystemDefaultsResponses, GetSystemTimeData, GetSystemTimeResponses, ListCropPlantsData, ListCropPlantsErrors, ListCropPlantsResponses, ListCropsData, ListCropsErrors, ListCropsResponses, ListEnvironmentProfilesData, ListEnvironmentProfilesResponses, ListEnvironmentsData, ListEnvironmentsResponses, ListPlantsData, ListPlantsResponses, RemovePlantFromCropData, RemovePlantFromCropErrors, RemovePlantFromCropResponses, UpdateCropData, UpdateCropErrors, UpdateCropResponses, UpdateEnvironmentData, UpdateEnvironmentErrors, UpdateEnvironmentProfileData, UpdateEnvironmentProfileErrors, UpdateEnvironmentProfileResponses, UpdateEnvironmentResponses, UpdateEnvironmentScheduleData, UpdateEnvironmentScheduleErrors, UpdateEnvironmentScheduleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean> = Options2<TData, ThrowOnError> & {
     /**
@@ -369,56 +369,6 @@ export class Live {
             responseType: 'json',
             url: '/live/environment-history/{environmentId}',
             ...options
-        });
-    }
-}
-
-export class NodeRate {
-    /**
-     * Read Node Rates
-     */
-    public static listNodeRates<ThrowOnError extends boolean = false>(options?: Options<ListNodeRatesData, ThrowOnError>) {
-        return (options?.client ?? client).get<ListNodeRatesResponses, ListNodeRatesErrors, ThrowOnError>({
-            responseType: 'json',
-            url: '/node-rate',
-            ...options
-        });
-    }
-    
-    /**
-     * Clear Node Rate
-     */
-    public static clearNodeRate<ThrowOnError extends boolean = false>(options: Options<ClearNodeRateData, ThrowOnError>) {
-        return (options.client ?? client).delete<ClearNodeRateResponses, ClearNodeRateErrors, ThrowOnError>({
-            responseType: 'json',
-            url: '/node-rate/{kind}/{nodeId}',
-            ...options
-        });
-    }
-    
-    /**
-     * Read Node Rate
-     */
-    public static getNodeRate<ThrowOnError extends boolean = false>(options: Options<GetNodeRateData, ThrowOnError>) {
-        return (options.client ?? client).get<GetNodeRateResponses, GetNodeRateErrors, ThrowOnError>({
-            responseType: 'json',
-            url: '/node-rate/{kind}/{nodeId}',
-            ...options
-        });
-    }
-    
-    /**
-     * Set Node Rate
-     */
-    public static setNodeRate<ThrowOnError extends boolean = false>(options: Options<SetNodeRateData, ThrowOnError>) {
-        return (options.client ?? client).put<SetNodeRateResponses, SetNodeRateErrors, ThrowOnError>({
-            responseType: 'json',
-            url: '/node-rate/{kind}/{nodeId}',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
         });
     }
 }

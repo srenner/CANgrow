@@ -140,15 +140,4 @@ shim; the code is in `cangrow_service/` (see `src/farm/service/README.md`).
 
 Every simulated node sends at one system-wide interval: 250 ms (4 Hz) by
 default, configurable with `CANGROW_FIREHOSE_INTERVAL_MS` (100–60000 ms) or
-`--hz` for a single run. Per-node overrides live in the `node_rate` table and are
-served by the API, so a node can send faster or slower than the rest:
-
-```bash
-# every 1 s for environment 1, every 250 ms for environment 2
-curl -X PUT localhost:8000/node-rate/environment/1 -H 'content-type: application/json' -d '{"interval_ms": 1000}'
-curl -X DELETE localhost:8000/node-rate/environment/1   # back to the default
-```
-
-The service re-reads the table every 5 s; no restart needed. A stored override
-wins over `--hz`. `kind` is `environment` or `plant`, so future node types reuse
-the same table.
+`--hz` for a single run.
