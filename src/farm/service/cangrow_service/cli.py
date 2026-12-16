@@ -18,7 +18,6 @@ from cangrow_service.config import (
     DEFAULT_SINK,
     ServiceConfig,
 )
-from cangrow_service.rates import NodeRates, start_rate_poller
 from cangrow_service.runner import (
     install_signal_handlers,
     start_workers,
@@ -101,8 +100,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="RATE",
         help=(
-            "firehose rate for every simulated node, in Hz; per-node overrides "
-            f"stored in the database still win (default: {DEFAULT_INTERVAL_MS} ms)"
+            f"firehose rate for every simulated node, in Hz (default: {DEFAULT_INTERVAL_MS} ms)"
         ),
     )
     parser.add_argument(
@@ -246,11 +244,6 @@ def main(argv: list[str] | None = None) -> int:
         destination = f"mqtt://{config.mqtt_host}:{config.mqtt_port}"
 
     sinks = [transport_sink, HistorySink(engine, config.environment_ids)]
-    rates = NodeRates(config.interval_ms, config.environment_ids)
-    try:
-        rates.refresh(engine)
-    except Exception:
-        logger.exception("Failed to load firehose overrides; using the default")
 
     stop_event = threading.Event()
     install_signal_handlers(stop_event)
@@ -258,8 +251,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for sink in sinks:
             sink.start()
-        threads = start_workers(simulators, sinks, rates, stop_event)
-        threads.append(start_rate_poller(engine, rates, stop_event))
+        threads = start_workers(
+            simulators, sinks, config.interval_ms / 1000.0, stop_event
+        )
         logger.info(
             "Simulating environments %s at %d ms intervals via %s",
             config.environment_ids,

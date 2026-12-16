@@ -1,6 +1,6 @@
-"""Firehose interval bounds shared by the service, the API, and the UI.
+"""Firehose interval bounds shared by the service and the API.
 
-A node's rate is stored as a millisecond interval: 100 ms (ten sends per second)
+The rate is stored as a millisecond interval: 100 ms (ten sends per second)
 up to 60000 ms (one per minute). Integers avoid float drift; layers that think
 in Hz convert with the helpers here.
 """

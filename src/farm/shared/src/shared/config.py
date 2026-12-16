@@ -32,7 +32,6 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("CANGROW_MQTT_PORT", "MQTT_PORT"),
     )
     # Firehose interval for every node: 100 ms (10/s) to 60000 ms (1/min).
-    # A row in node_rate overrides it for one node.
     FIREHOSE_INTERVAL_MS: int = Field(
         default=DEFAULT_INTERVAL_MS,
         validation_alias=AliasChoices(
