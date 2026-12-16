@@ -30,10 +30,6 @@ TypeScript client.
   so a new Environment must be PATCHed to get a profile.
 - `models/environment_target.py` stores a weekly band; `day` is 0 (Monday)
   through 6 (Sunday), and `kind` is `light`, `temperature`, or `humidity`.
-- `models/node_rate.py` holds per-node firehose overrides keyed by
-  `(kind, node_id)`; a missing row means the node inherits the system default.
-  `kind` is a plain string (`environment`, `plant`), not an enum, so new node
-  types need no schema change.
 - `Plant` has no Patch schema at all.
 
 ## Time

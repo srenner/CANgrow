@@ -6,7 +6,6 @@ import threading
 import time
 from datetime import datetime
 
-from cangrow_service.rates import NodeRates
 from cangrow_service.simulation.model import EnvironmentSimulator
 from cangrow_service.sinks.base import Sink
 
@@ -19,10 +18,10 @@ POLL_SECONDS = 0.5
 def run_environment(
     simulator: EnvironmentSimulator,
     sinks: list[Sink],
-    rates: NodeRates,
+    interval_seconds: float,
     stop_event: threading.Event,
 ) -> None:
-    """Sample one environment at its current rate and feed every sink."""
+    """Sample one environment at the configured rate and feed every sink."""
     last_sample = time.monotonic()
 
     try:
@@ -35,8 +34,6 @@ def run_environment(
             for sink in sinks:
                 sink.on_sample(sample)
 
-            # Read each loop: a dial change applies on the next sample.
-            interval_seconds = rates.interval_seconds(simulator.environment_id)
             remaining = interval_seconds - (time.monotonic() - sample_started)
             if remaining > 0:
                 stop_event.wait(remaining)
@@ -51,14 +48,14 @@ def run_environment(
 def start_workers(
     simulators: list[EnvironmentSimulator],
     sinks: list[Sink],
-    rates: NodeRates,
+    interval_seconds: float,
     stop_event: threading.Event,
 ) -> list[threading.Thread]:
     threads: list[threading.Thread] = []
     for simulator in simulators:
         thread = threading.Thread(
             target=run_environment,
-            args=(simulator, sinks, rates, stop_event),
+            args=(simulator, sinks, interval_seconds, stop_event),
             name=f"environment-{simulator.environment_id}",
             daemon=True,
         )

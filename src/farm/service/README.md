@@ -25,21 +25,16 @@ and refuses `--sink mqtt`, matching the API, which then does not subscribe.
 
 ## Firehose rate
 
-One system default, plus optional per-node overrides in the `node_rate` table
-(`kind` = `environment` or `plant`, `node_id`, `interval_ms`).
+One system-wide interval for every simulated node.
 
 - Default: `CANGROW_FIREHOSE_INTERVAL_MS`, then 250 ms (4 Hz).
 - Allowed: 100–60000 ms (10/s down to 1/min).
-- `--hz` overrides the default for this run; a stored per-node row still wins.
-- A `rate-poller` thread re-reads the table every 5 s, so a dial change applies
-  without restarting. No row means inherit.
-- Deleting the row (`DELETE /node-rate/{kind}/{nodeId}`) restores the default.
+- `--hz` overrides the default for this run.
 
 ## Threads
 
 - main — arguments, database setup, signals, shutdown.
 - `environment-<id>` — sample, hand to sinks, sleep. One per environment id.
-- `rate-poller` — refresh per-node firehose intervals.
 - `mqtt-writer` — publish queued samples (MQTT sink only).
 - `history-writer` — drain the queue, write batches.
 
