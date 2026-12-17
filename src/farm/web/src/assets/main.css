@@ -15,6 +15,7 @@
     --chart-fill: rgba(220, 38, 38, 0.08);
   }
   .dark {
+    --color-bg-dark: #0b0f0d;
     --color-bg: var(--color-bg-dark);
     --color-text: var(--color-text-dark);
     --chart-axis: #cbd5e1;
