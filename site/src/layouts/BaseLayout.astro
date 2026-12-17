@@ -1,0 +1,58 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  current: 'home' | 'hardware' | 'software';
+}
+
+const { title, description, current } = Astro.props;
+const siteTitle = 'CANgrow';
+const pageTitle = current === 'home' ? siteTitle : `${title} — ${siteTitle}`;
+const nav = [
+  { id: 'home', label: 'Home', href: '/' },
+  { id: 'hardware', label: 'Hardware', href: '/hardware' },
+  { id: 'software', label: 'Software', href: '/software' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <title>{pageTitle}</title>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="/">{siteTitle}</a>
+        <nav aria-label="Main">
+          {
+            nav.map((item) => (
+              <a href={item.href} aria-current={item.id === current ? 'page' : undefined}>
+                {item.label}
+              </a>
+            ))
+          }
+          <a href="https://github.com/srenner/CANgrow">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <div class="wrap">
+        <slot />
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <span>Placeholder footer text.</span>
+        <a href="https://github.com/srenner/CANgrow">github.com/srenner/CANgrow</a>
+      </div>
+    </footer>
+  </body>
+</html>
