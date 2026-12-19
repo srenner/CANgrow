@@ -1,11 +1,11 @@
 ---
 title: CANgrow
-description: Placeholder description for the landing page.
+description: Project Home
 ---
 
-Placeholder tagline for the CANgrow landing page.
+Automated indoor gardening.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet.
+CANgrow is a system of hardware and software that helps to automate indoor gardening.
 
 ## Placeholder section
 
