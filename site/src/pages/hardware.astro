@@ -1,6 +1,7 @@
 ---
 import { getEntry, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import HardwareDiagram from '../components/HardwareDiagram.astro';
 
 const entry = await getEntry('pages', 'hardware');
 if (!entry) throw new Error('Missing hardware content entry');
@@ -10,6 +11,7 @@ const { Content } = await render(entry);
 <BaseLayout title={entry.data.title} description={entry.data.description} current="hardware">
   <article>
     <h1>{entry.data.title}</h1>
+    <HardwareDiagram />
     <Content />
   </article>
 </BaseLayout>

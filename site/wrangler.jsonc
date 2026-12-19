@@ -1,0 +1,7 @@
+{
+  "name": "cangrow",
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    "directory": "./dist"
+  }
+}

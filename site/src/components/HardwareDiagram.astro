@@ -1,0 +1,656 @@
+---
+---
+
+<figure class="hardware-diagram">
+  <div class="hardware-diagram-scroll">
+    <svg
+      viewBox="0 0 760 580"
+      role="group"
+      aria-labelledby="hardware-diagram-title hardware-diagram-desc"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <title id="hardware-diagram-title">CANgrow hardware overview</title>
+      <desc id="hardware-diagram-desc">
+        A Raspberry Pi 5 with a PiCAN hat forms the farm node and connects to a CAN bus.
+        Environment nodes and plant nodes share the bus, and plant nodes live inside the
+        environment boundary. Each node uses an RP2040 microcontroller with an MCP2515 CAN
+        controller. Environment nodes read a BME688 sensor and switch relays for light,
+        heat, and humidity. Plant nodes read soil moisture and temperature, switch a water
+        valve relay, and measure water flow.
+      </desc>
+
+      <!-- CAN bus -->
+      <g
+        class="diagram-section bus-section"
+        data-section="can-bus"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="CAN bus — show details"
+      >
+        <path
+          class="bus-line"
+          d="M380 182v30"
+          stroke="var(--accent)"
+          stroke-width="3"
+          stroke-linecap="round"
+          fill="none"
+        />
+        <path
+          class="bus-line"
+          d="M74 212h612"
+          stroke="var(--accent)"
+          stroke-width="3"
+          stroke-linecap="round"
+          fill="none"
+        />
+        <path
+          class="bus-line"
+          d="M204 212v80"
+          stroke="var(--accent)"
+          stroke-width="3"
+          stroke-linecap="round"
+          fill="none"
+        />
+        <path
+          class="bus-line"
+          d="M556 212v80"
+          stroke="var(--accent)"
+          stroke-width="3"
+          stroke-linecap="round"
+          fill="none"
+        />
+        <g fill="var(--accent)">
+          <circle cx="204" cy="212" r="5" />
+          <circle cx="556" cy="212" r="5" />
+        </g>
+        <text x="380" y="240" text-anchor="middle" fill="var(--muted)" font-size="12">
+          CAN bus · 500 kbit/s
+        </text>
+        <path
+          class="bus-hit"
+          d="M380 182v30 M74 212h612 M204 212v80 M556 212v80"
+          stroke="transparent"
+          stroke-width="24"
+          fill="none"
+          pointer-events="stroke"
+        />
+      </g>
+
+      <!-- Farm node -->
+      <g
+        class="diagram-section container-section"
+        data-section="farm"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Farm node — show details"
+      >
+        <rect
+          class="section-shape"
+          x="250"
+          y="24"
+          width="260"
+          height="158"
+          rx="14"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text
+          x="274"
+          y="52"
+          fill="var(--accent)"
+          font-size="12"
+          font-weight="700"
+          letter-spacing="1.2"
+        >
+          FARM NODE
+        </text>
+        <text x="486" y="52" text-anchor="end" fill="var(--muted)" font-size="10.5">
+          1 node
+        </text>
+      </g>
+
+      <path d="M380 108v12" stroke="var(--muted)" stroke-width="1.5" fill="none" pointer-events="none" />
+
+      <g
+        class="diagram-section"
+        data-section="raspberry-pi"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Raspberry Pi 5 — show details"
+      >
+        <rect
+          class="section-shape"
+          x="274"
+          y="66"
+          width="212"
+          height="42"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text x="380" y="92" text-anchor="middle" fill="var(--fg)" font-size="14" font-weight="600">
+          Raspberry Pi 5
+        </text>
+      </g>
+
+      <g
+        class="diagram-section"
+        data-section="pican"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="PiCAN hat — show details"
+      >
+        <rect
+          class="section-shape"
+          x="274"
+          y="120"
+          width="212"
+          height="40"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text x="380" y="145" text-anchor="middle" fill="var(--fg)" font-size="14" font-weight="600">
+          PiCAN hat
+        </text>
+      </g>
+
+      <!-- Environment boundary -->
+      <g
+        class="diagram-section container-section"
+        data-section="environment-boundary"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Environment boundary — show details"
+      >
+        <rect
+          class="section-shape"
+          x="24"
+          y="258"
+          width="712"
+          height="296"
+          rx="18"
+          fill="none"
+          stroke="var(--rule)"
+          stroke-dasharray="6 6"
+        />
+        <text
+          x="380"
+          y="282"
+          text-anchor="middle"
+          fill="var(--muted)"
+          font-size="11"
+          font-weight="700"
+          letter-spacing="1.1"
+        >
+          ENVIRONMENT · GROW ROOM, TENT, ETC.
+        </text>
+      </g>
+
+      <!-- Environment node -->
+      <g
+        class="diagram-section container-section"
+        data-section="environment-node"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Environment node — show details"
+      >
+        <rect
+          class="section-shape"
+          x="44"
+          y="292"
+          width="320"
+          height="242"
+          rx="14"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text
+          x="64"
+          y="322"
+          fill="var(--accent)"
+          font-size="12"
+          font-weight="700"
+          letter-spacing="1.2"
+        >
+          ENVIRONMENT NODE
+        </text>
+        <text x="344" y="322" text-anchor="end" fill="var(--muted)" font-size="10.5">
+          1 per environment
+        </text>
+      </g>
+
+      <g class="diagram-section board-section" data-section="environment-node">
+        <rect
+          class="section-shape"
+          x="64"
+          y="338"
+          width="280"
+          height="44"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text
+          x="204"
+          y="365"
+          text-anchor="middle"
+          fill="var(--fg)"
+          font-size="13.5"
+          font-weight="600"
+        >
+          RP2040 + MCP2515 CAN
+        </text>
+      </g>
+
+      <g
+        class="diagram-section"
+        data-section="bme688"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="BME688 sensor — show details"
+      >
+        <rect
+          class="section-shape"
+          x="64"
+          y="396"
+          width="280"
+          height="54"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text x="80" y="418" fill="var(--fg)" font-size="13" font-weight="600">BME688 sensor</text>
+        <text x="80" y="436" fill="var(--muted)" font-size="11.5">
+          Temperature · humidity · gas
+        </text>
+      </g>
+
+      <g
+        class="diagram-section"
+        data-section="relay-bank"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Relay bank — show details"
+      >
+        <rect
+          class="section-shape"
+          x="64"
+          y="458"
+          width="280"
+          height="54"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text x="80" y="480" fill="var(--fg)" font-size="13" font-weight="600">Relay bank</text>
+        <text x="80" y="498" fill="var(--muted)" font-size="11.5">
+          Light · heat · humidity
+        </text>
+      </g>
+
+      <!-- Plant node -->
+      <g
+        class="diagram-section container-section"
+        data-section="plant-node"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Plant node — show details"
+      >
+        <rect
+          class="section-shape"
+          x="396"
+          y="292"
+          width="320"
+          height="242"
+          rx="14"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text
+          x="416"
+          y="322"
+          fill="var(--accent)"
+          font-size="12"
+          font-weight="700"
+          letter-spacing="1.2"
+        >
+          PLANT NODE
+        </text>
+        <text x="696" y="322" text-anchor="end" fill="var(--muted)" font-size="10.5">
+          1 per plant
+        </text>
+      </g>
+
+      <g class="diagram-section board-section" data-section="plant-node">
+        <rect
+          class="section-shape"
+          x="416"
+          y="338"
+          width="280"
+          height="44"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text
+          x="556"
+          y="365"
+          text-anchor="middle"
+          fill="var(--fg)"
+          font-size="13.5"
+          font-weight="600"
+        >
+          RP2040 + MCP2515 CAN
+        </text>
+      </g>
+
+      <g
+        class="diagram-section"
+        data-section="soil-sensor"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Soil sensor — show details"
+      >
+        <rect
+          class="section-shape"
+          x="416"
+          y="396"
+          width="280"
+          height="36"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text x="432" y="419" fill="var(--fg)" font-size="12">
+          Soil sensor · moisture · temperature
+        </text>
+      </g>
+
+      <g
+        class="diagram-section"
+        data-section="water-valve"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Water valve — show details"
+      >
+        <rect
+          class="section-shape"
+          x="416"
+          y="438"
+          width="280"
+          height="36"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text x="432" y="461" fill="var(--fg)" font-size="12">
+          Water valve · relay output
+        </text>
+      </g>
+
+      <g
+        class="diagram-section"
+        data-section="flow-meter"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        aria-label="Flow meter — show details"
+      >
+        <rect
+          class="section-shape"
+          x="416"
+          y="480"
+          width="280"
+          height="36"
+          rx="8"
+          fill="var(--bg)"
+          stroke="var(--rule)"
+        />
+        <text x="432" y="503" fill="var(--fg)" font-size="12">
+          Flow meter · water usage
+        </text>
+      </g>
+    </svg>
+  </div>
+  <figcaption>
+    <!-- caption placeholder -->
+  </figcaption>
+</figure>
+
+<dialog class="diagram-dialog" aria-labelledby="diagram-dialog-title">
+  <div class="diagram-dialog-content">
+    <div class="diagram-dialog-head">
+      <h2 id="diagram-dialog-title"></h2>
+      <button type="button" class="diagram-dialog-close" aria-label="Close">×</button>
+    </div>
+    <p id="diagram-dialog-body"></p>
+  </div>
+</dialog>
+
+<script>
+  const sections: Record<string, { title: string; body: string }> = {
+    'environment-boundary': {
+      title: 'Environment boundary',
+      body: 'Each environment is a growing space, such as a room or tent. It contains one environment node and one or more plant nodes.',
+    },
+    farm: {
+      title: 'Farm node',
+      body: 'The farm node is the brain of CANgrow. A Raspberry Pi 5 with a PiCAN hat collects data, runs schedules, hosts the web interface, and coordinates the CAN bus.',
+    },
+    'raspberry-pi': {
+      title: 'Raspberry Pi 5',
+      body: 'The Raspberry Pi 5 runs the farm software: the API, SQLite database, web interface, and Python CAN service.',
+    },
+    pican: {
+      title: 'PiCAN hat',
+      body: 'The PiCAN board adds a CAN controller and transceiver to the Raspberry Pi, connecting the farm node to the wired CAN bus.',
+    },
+    'can-bus': {
+      title: 'CAN bus',
+      body: 'All nodes share a wired CAN bus. It carries sensor readings, node status, and commands between the farm and the nodes.',
+    },
+    'environment-node': {
+      title: 'Environment node',
+      body: 'An environment node monitors one growing space. It runs on an RP2040 microcontroller with an MCP2515 CAN controller, connecting the climate sensor and relays to the bus.',
+    },
+    bme688: {
+      title: 'BME688 sensor',
+      body: 'The BME688 measures temperature, humidity, and air quality inside the growing space.',
+    },
+    'relay-bank': {
+      title: 'Relay bank',
+      body: 'Three relay outputs switch the grow light, heater, and humidity control. Deadlines turn outputs off if the farm stops sending commands.',
+    },
+    'plant-node': {
+      title: 'Plant node',
+      body: 'A plant node monitors and waters one plant. It runs on an RP2040 microcontroller with an MCP2515 CAN controller, connecting the soil sensor, water valve, and flow meter to the bus.',
+    },
+    'soil-sensor': {
+      title: 'Soil sensor',
+      body: 'The capacitive soil sensor reports soil moisture and temperature to the plant node.',
+    },
+    'water-valve': {
+      title: 'Water valve',
+      body: 'A relay switches the 12 V solenoid valve to start and stop watering.',
+    },
+    'flow-meter': {
+      title: 'Flow meter',
+      body: 'The flow meter sends pulses as water passes through it, letting the plant node measure water use.',
+    },
+  };
+
+  const svg = document.querySelector<SVGSVGElement>('.hardware-diagram svg');
+  const dialog = document.querySelector<HTMLDialogElement>('.diagram-dialog');
+  const dialogTitle = document.querySelector<HTMLElement>('#diagram-dialog-title');
+  const dialogBody = document.querySelector<HTMLElement>('#diagram-dialog-body');
+  const closeButton = document.querySelector<HTMLButtonElement>('.diagram-dialog-close');
+
+  if (svg && dialog && dialogTitle && dialogBody && closeButton) {
+    let opener: Element | null = null;
+
+    const openSection = (id: string | undefined) => {
+      if (!id) return;
+      const section = sections[id];
+      if (!section) return;
+
+      dialogTitle.textContent = section.title;
+      dialogBody.textContent = section.body;
+      opener = document.activeElement;
+      dialog.showModal();
+      closeButton.focus();
+    };
+
+    const findSection = (target: EventTarget | null) =>
+      target instanceof Element ? target.closest<SVGGElement>('.diagram-section') : null;
+
+    svg.addEventListener('click', (event) => {
+      const section = findSection(event.target);
+      if (section) openSection(section.dataset.section);
+    });
+
+    svg.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const section = findSection(event.target);
+      if (!section || event.target !== section) return;
+      event.preventDefault();
+      openSection(section.dataset.section);
+    });
+
+    closeButton.addEventListener('click', () => dialog.close());
+
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+
+    dialog.addEventListener('close', () => {
+      if (opener && 'focus' in opener) {
+        (opener as HTMLElement).focus();
+      }
+    });
+  }
+</script>
+
+<style>
+  .hardware-diagram {
+    margin: 2rem 0;
+  }
+
+  .hardware-diagram-scroll {
+    overflow-x: auto;
+  }
+
+  .hardware-diagram svg {
+    display: block;
+    width: 100%;
+    min-width: 40rem;
+    height: auto;
+    font-family: inherit;
+  }
+
+  .hardware-diagram figcaption {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .diagram-section {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .section-shape,
+  .bus-line {
+    transition:
+      fill 0.15s ease,
+      fill-opacity 0.15s ease,
+      stroke 0.15s ease,
+      stroke-opacity 0.15s ease,
+      stroke-width 0.15s ease;
+  }
+
+  .diagram-section:not(.container-section):hover .section-shape,
+  .diagram-section:focus-visible .section-shape {
+    fill: var(--accent);
+    fill-opacity: 0.14;
+    stroke: var(--accent);
+    stroke-opacity: 1;
+    stroke-width: 2;
+  }
+
+  .bus-section:hover .bus-line,
+  .bus-section:focus-visible .bus-line {
+    stroke-width: 5;
+  }
+
+  .diagram-dialog {
+    width: min(32rem, calc(100vw - 2rem));
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.3);
+  }
+
+  .diagram-dialog::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  .diagram-dialog-content {
+    padding: 1.5rem;
+  }
+
+  .diagram-dialog-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .diagram-dialog h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    letter-spacing: -0.01em;
+  }
+
+  .diagram-dialog p {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .diagram-dialog-close {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .diagram-dialog-close:hover,
+  .diagram-dialog-close:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
+    outline: none;
+  }
+</style>

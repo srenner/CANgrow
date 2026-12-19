@@ -41,5 +41,6 @@ See [HARDWARE.md](HARDWARE.md).
   - 3D print designs in the [3dprint/ai_generated](3dprint/ai_generated/) folder
 - Deepseek V 4.1 Flash
   - SVG images in the Vuejs assets/ai folder
+  - Hardware diagram (inline SVG) in the Astro site
   - Favicon (SVG and ICO) in the Vuejs public folder
   - Favicon (SVG) in the Astro site public folder
