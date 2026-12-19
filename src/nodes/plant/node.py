@@ -1,0 +1,411 @@
+"""Plant node state machine: provisioning, commands, telemetry.
+
+This module is hardware-free apart from the objects passed in, so it can be
+imported on a host. ``code.py`` wires the real adapters.
+
+The node reports soil moisture, soil temperature, and water flow, and opens the
+water valve only when the farm sends a command. Every opening is bounded by a
+local deadline, and an open valve with no flow for ``FLOW_STALL_S`` is closed
+and flagged.
+
+Provisioning is windowed on the farm side. The node announces itself with HELLO
+and backs off until an ASSIGN for its token arrives. Outside a provisioning
+window the farm simply does not answer, and the node keeps blinking and
+retrying.
+"""
+
+import random
+import time
+
+import protocol
+from config import (
+    ASSIGN_TIMEOUT_MS,
+    FLOW_STALL_S,
+    FW_VERSION,
+    HEARTBEAT_INTERVAL_S,
+    HELLO_RETRY_MAX_S,
+    HELLO_RETRY_MIN_S,
+    HELLO_TX_JITTER_MS,
+    NODE_ID,
+    NODE_TYPE_CODE,
+    PROTOCOL_VERSION,
+    READ_INTERVAL_S,
+    REPORT_INTERVAL_S,
+    SENSOR_FAIL_LIMIT,
+)
+
+IDENTIFY_S = 2.0
+LED_BLINK_S = 0.5
+LED_IDENTIFY_S = 0.1
+
+
+class Node:
+    def __init__(self, identity, link, sensor, valve, flow, led=None):
+        self.identity = identity
+        self.link = link
+        self.sensor = sensor
+        self.valve = valve
+        self.flow = flow
+        self.led = led
+
+        self.provisioned = False
+        self.override = False
+        self.node_id = 0
+
+        self.soil_moisture = None
+        self.soil_temperature = None
+        self.sensor_fault = False
+        self.sensor_fail_count = 0
+        self.flow_stalled = False
+
+        self.seq = 0
+        self.next_read = 0.0
+        self.next_report = 0.0
+        self.next_heartbeat = 0.0
+
+        self.hello_sent = False
+        self.assign_deadline = 0.0
+        self.retry_at = 0.0
+        self.backoff = HELLO_RETRY_MIN_S
+
+        self.identify_until = 0.0
+        self.next_led_toggle = 0.0
+
+        self._stall_deadline = None
+        self._stall_baseline = 0
+
+        now = time.monotonic()
+        if identity.assigned_id:
+            self.node_id = identity.assigned_id
+            self.provisioned = True
+        elif NODE_ID:
+            self.node_id = NODE_ID
+            self.provisioned = True
+            self.override = True
+        else:
+            self._enter_discovery(now)
+
+    @property
+    def name(self):
+        return self.identity.name
+
+    def _enter_discovery(self, now):
+        self.hello_sent = False
+        self.assign_deadline = 0.0
+        self.backoff = HELLO_RETRY_MIN_S
+        self.retry_at = now + random.uniform(0, HELLO_TX_JITTER_MS / 1000)
+
+    def update(self, now):
+        self._poll_can(now)
+        self.valve.update(now)
+        self.flow.update(now)
+        self._check_flow_stall(now)
+        self._update_led(now)
+
+        if self.provisioned:
+            self._read_sensor(now)
+            self._maybe_heartbeat(now)
+            self._maybe_report(now)
+        else:
+            self._maybe_hello(now)
+
+    # Frames ---------------------------------------------------------------
+
+    def _poll_can(self, now):
+        for can_id, data in self.link.poll():
+            parsed = protocol.parse_id(can_id)
+            if parsed is None:
+                continue
+            _priority, frame_class, node_id, subtype = parsed
+            if frame_class == protocol.CLASS_DISCOVERY:
+                self._handle_discovery(subtype, node_id, data, now)
+            elif frame_class == protocol.CLASS_COMMAND:
+                if self.provisioned and node_id == self.node_id:
+                    self._handle_command(subtype, data, now)
+
+    def _handle_discovery(self, subtype, node_id, data, now):
+        if subtype == protocol.SUBTYPE_ASSIGN:
+            decoded = protocol.decode_assign(data)
+            if decoded is None:
+                return
+            token, status, assigned_id = decoded
+            self._handle_assign(token, status, assigned_id, now)
+            return
+
+        if subtype in (protocol.SUBTYPE_ASSIGN_ACK, protocol.SUBTYPE_HEARTBEAT):
+            if subtype == protocol.SUBTYPE_HEARTBEAT:
+                decoded = protocol.decode_heartbeat(data)
+            else:
+                decoded = protocol.decode_assign_ack(data)
+            if decoded is None:
+                return
+            token, assigned_id, _status = decoded
+            if (
+                self.provisioned
+                and node_id == self.node_id
+                and assigned_id == self.node_id
+                and token != self.identity.token
+            ):
+                self._handle_conflict(token, now)
+
+    def _handle_assign(self, token, status, assigned_id, now):
+        if token != self.identity.token:
+            return
+
+        if status == protocol.STATUS_REVOKE:
+            if self.provisioned:
+                self._revoke(now)
+            return
+
+        if status not in (protocol.STATUS_OK, protocol.STATUS_REASSIGN):
+            return
+        if assigned_id < 1:
+            return
+
+        # A repeated ASSIGN for the ID we already hold needs no NVM write.
+        if self.provisioned and not self.override and assigned_id == self.node_id:
+            self._send_assign_ack(protocol.STATUS_OK)
+            return
+
+        stored = self.identity.save(assigned_id)
+        if not stored and self.identity.persistent:
+            # Keep the old assignment; the farm will retry.
+            self._send_assign_ack(protocol.STATUS_REJECTED)
+            return
+
+        self.node_id = assigned_id
+        self.provisioned = True
+        self.override = False
+        self.next_read = 0.0
+        self.next_report = 0.0
+        self.next_heartbeat = now
+        self._send_assign_ack(protocol.STATUS_OK)
+
+    def _handle_conflict(self, other_token, now):
+        # Both nodes hear each other. Only the higher token yields, so exactly
+        # one of them re-enters discovery.
+        if self.identity.token > other_token:
+            self._revoke(now)
+
+    def _revoke(self, now):
+        self.identity.save(0)
+        self.provisioned = False
+        self.override = False
+        self.node_id = 0
+        self._close_valve()
+        self._enter_discovery(now)
+
+    def _handle_command(self, subtype, data, now):
+        decoded = protocol.decode_command(data)
+        if decoded is None:
+            return
+        arg, _seq = decoded
+
+        if subtype == protocol.CMD_VALVE_ON:
+            if self.valve.set(True, now, arg or None):
+                self.flow_stalled = False
+                self._stall_deadline = now + FLOW_STALL_S
+                self._stall_baseline = self.flow.pulses
+        elif subtype == protocol.CMD_VALVE_OFF:
+            self._close_valve()
+            self.flow_stalled = False
+        elif subtype == protocol.CMD_ALL_OFF:
+            self._close_valve()
+            self.flow_stalled = False
+        elif subtype == protocol.CMD_IDENTIFY:
+            self.identify_until = now + IDENTIFY_S
+        elif subtype == protocol.CMD_FACTORY_RESET:
+            self._factory_reset(now, regenerate=False)
+        elif subtype == protocol.CMD_FACTORY_RESET_NEW_TOKEN:
+            self._factory_reset(now, regenerate=True)
+
+    def _factory_reset(self, now, regenerate):
+        self._close_valve()
+        self.flow_stalled = False
+        if regenerate:
+            self.identity.regenerate()
+        else:
+            self.identity.save(0)
+        self.provisioned = False
+        self.override = False
+        self.node_id = 0
+        self._enter_discovery(now)
+
+    def _close_valve(self):
+        self.valve.all_off()
+        self._stall_deadline = None
+
+    # Sending --------------------------------------------------------------
+
+    def _discovery_id(self):
+        return protocol.token_hash(self.identity.token)
+
+    def _send_hello(self):
+        payload = protocol.encode_hello(
+            self.identity.token,
+            NODE_TYPE_CODE,
+            FW_VERSION,
+            PROTOCOL_VERSION,
+        )
+        can_id = protocol.build_id(
+            protocol.PRIORITY_DISCOVERY,
+            protocol.CLASS_DISCOVERY,
+            self._discovery_id(),
+            protocol.SUBTYPE_HELLO,
+        )
+        self.link.send(can_id, payload)
+
+    def _send_assign_ack(self, status):
+        payload = protocol.encode_assign_ack(
+            self.identity.token, self.node_id, status
+        )
+        can_id = protocol.build_id(
+            protocol.PRIORITY_DISCOVERY,
+            protocol.CLASS_DISCOVERY,
+            self.node_id,
+            protocol.SUBTYPE_ASSIGN_ACK,
+        )
+        self.link.send(can_id, payload)
+
+    def _maybe_hello(self, now):
+        if self.hello_sent:
+            if now < self.assign_deadline:
+                return
+            self.hello_sent = False
+            self.retry_at = now + self.backoff + random.uniform(
+                0, HELLO_TX_JITTER_MS / 1000
+            )
+            self.backoff = min(self.backoff * 2, HELLO_RETRY_MAX_S)
+            return
+
+        if now < self.retry_at:
+            return
+        self._send_hello()
+        self.hello_sent = True
+        self.assign_deadline = now + ASSIGN_TIMEOUT_MS / 1000
+
+    def _maybe_heartbeat(self, now):
+        if now < self.next_heartbeat:
+            return
+        self.next_heartbeat = now + HEARTBEAT_INTERVAL_S
+        payload = protocol.encode_heartbeat(
+            self.identity.token, self.node_id, protocol.STATUS_OK
+        )
+        can_id = protocol.build_id(
+            protocol.PRIORITY_DISCOVERY,
+            protocol.CLASS_DISCOVERY,
+            self.node_id,
+            protocol.SUBTYPE_HEARTBEAT,
+        )
+        self.link.send(can_id, payload)
+
+    def _maybe_report(self, now):
+        if now < self.next_report:
+            return
+        self.next_report = now + REPORT_INTERVAL_S
+
+        if self.soil_temperature is None:
+            temperature = 0
+        else:
+            temperature = _clamp(
+                int(round(self.soil_temperature * 100)), -32768, 32767
+            )
+        if self.soil_moisture is None:
+            moisture = 0
+        else:
+            moisture = _clamp(int(round(self.soil_moisture)), 0, 65535)
+        flow = _clamp(int(round(self.flow.rate_ml_per_min)), 0, 65535)
+
+        payload = protocol.encode_plant_telemetry(
+            temperature, moisture, flow, self._flags(), self.seq
+        )
+        can_id = protocol.build_id(
+            protocol.PRIORITY_TELEMETRY,
+            protocol.CLASS_TELEMETRY,
+            self.node_id,
+            protocol.SUBTYPE_TELEMETRY,
+        )
+        self.link.send(can_id, payload)
+        self.seq = (self.seq + 1) & 0xFF
+
+    def _flags(self):
+        value = self.valve.flags()
+        if self.sensor_fault:
+            value |= protocol.PLANT_FLAG_SENSOR_FAULT
+        if self.provisioned:
+            value |= protocol.PLANT_FLAG_REGISTERED
+        if self.flow_stalled:
+            value |= protocol.PLANT_FLAG_FLOW_STALLED
+        if not self.flow.enabled:
+            value |= protocol.PLANT_FLAG_FLOW_DISABLED
+        if self.flow.rate_ml_per_min > 0:
+            value |= protocol.PLANT_FLAG_FLOW_ACTIVE
+        return value
+
+    # Valve stall, sensor and LED ------------------------------------------
+
+    def _check_flow_stall(self, now):
+        if self._stall_deadline is None:
+            return
+        if not self.valve.is_open:
+            self._stall_deadline = None
+            return
+        if now < self._stall_deadline:
+            return
+
+        self._stall_deadline = None
+        if self.flow.enabled and self.flow.pulses == self._stall_baseline:
+            self.valve.all_off()
+            self.flow_stalled = True
+
+    def _read_sensor(self, now):
+        if now < self.next_read:
+            return
+        self.next_read = now + READ_INTERVAL_S
+
+        if self.sensor is None:
+            if not self.sensor_fault:
+                self.sensor_fault = True
+                self._close_valve()
+            return
+
+        try:
+            moisture, temperature = self.sensor.read()
+        except Exception:  # noqa: BLE001 - a dead sensor must not stop the loop
+            self.sensor_fail_count += 1
+            if self.sensor_fail_count >= SENSOR_FAIL_LIMIT:
+                self.sensor_fault = True
+                self._close_valve()
+            return
+
+        self.sensor_fail_count = 0
+        self.sensor_fault = False
+        self.soil_moisture = moisture
+        self.soil_temperature = temperature
+
+    def _update_led(self, now):
+        if self.led is None:
+            return
+
+        if now < self.identify_until:
+            if now >= self.next_led_toggle:
+                self.led.value = not self.led.value
+                self.next_led_toggle = now + LED_IDENTIFY_S
+            return
+
+        if self.provisioned:
+            if self.led.value:
+                self.led.value = False
+            return
+
+        if now >= self.next_led_toggle:
+            self.led.value = not self.led.value
+            self.next_led_toggle = now + LED_BLINK_S
+
+
+def _clamp(value, minimum, maximum):
+    if value < minimum:
+        return minimum
+    if value > maximum:
+        return maximum
+    return value
