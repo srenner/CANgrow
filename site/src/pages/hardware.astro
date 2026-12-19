@@ -13,5 +13,83 @@ const { Content } = await render(entry);
     <h1>{entry.data.title}</h1>
     <Content />
     <HardwareDiagram />
+
+    <section class="parts-list">
+      <h2>Parts to buy</h2>
+      <p>
+        A basic setup needs one farm node, one environment node per environment, and one plant
+        node per plant.
+      </p>
+
+      <h3>Farm node</h3>
+      <ul>
+        <li>
+          <a href="https://www.adafruit.com/product/6007">Raspberry Pi 5 - 2 GB RAM</a>
+        </li>
+        <li>
+          <a
+            href="https://copperhilltech.com/pican3-can-bus-board-for-raspberry-pi-4-with-3a-smps-and-rtc/"
+          >
+            PiCAN3 CAN Bus Board for Raspberry Pi 4 with 3A SMPS and RTC
+          </a>
+        </li>
+      </ul>
+
+      <h3>Environment node</h3>
+      <ul>
+        <li>
+          <a href="https://www.adafruit.com/product/5724">
+            Adafruit RP2040 CAN Bus Feather with MCP2515 CAN Controller - STEMMA QT
+          </a>
+        </li>
+        <li>
+          <a href="https://www.adafruit.com/product/5046">
+            Adafruit BME688 - Temperature, Humidity, Pressure and Gas Sensor - STEMMA QT
+          </a>
+        </li>
+        <li>3-channel relay module for light, heat, and humidity</li>
+      </ul>
+
+      <h3>Plant node</h3>
+      <ul>
+        <li>
+          <a href="https://www.adafruit.com/product/5724">
+            Adafruit RP2040 CAN Bus Feather with MCP2515 CAN Controller - STEMMA QT
+          </a>
+        </li>
+        <li>
+          <a href="https://www.adafruit.com/product/4026">
+            Adafruit STEMMA Soil Sensor - I2C Capacitive Moisture Sensor - JST PH 2mm
+          </a>
+        </li>
+        <li>Relay module for the 12 V water valve</li>
+        <li>
+          <a href="https://www.adafruit.com/product/996">
+            Brass Liquid Solenoid Valve - 12V - 1/2 Inch G / BSP Thread
+          </a>
+        </li>
+        <li>
+          <a href="https://www.adafruit.com/product/828">
+            Liquid Flow Meter - Plastic 1/2&quot; NPS Threaded
+          </a>
+        </li>
+      </ul>
+    </section>
   </article>
 </BaseLayout>
+
+<style>
+  .parts-list h3 {
+    font-size: 1rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  .parts-list ul {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+
+  .parts-list li + li {
+    margin-top: 0.35rem;
+  }
+</style>
