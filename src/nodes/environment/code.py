@@ -1,7 +1,7 @@
 """Environment node entry point.
 
 CircuitPython runs this file as ``CIRCUITPY/code.py`` on boot; the other modules
-in this directory sit next to it (see README.md).
+in this directory plus ``src/nodes/common/`` sit flat next to it (see README.md).
 
 Relay outputs are configured before any other hardware so a reset cannot leave
 an actuator energized. If the relay polarity is still unset, the bank stays
@@ -14,11 +14,13 @@ import board
 import digitalio
 
 from can_link import CanLink
-from config import LOOP_SLEEP_S
+from config import CAN_BITRATE, CAN_CRYSTAL_HZ, LOOP_SLEEP_S, NODE_TYPE_CODE
 from identity import load_identity
 from node import Node
 from relays import RelayBank
 from sensors import BME688Sensor
+
+IDENTITY_PREFIX = "cangrow-env-"
 
 
 def main():
@@ -27,7 +29,7 @@ def main():
     led = digitalio.DigitalInOut(board.LED)
     led.switch_to_output(value=False)
 
-    identity = load_identity()
+    identity = load_identity(NODE_TYPE_CODE, IDENTITY_PREFIX)
     print("identity:", identity.name)
     if not identity.persistent:
         print("warning: no usable NVM, identity will change on reboot")
@@ -38,7 +40,7 @@ def main():
     except (RuntimeError, OSError, ValueError) as error:
         print("sensor init failed:", error)
 
-    link = CanLink()
+    link = CanLink(CAN_BITRATE, CAN_CRYSTAL_HZ)
     try:
         link.setup()
     except (RuntimeError, OSError, ValueError) as error:

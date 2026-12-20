@@ -8,18 +8,22 @@ CircuitPython firmware for the CANgrow Environment node: RP2040 CAN Feather
 | File | Purpose |
 |---|---|
 | `config.py` | Pins, node ID override, intervals, limits |
-| `protocol.py` | Frame encoding/decoding; pure `struct`, host-importable |
-| `identity.py` | Token, two-slot NVM record, factory reset |
+| `protocol.py` (common) | Frame encoding/decoding; pure `struct`, host-importable |
+| `identity.py` (common) | Token, two-slot NVM record, factory reset |
 | `sensors.py` | BME688 adapter |
 | `relays.py` | Light/heat/humidity outputs with max-on caps |
-| `can_link.py` | MCP2515 transport and bus-off recovery |
+| `can_link.py` (common) | MCP2515 transport and bus-off recovery |
 | `node.py` | Provisioning and control state machine |
 | `code.py` | Hardware wiring and loop |
 
 ## Deploy
 
 1. Flash CircuitPython on the Feather.
-2. Copy these modules to `CIRCUITPY/`. `code.py` runs on boot.
+2. Copy these files flat into `CIRCUITPY/` (CircuitPython runs `code.py` on boot):
+   - `src/nodes/common/protocol.py`
+   - `src/nodes/common/identity.py`
+   - `src/nodes/common/can_link.py`
+   - every `.py` file in `src/nodes/environment/`
 3. Copy these libraries to `CIRCUITPY/lib/`:
    - `adafruit_bme680`
    - `adafruit_mcp2515`
