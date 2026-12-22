@@ -627,8 +627,6 @@ export type NodeCreate = {
      * Last Seen At
      */
     last_seen_at?: number | null;
-    environment?: EnvironmentCreate | null;
-    plant?: PlantCreate | null;
 };
 
 /**

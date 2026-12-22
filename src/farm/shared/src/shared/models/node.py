@@ -3,8 +3,6 @@ from typing import Literal
 from sqlmodel import Field, SQLModel
 
 from shared.models.base_table import BaseTable
-from shared.models.environment import EnvironmentCreate
-from shared.models.plant import PlantCreate
 
 NodeType = Literal["environment", "plant"]
 NodeStatus = Literal["discovered", "assigned", "online", "offline", "faulted"]
@@ -32,8 +30,6 @@ class NodeCreate(SQLModel):
     can_node_id: int | None = Field(default=None, ge=0, le=65535)
     status: NodeStatus = Field(default="discovered")
     last_seen_at: int | None = Field(default=None)
-    environment: EnvironmentCreate | None = Field(default=None)
-    plant: PlantCreate | None = Field(default=None)
 
 
 class NodePatch(SQLModel):
