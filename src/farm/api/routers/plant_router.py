@@ -1,9 +1,10 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlmodel import Session
 from database import get_session
-from shared import Crop, Environment, Plant, PlantCreate, PlantPublic
+from routers.node_links import validate_node_link, validate_plant_refs
+from shared import Plant, PlantCreate, PlantPublic
 
 router = APIRouter(
     prefix="/plant",
@@ -18,20 +19,12 @@ def read_plants(*, session: Session = Depends(get_session)):
 
 @router.post("", response_model=PlantPublic, operation_id="createPlant")
 def create_plant(*, session: Session = Depends(get_session), plant: PlantCreate):
-    if plant.crop_id is not None and plant.environment_id is not None:
-        raise HTTPException(
-            status_code=422,
-            detail="A plant cannot belong to both a crop and an environment",
-        )
-
-    if plant.crop_id is not None:
-        crop = session.get(Crop, plant.crop_id)
-        if crop is None or not crop.is_active:
-            raise HTTPException(status_code=404, detail="Crop not found")
-    elif plant.environment_id is not None:
-        environment = session.get(Environment, plant.environment_id)
-        if environment is None or not environment.is_active:
-            raise HTTPException(status_code=404, detail="Environment not found")
+    validate_plant_refs(
+        session,
+        crop_id=plant.crop_id,
+        environment_id=plant.environment_id,
+    )
+    validate_node_link(session, plant.node_id, "plant")
 
     db_plant = Plant.model_validate(plant)
     session.add(db_plant)

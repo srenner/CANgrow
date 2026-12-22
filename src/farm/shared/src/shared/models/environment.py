@@ -6,9 +6,9 @@ class Environment(BaseTable, table=True):
     """
     Represents the Environment that Plants grow in. This could be a room in a building or a tent.
     """
-    
+
     id: int | None = Field(default=None, primary_key=True)
-    can_id: str = Field(index=True)
+    node_id: int | None = Field(default=None, foreign_key="node.id", unique=True)
     name: str
     descr: str | None
     environment_profile_id: int | None = Field(default=None, foreign_key="environmentprofile.id")
@@ -17,8 +17,8 @@ class Environment(BaseTable, table=True):
 
 class EnvironmentCreate(SQLModel):
     """Schema for POST requests"""
-    
-    can_id: str = Field(index=True)
+
+    node_id: int | None = Field(default=None)
     name: str
     descr: str = Field(default="")
     sort_order: int = Field(default=0)
@@ -26,7 +26,7 @@ class EnvironmentCreate(SQLModel):
 class EnvironmentPatch(SQLModel):
     """Schema for PATCH requests"""
 
-    can_id: str | None = Field(default=None)
+    node_id: int | None = Field(default=None)
     name: str | None = Field(default=None)
     descr: str = Field(default="")
     environment_profile_id: int | None = Field(default=None)
@@ -40,7 +40,7 @@ class EnvironmentPublic(SQLModel):
     created_at: int
     updated_at: int
     is_active: bool
-    can_id: str
+    node_id: int | None
     name: str
     descr: str | None = Field(default="")
     environment_profile_id: int | None

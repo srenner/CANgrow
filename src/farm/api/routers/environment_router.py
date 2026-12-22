@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select # todo - move to sqlmodel import?
 from sqlmodel import Session
 from database import get_session
+from routers.node_links import validate_node_link
 from shared import Environment, EnvironmentPublic, EnvironmentCreate, EnvironmentPatch
 
 router = APIRouter(
@@ -28,6 +29,7 @@ def get_environment(*, session: Session = Depends(get_session), id: int, include
 
 @router.post("", response_model=EnvironmentPublic, operation_id="createEnvironment")
 def post_environment(*, session: Session = Depends(get_session), environment: EnvironmentCreate):
+    validate_node_link(session, environment.node_id, "environment")
     db_environment = Environment.model_validate(environment)
     session.add(db_environment)
     session.commit()
@@ -40,6 +42,13 @@ def patch_environment(*, session: Session = Depends(get_session), id: int, envir
     if not db_environment:
         raise HTTPException(status_code=404, detail="Environment Not Found")
     update_data = environment.model_dump(exclude_unset=True)
+    if "node_id" in update_data:
+        validate_node_link(
+            session,
+            update_data["node_id"],
+            "environment",
+            exclude_environment_id=id,
+        )
     for field, value in update_data.items():
         setattr(db_environment, field, value)
     session.add(db_environment)

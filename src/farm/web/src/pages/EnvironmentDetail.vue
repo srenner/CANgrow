@@ -1,11 +1,13 @@
 <script setup lang="ts">
     import { useRoute } from 'vue-router';
     import { ref, shallowRef, onMounted, onBeforeUnmount, computed } from 'vue'
-    import { type EnvironmentHistoryPublic, type EnvironmentProfilePublic, type EnvironmentPublic, type ActiveTargets } from '@/api/types.gen';
+    import { type EnvironmentHistoryPublic, type EnvironmentProfilePublic, type EnvironmentPublic, type ActiveTargets, type NodePublic } from '@/api/types.gen';
     import {    Environment as EnvironmentService, 
                 EnvironmentProfile as EnvironmentProfileService,
                 EnvironmentSchedule as EnvironmentScheduleService,
+                Node as NodeService,
                 Live as LiveService } from '@/api/sdk.gen';
+    import CanNodeIcon from '@/components/CanNodeIcon.vue';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
     import LiveChart, { type LiveChartSeries } from '@/components/LiveChart.vue';
     import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
@@ -22,6 +24,7 @@
     const id = computed(() => parseInt(route.params.id as string))
 
     const environment = ref<EnvironmentPublic>();
+    const node = ref<NodePublic>();
     const environmentProfile = ref<EnvironmentProfilePublic>();
     const environmentHistoryLatest = ref<EnvironmentHistoryPublic>();
     const loading = ref(false);
@@ -181,12 +184,27 @@
         finally {
             loading.value = false;
             if (environment.value) {
+                await loadNode();
                 await loadProfiles();
                 await loadActiveProfile();
                 await loadScheduleTargets();
                 // Live history is keyed by environment, not profile.
                 await loadHistoryCacheFromServer();
             }
+        }
+    }
+
+    async function loadNode() {
+        node.value = undefined;
+        const nodeId = environment.value?.node_id;
+        if (nodeId == null) return;
+        try {
+            const { data, error: requestError } = await NodeService.getNode({ path: { id: nodeId } });
+            if (requestError) throw requestError;
+            node.value = data ?? undefined;
+        }
+        catch (err) {
+            console.error(err);
         }
     }
 
@@ -276,6 +294,11 @@
         profileError.value = null;
     }
 
+    const nodeStatus = computed(() => {
+        if (environment.value?.node_id == null) return null;
+        return node.value?.status;
+    });
+
     const currentProfileLabel = computed(() => {
         if (!environment.value) return '';
         if (environment.value.environment_profile_id == null) return 'Unmanaged';
@@ -318,7 +341,8 @@
 <template>
     <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h1 class="min-w-0">
+            <h1 class="flex min-w-0 flex-wrap items-center gap-x-2">
+                <CanNodeIcon :status="nodeStatus" :last-seen-at="node?.last_seen_at" />
                 <span class="text-xl font-semibold">{{ environment?.name }}</span>
                 <span v-if="environment?.descr" class="text-sm font-normal text-gray-500 dark:text-gray-400">
                     — {{ environment.descr }}

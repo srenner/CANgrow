@@ -1,0 +1,61 @@
+from typing import Literal
+
+from sqlmodel import Field, SQLModel
+
+from shared.models.base_table import BaseTable
+from shared.models.environment import EnvironmentCreate
+from shared.models.plant import PlantCreate
+
+NodeType = Literal["environment", "plant"]
+NodeStatus = Literal["discovered", "assigned", "online", "offline", "faulted"]
+
+
+class Node(BaseTable, table=True):
+    """
+    Registry of physical CAN nodes. A node may exist before it is linked to an
+    Environment or Plant.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    hardware_uid: str = Field(index=True, unique=True)
+    node_type: str
+    can_node_id: int | None = Field(default=None, unique=True)
+    status: str = Field(default="discovered")
+    last_seen_at: int | None = Field(default=None)
+
+
+class NodeCreate(SQLModel):
+    """Schema for POST requests"""
+
+    hardware_uid: str
+    node_type: NodeType
+    can_node_id: int | None = Field(default=None, ge=0, le=65535)
+    status: NodeStatus = Field(default="discovered")
+    last_seen_at: int | None = Field(default=None)
+    environment: EnvironmentCreate | None = Field(default=None)
+    plant: PlantCreate | None = Field(default=None)
+
+
+class NodePatch(SQLModel):
+    """Schema for PATCH requests"""
+
+    hardware_uid: str | None = Field(default=None)
+    node_type: NodeType | None = Field(default=None)
+    can_node_id: int | None = Field(default=None, ge=0, le=65535)
+    status: NodeStatus | None = Field(default=None)
+    last_seen_at: int | None = Field(default=None)
+    is_active: bool | None = Field(default=None)
+
+
+class NodePublic(SQLModel):
+    """Schema for GET response"""
+
+    id: int
+    created_at: int
+    updated_at: int
+    is_active: bool
+    hardware_uid: str
+    node_type: str
+    can_node_id: int | None
+    status: str
+    last_seen_at: int | None
