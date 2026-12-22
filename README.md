@@ -12,6 +12,8 @@ And a Plant is a plant. Each Plant is coupled with a a RP2040 microcontroller wi
 
 All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus network.
 
+![CANgrow hardware overview](doc/hardware-diagram.svg)
+
 See [HARDWARE.md](HARDWARE.md).
 
 ## Software Stack
@@ -42,5 +44,6 @@ See [HARDWARE.md](HARDWARE.md).
 - Deepseek V 4.1 Flash
   - SVG images in the Vuejs assets/ai folder
   - Hardware diagram (inline SVG) in the Astro site
+  - Simplified hardware diagram (SVG) in `doc/`
   - Favicon (SVG and ICO) in the Vuejs public folder
   - Favicon (SVG) in the Astro site public folder

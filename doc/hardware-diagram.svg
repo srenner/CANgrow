@@ -1,0 +1,195 @@
+<svg
+  viewBox="0 0 760 580"
+  role="img"
+  aria-labelledby="hardware-diagram-title hardware-diagram-desc"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <title id="hardware-diagram-title">CANgrow hardware overview</title>
+  <desc id="hardware-diagram-desc">
+    A Raspberry Pi 5 with a PiCAN hat forms the farm node and connects to a CAN bus.
+    Environment nodes and plant nodes share the bus, and plant nodes live inside the
+    environment boundary. Each node uses an RP2040 microcontroller with an MCP2515 CAN
+    controller. Environment nodes read a BME688 sensor and switch relays for light,
+    heat, and humidity. Plant nodes read soil moisture and temperature, switch a water
+    valve relay, and measure water flow.
+  </desc>
+
+  <style>
+    svg {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .box {
+      fill: #ffffff;
+      stroke: #e5e7eb;
+      stroke-width: 1.5;
+    }
+
+    .boundary {
+      fill: none;
+      stroke: #e5e7eb;
+      stroke-width: 1.5;
+    }
+
+    .connector {
+      stroke: #6b7280;
+      stroke-width: 1.5;
+      fill: none;
+    }
+
+    .fg {
+      fill: #171717;
+    }
+
+    .muted {
+      fill: #6b7280;
+    }
+
+    .accent {
+      fill: #15803d;
+    }
+
+    .bus {
+      stroke: #15803d;
+      stroke-width: 3;
+      stroke-linecap: round;
+      fill: none;
+    }
+
+    .dot {
+      fill: #15803d;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .box {
+        fill: #0b0f0d;
+        stroke: #1f2937;
+      }
+
+      .boundary {
+        stroke: #1f2937;
+      }
+
+      .connector {
+        stroke: #9ca3af;
+      }
+
+      .fg {
+        fill: #e5e7eb;
+      }
+
+      .muted {
+        fill: #9ca3af;
+      }
+
+      .accent {
+        fill: #4ade80;
+      }
+
+      .bus {
+        stroke: #4ade80;
+      }
+
+      .dot {
+        fill: #4ade80;
+      }
+    }
+  </style>
+
+  <!-- CAN bus -->
+  <path class="bus" d="M154 182v30" />
+  <path class="bus" d="M154 212h532" />
+  <path class="bus" d="M204 212v80" />
+  <path class="bus" d="M556 212v80" />
+  <circle class="dot" cx="204" cy="212" r="5" />
+  <circle class="dot" cx="556" cy="212" r="5" />
+  <text x="420" y="240" text-anchor="middle" class="muted" font-size="12">
+    CAN bus · 500 kbit/s
+  </text>
+
+  <!-- Farm node -->
+  <rect class="box" x="24" y="24" width="260" height="158" rx="14" />
+  <text x="48" y="52" class="accent" font-size="12" font-weight="700" letter-spacing="1.2">
+    FARM NODE
+  </text>
+  <text x="260" y="52" text-anchor="end" class="muted" font-size="10.5">1 node</text>
+
+  <path class="connector" d="M154 108v12" />
+
+  <rect class="box" x="48" y="66" width="212" height="42" rx="8" />
+  <text x="154" y="92" text-anchor="middle" class="fg" font-size="14" font-weight="600">
+    Raspberry Pi 5
+  </text>
+
+  <rect class="box" x="48" y="120" width="212" height="40" rx="8" />
+  <text x="154" y="145" text-anchor="middle" class="fg" font-size="14" font-weight="600">
+    PiCAN hat
+  </text>
+
+  <!-- Environment boundary -->
+  <rect
+    class="boundary"
+    x="24"
+    y="258"
+    width="712"
+    height="296"
+    rx="18"
+    stroke-dasharray="6 6"
+  />
+  <text
+    x="380"
+    y="282"
+    text-anchor="middle"
+    class="muted"
+    font-size="11"
+    font-weight="700"
+    letter-spacing="1.1"
+  >
+    ENVIRONMENT · GROW ROOM, TENT, ETC.
+  </text>
+
+  <!-- Environment node -->
+  <rect class="box" x="44" y="292" width="320" height="242" rx="14" />
+  <text x="64" y="322" class="accent" font-size="12" font-weight="700" letter-spacing="1.2">
+    ENVIRONMENT NODE
+  </text>
+  <text x="344" y="322" text-anchor="end" class="muted" font-size="10.5">
+    1 per environment
+  </text>
+
+  <rect class="box" x="64" y="338" width="280" height="44" rx="8" />
+  <text x="204" y="365" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+    RP2040 + MCP2515 CAN
+  </text>
+
+  <rect class="box" x="64" y="396" width="280" height="54" rx="8" />
+  <text x="80" y="418" class="fg" font-size="13" font-weight="600">BME688 sensor</text>
+  <text x="80" y="436" class="muted" font-size="11.5">Temperature · humidity · gas</text>
+
+  <rect class="box" x="64" y="458" width="280" height="54" rx="8" />
+  <text x="80" y="480" class="fg" font-size="13" font-weight="600">Relay bank</text>
+  <text x="80" y="498" class="muted" font-size="11.5">Light · heat · humidity</text>
+
+  <!-- Plant node -->
+  <rect class="box" x="396" y="292" width="320" height="242" rx="14" />
+  <text x="416" y="322" class="accent" font-size="12" font-weight="700" letter-spacing="1.2">
+    PLANT NODE
+  </text>
+  <text x="696" y="322" text-anchor="end" class="muted" font-size="10.5">1 per plant</text>
+
+  <rect class="box" x="416" y="338" width="280" height="44" rx="8" />
+  <text x="556" y="365" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+    RP2040 + MCP2515 CAN
+  </text>
+
+  <rect class="box" x="416" y="396" width="280" height="36" rx="8" />
+  <text x="432" y="419" class="fg" font-size="12">
+    Soil sensor · moisture · temperature
+  </text>
+
+  <rect class="box" x="416" y="438" width="280" height="36" rx="8" />
+  <text x="432" y="461" class="fg" font-size="12">Water valve · relay output</text>
+
+  <rect class="box" x="416" y="480" width="280" height="36" rx="8" />
+  <text x="432" y="503" class="fg" font-size="12">Flow meter · water usage</text>
+</svg>
