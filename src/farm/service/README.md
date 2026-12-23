@@ -10,11 +10,11 @@ Contributor rules: [`AGENTS.md`](./AGENTS.md).
 
 ```bash
 uv run python service.py --init-db            # create schema, exit
-uv run python service.py 1 2 --hz 1           # two environments, 1 Hz
+uv run python service.py 1 2                  # two environments
 ```
 
 `service.py` is a shim; the code is in `cangrow_service/`. Other flags:
-`--hz`, `--sink` (`mqtt` by default, or `http`), `--mqtt-host`, `--mqtt-port`,
+`--sink` (`mqtt` by default, or `http`), `--mqtt-host`, `--mqtt-port`,
 `--api-url`, `--profile-id` (1), `--seed`, `--light-cycle` (300),
 `--heat-cycle` (240). A cycle of `0` uses the real photoperiod or thermostat
 instead of the demo toggle.
@@ -23,13 +23,9 @@ MQTT settings default to `CANGROW_MQTT_HOST`/`CANGROW_MQTT_PORT`, then
 `localhost:1883`. `CANGROW_MQTT_ENABLED=false` makes `--sink http` the default
 and refuses `--sink mqtt`, matching the API, which then does not subscribe.
 
-## Firehose rate
+## Sample rate
 
-One system-wide interval for every simulated node.
-
-- Default: `CANGROW_FIREHOSE_INTERVAL_MS`, then 250 ms (4 Hz).
-- Allowed: 100–60000 ms (10/s down to 1/min).
-- `--hz` overrides the default for this run.
+All simulated nodes share one fixed 250 ms interval (4 Hz).
 
 ## Threads
 
@@ -84,4 +80,4 @@ unbounded I/O, and add it to the list in `cli.main`.
 
 - Restarting inside a minute can duplicate that minute's row.
 - A failed batch loses up to 100 rows, one minute per environment.
-- One publish per environment per interval, plus a 1 Hz retained state message.
+- One publish per environment per 250 ms interval, plus a 1 Hz retained state message.

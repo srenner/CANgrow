@@ -7,7 +7,6 @@ import threading
 
 from shared.config import Settings
 from shared.db import bootstrap_database, build_engine
-from shared.rates import DEFAULT_INTERVAL_MS, hz_to_interval_ms, validate_interval_ms
 
 from cangrow_service.config import (
     API_PATH,
@@ -16,6 +15,7 @@ from cangrow_service.config import (
     DEFAULT_LIGHT_CYCLE_SECONDS,
     DEFAULT_PROFILE_ID,
     DEFAULT_SINK,
+    SAMPLE_INTERVAL_SECONDS,
     ServiceConfig,
 )
 from cangrow_service.runner import (
@@ -95,15 +95,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="MQTT broker port (default: CANGROW_MQTT_PORT or 1883)",
     )
     parser.add_argument(
-        "--hz",
-        type=float,
-        default=None,
-        metavar="RATE",
-        help=(
-            f"firehose rate for every simulated node, in Hz (default: {DEFAULT_INTERVAL_MS} ms)"
-        ),
-    )
-    parser.add_argument(
         "--profile-id",
         type=int,
         default=DEFAULT_PROFILE_ID,
@@ -178,17 +169,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--mqtt-port must be between 1 and 65535")
 
     settings = Settings()
-    try:
-        interval_ms = (
-            hz_to_interval_ms(args.hz)
-            if args.hz is not None
-            else validate_interval_ms(settings.FIREHOSE_INTERVAL_MS)
-        )
-    except ValueError as exc:
-        parser.error(
-            f"firehose interval must be between 100 and 60000 ms: {exc} "
-            "(check --hz and CANGROW_FIREHOSE_INTERVAL_MS)"
-        )
     if args.sink is None:
         args.sink = DEFAULT_SINK if settings.MQTT_ENABLED else "http"
     if args.sink == "mqtt" and not settings.MQTT_ENABLED:
@@ -219,7 +199,6 @@ def main(argv: list[str] | None = None) -> int:
     config = ServiceConfig(
         environment_ids=environment_ids,
         endpoint=f"{args.api_url.rstrip('/')}{API_PATH}",
-        interval_ms=interval_ms,
         profile_id=args.profile_id,
         seed=args.seed,
         light_cycle_seconds=args.light_cycle,
@@ -232,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if config.sink == "http":
         transport_sink = LiveApiSink(
-            config.endpoint, config.interval_ms / 1000.0, config.environment_ids
+            config.endpoint, SAMPLE_INTERVAL_SECONDS, config.environment_ids
         )
         destination = config.endpoint
         if not settings.MQTT_ENABLED:
@@ -252,12 +231,12 @@ def main(argv: list[str] | None = None) -> int:
         for sink in sinks:
             sink.start()
         threads = start_workers(
-            simulators, sinks, config.interval_ms / 1000.0, stop_event
+            simulators, sinks, SAMPLE_INTERVAL_SECONDS, stop_event
         )
         logger.info(
             "Simulating environments %s at %d ms intervals via %s",
             config.environment_ids,
-            config.interval_ms,
+            round(SAMPLE_INTERVAL_SECONDS * 1000),
             destination,
         )
         wait_for_shutdown(threads, sinks, stop_event)

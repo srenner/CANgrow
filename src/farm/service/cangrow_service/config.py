@@ -6,12 +6,11 @@ a plain value object; it does not read environment variables.
 
 from dataclasses import dataclass
 
-from shared.rates import DEFAULT_INTERVAL_MS
-
 API_PATH = "/live/environment-history"
 DEFAULT_API_URL = "http://localhost:8000"
 DEFAULT_PROFILE_ID = 1
 DEFAULT_SINK = "mqtt"
+SAMPLE_INTERVAL_SECONDS = 0.25
 
 # Fast relay cycles keep light/heat transitions visible inside the 15-minute
 # live chart. Set either cycle to 0 to fall back to realistic behavior
@@ -26,7 +25,6 @@ class ServiceConfig:
 
     environment_ids: list[int]
     endpoint: str
-    interval_ms: int
     profile_id: int
     seed: int | None
     light_cycle_seconds: float

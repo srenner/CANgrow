@@ -41,8 +41,7 @@ from code are not implemented. Verify before extending.
   `EnvironmentHistory` row per environment per minute. Readings reach the API
   over local MQTT by default; `--sink http` keeps the old POST path, and
   `CANGROW_MQTT_ENABLED=false` makes that the default on nodes without a broker.
-- Firehose rate: one system-wide interval, 250 ms default
-  (`CANGROW_FIREHOSE_INTERVAL_MS`).
+- Simulated samples run at a fixed 250 ms interval.
 - Live history still comes from an in-memory cache; the API does not create
   tables.
 - The web app hardcodes `localhost` for HTTP and WebSocket.
