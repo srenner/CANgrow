@@ -187,9 +187,9 @@ export type CropPublic = {
  */
 export type EnvironmentCreate = {
     /**
-     * Can Id
+     * Node Id
      */
-    can_id: string;
+    node_id?: number | null;
     /**
      * Name
      */
@@ -291,9 +291,9 @@ export type EnvironmentHistoryPublic = {
  */
 export type EnvironmentPatch = {
     /**
-     * Can Id
+     * Node Id
      */
-    can_id?: string | null;
+    node_id?: number | null;
     /**
      * Name
      */
@@ -455,9 +455,9 @@ export type EnvironmentPublic = {
      */
     is_active: boolean;
     /**
-     * Can Id
+     * Node Id
      */
-    can_id: string;
+    node_id: number | null;
     /**
      * Name
      */
@@ -602,11 +602,119 @@ export type HttpValidationError = {
 };
 
 /**
+ * NodeCreate
+ *
+ * Schema for POST requests
+ */
+export type NodeCreate = {
+    /**
+     * Hardware Uid
+     */
+    hardware_uid: string;
+    /**
+     * Node Type
+     */
+    node_type: 'environment' | 'plant';
+    /**
+     * Can Node Id
+     */
+    can_node_id?: number | null;
+    /**
+     * Status
+     */
+    status?: 'discovered' | 'assigned' | 'online' | 'offline' | 'faulted';
+    /**
+     * Last Seen At
+     */
+    last_seen_at?: number | null;
+};
+
+/**
+ * NodePatch
+ *
+ * Schema for PATCH requests
+ */
+export type NodePatch = {
+    /**
+     * Hardware Uid
+     */
+    hardware_uid?: string | null;
+    /**
+     * Node Type
+     */
+    node_type?: 'environment' | 'plant' | null;
+    /**
+     * Can Node Id
+     */
+    can_node_id?: number | null;
+    /**
+     * Status
+     */
+    status?: 'discovered' | 'assigned' | 'online' | 'offline' | 'faulted' | null;
+    /**
+     * Last Seen At
+     */
+    last_seen_at?: number | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+};
+
+/**
+ * NodePublic
+ *
+ * Schema for GET response
+ */
+export type NodePublic = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Created At
+     */
+    created_at: number;
+    /**
+     * Updated At
+     */
+    updated_at: number;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Hardware Uid
+     */
+    hardware_uid: string;
+    /**
+     * Node Type
+     */
+    node_type: string;
+    /**
+     * Can Node Id
+     */
+    can_node_id: number | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Last Seen At
+     */
+    last_seen_at: number | null;
+};
+
+/**
  * PlantCreate
  *
  * Schema for POST requests
  */
 export type PlantCreate = {
+    /**
+     * Node Id
+     */
+    node_id?: number | null;
     /**
      * Species
      */
@@ -615,10 +723,6 @@ export type PlantCreate = {
      * Name
      */
     name: string;
-    /**
-     * Can Id
-     */
-    can_id: string;
     /**
      * Environment Id
      */
@@ -684,6 +788,10 @@ export type PlantPublic = {
      */
     is_active: boolean;
     /**
+     * Node Id
+     */
+    node_id: number | null;
+    /**
      * Species
      */
     species: string;
@@ -691,10 +799,6 @@ export type PlantPublic = {
      * Name
      */
     name: string;
-    /**
-     * Can Id
-     */
-    can_id: string;
     /**
      * Environment Id
      */
@@ -1453,6 +1557,162 @@ export type UpdateEnvironmentScheduleResponses = {
 };
 
 export type UpdateEnvironmentScheduleResponse = UpdateEnvironmentScheduleResponses[keyof UpdateEnvironmentScheduleResponses];
+
+export type ListNodesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Nodetype
+         */
+        nodeType?: 'environment' | 'plant' | null;
+        /**
+         * Status
+         */
+        status?: 'discovered' | 'assigned' | 'online' | 'offline' | 'faulted' | null;
+    };
+    url: '/node';
+};
+
+export type ListNodesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListNodesError = ListNodesErrors[keyof ListNodesErrors];
+
+export type ListNodesResponses = {
+    /**
+     * Response Listnodes
+     *
+     * Successful Response
+     */
+    200: Array<NodePublic>;
+};
+
+export type ListNodesResponse = ListNodesResponses[keyof ListNodesResponses];
+
+export type CreateNodeData = {
+    body: NodeCreate;
+    path?: never;
+    query?: never;
+    url: '/node';
+};
+
+export type CreateNodeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateNodeError = CreateNodeErrors[keyof CreateNodeErrors];
+
+export type CreateNodeResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodePublic;
+};
+
+export type CreateNodeResponse = CreateNodeResponses[keyof CreateNodeResponses];
+
+export type DeleteNodeData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/node/{id}';
+};
+
+export type DeleteNodeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteNodeError = DeleteNodeErrors[keyof DeleteNodeErrors];
+
+export type DeleteNodeResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodePublic;
+};
+
+export type DeleteNodeResponse = DeleteNodeResponses[keyof DeleteNodeResponses];
+
+export type GetNodeData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: {
+        /**
+         * Include Inactive
+         */
+        include_inactive?: boolean;
+    };
+    url: '/node/{id}';
+};
+
+export type GetNodeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetNodeError = GetNodeErrors[keyof GetNodeErrors];
+
+export type GetNodeResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodePublic;
+};
+
+export type GetNodeResponse = GetNodeResponses[keyof GetNodeResponses];
+
+export type UpdateNodeData = {
+    body: NodePatch;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/node/{id}';
+};
+
+export type UpdateNodeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateNodeError = UpdateNodeErrors[keyof UpdateNodeErrors];
+
+export type UpdateNodeResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodePublic;
+};
+
+export type UpdateNodeResponse = UpdateNodeResponses[keyof UpdateNodeResponses];
 
 export type ListPlantsData = {
     body?: never;

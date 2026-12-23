@@ -4,6 +4,8 @@
 
 ```mermaid
 erDiagram
+    Node |o--o| Environment : links
+    Node |o--o| Plant : links
     Environment ||--o{ EnvironmentHistory : has
     Environment |o--o{ Plant : contains
     Environment |o--o{ Crop : hosts
@@ -16,9 +18,20 @@ erDiagram
     Plant ||--o{ PlantObservation : observes
     Plant ||--o{ CameraLink : monitors
 
+    Node {
+        int id PK
+        string hardware_uid
+        string node_type
+        int can_node_id
+        string status
+        int last_seen_at
+        int created_at
+        bool is_active
+    }
+
     Environment {
         int id PK
-        string can_id
+        int node_id FK
         string name
         string descr
         int environment_profile_id FK
@@ -66,9 +79,9 @@ erDiagram
 
     Plant {
         int id PK
+        int node_id FK
         string species
         string name
-        string can_id
         int environment_id FK
         int crop_id FK
         bool auto_watering

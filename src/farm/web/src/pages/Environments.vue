@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { ref, onMounted, computed } from 'vue'
-    import type { EnvironmentProfilePublic, EnvironmentPublic } from '@/api/types.gen';
+    import type { EnvironmentProfilePublic, EnvironmentPublic, NodePublic } from '@/api/types.gen';
     import { Environment as EnvironmentService, EnvironmentProfile as EnvironmentProfileService } from '@/api/sdk.gen';
     import EnvironmentCard from '@/components/EnvironmentCard.vue';
     import ProfileManager from '@/components/ProfileManager.vue';
@@ -17,6 +17,15 @@
         () => new Map(profiles.value.map((profile) => [profile.id, profile.name])),
     );
 
+    const nodesById = computed(
+        () => new Map(nodes.value.map((node) => [node.id, node])),
+    );
+
+    function nodeFor(env: EnvironmentPublic): NodePublic | null | undefined {
+        if (env.node_id == null) return null;
+        return nodesById.value.get(env.node_id);
+    }
+
     function profileLabel(env: EnvironmentPublic): string | undefined {
         if (!profilesLoaded.value) return undefined;
         if (env.environment_profile_id == null) return 'Unmanaged';
@@ -28,7 +37,7 @@
     const snapshotPollIntervalMs =
         Number(import.meta.env.VITE_ENVIRONMENT_SNAPSHOT_POLL_INTERVAL_MS) || DEFAULT_SNAPSHOT_POLL_INTERVAL_MS;
 
-    const { snapshots, error: snapshotsError } = useEnvironmentSnapshots({
+    const { snapshots, nodes, error: snapshotsError } = useEnvironmentSnapshots({
         intervalMs: snapshotPollIntervalMs,
     });
 
@@ -121,6 +130,7 @@
                 :env="env"
                 :snapshot="snapshots.get(env.id)"
                 :profile-label="profileLabel(env)"
+                :node="nodeFor(env)"
             />
         </div>
 

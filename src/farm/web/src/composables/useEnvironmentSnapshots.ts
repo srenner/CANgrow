@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
-import type { EnvironmentSnapshot } from '@/api/types.gen';
-import { Live as LiveService } from '@/api/sdk.gen';
+import type { EnvironmentSnapshot, NodePublic } from '@/api/types.gen';
+import { Live as LiveService, Node as NodeService } from '@/api/sdk.gen';
+import { apiErrorMessage } from '@/util/apiError';
 
 export const DEFAULT_SNAPSHOT_POLL_INTERVAL_MS = 3000;
 
@@ -10,7 +11,8 @@ export interface UseEnvironmentSnapshotsOptions {
 }
 
 /**
- * Fetches the latest reading for every environment and polls for updates.
+ * Fetches the latest reading for every environment and the node registry,
+ * and polls both for updates.
  */
 export function useEnvironmentSnapshots(options: UseEnvironmentSnapshotsOptions = {}) {
     const intervalMs = computed(() =>
@@ -19,6 +21,7 @@ export function useEnvironmentSnapshots(options: UseEnvironmentSnapshotsOptions 
     const pauseWhenHidden = options.pauseWhenHidden ?? true;
 
     const snapshots = ref<Map<number, EnvironmentSnapshot>>(new Map());
+    const nodes = ref<NodePublic[]>([]);
     const loading = ref(false);
     const error = ref<string | null>(null);
 
@@ -30,14 +33,36 @@ export function useEnvironmentSnapshots(options: UseEnvironmentSnapshotsOptions 
         inFlight = true;
         loading.value = true;
         try {
-            const { data } = await LiveService.getLiveEnvironmentSnapshots();
-            if (data) {
-                snapshots.value = new Map(data.map((snapshot) => [snapshot.environment_id, snapshot]));
+            const [snapshotResult, nodeResult] = await Promise.allSettled([
+                LiveService.getLiveEnvironmentSnapshots(),
+                NodeService.listNodes(),
+            ]);
+
+            const errors: string[] = [];
+
+            if (snapshotResult.status === 'fulfilled') {
+                const { data, error: requestError } = snapshotResult.value;
+                if (requestError) {
+                    errors.push(apiErrorMessage(requestError, 'Failed to load live readings'));
+                } else if (data) {
+                    snapshots.value = new Map(data.map((snapshot) => [snapshot.environment_id, snapshot]));
+                }
+            } else {
+                errors.push(apiErrorMessage(snapshotResult.reason, 'Failed to load live readings'));
             }
-            error.value = null;
-        }
-        catch (err) {
-            error.value = err instanceof Error ? err.message : 'Failed to load live readings';
+
+            if (nodeResult.status === 'fulfilled') {
+                const { data, error: requestError } = nodeResult.value;
+                if (requestError) {
+                    errors.push(apiErrorMessage(requestError, 'Failed to load nodes'));
+                } else if (data) {
+                    nodes.value = data;
+                }
+            } else {
+                errors.push(apiErrorMessage(nodeResult.reason, 'Failed to load nodes'));
+            }
+
+            error.value = errors.length ? errors.join('; ') : null;
         }
         finally {
             inFlight = false;
@@ -84,5 +109,5 @@ export function useEnvironmentSnapshots(options: UseEnvironmentSnapshotsOptions 
         stop();
     });
 
-    return { snapshots, loading, error, intervalMs, refresh, start, stop };
+    return { snapshots, nodes, loading, error, intervalMs, refresh, start, stop };
 }

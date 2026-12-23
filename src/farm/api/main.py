@@ -9,6 +9,7 @@ from routers.crop_router import router as crop_router
 from routers.environment_history_router import router as environment_history_router
 from routers.environment_profile_router import router as environment_profile_router
 from routers.environment_target_router import router as environment_target_router
+from routers.node_router import router as node_router
 from routers.plant_router import router as plant_router
 from routers.live_router import router as live_router
 from routers.system_router import router as system_router
@@ -45,6 +46,7 @@ app.include_router(crop_router)
 app.include_router(environment_history_router)
 app.include_router(environment_profile_router)
 app.include_router(environment_target_router)
+app.include_router(node_router)
 app.include_router(plant_router)
 
 app.include_router(live_router)

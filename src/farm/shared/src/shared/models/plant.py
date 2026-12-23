@@ -8,9 +8,9 @@ class Plant(BaseTable, table=True):
     """
 
     id: int | None = Field(default=None, primary_key=True)
+    node_id: int | None = Field(default=None, foreign_key="node.id", unique=True)
     species: str
     name: str
-    can_id: str = Field(index=True)
     environment_id: int | None = Field(default=None, foreign_key="environment.id")
     crop_id: int | None = Field(default=None, foreign_key="crop.id", index=True)
     auto_watering: bool
@@ -19,9 +19,9 @@ class Plant(BaseTable, table=True):
 class PlantCreate(SQLModel):
     """Schema for POST requests"""
 
+    node_id: int | None = Field(default=None)
     species: str
     name: str
-    can_id: str
     environment_id: int | None = Field(default=None)
     crop_id: int | None = Field(default=None)
     auto_watering: bool
@@ -34,9 +34,9 @@ class PlantPublic(SQLModel):
     created_at: int
     updated_at: int
     is_active: bool
+    node_id: int | None
     species: str
     name: str
-    can_id: str
     environment_id: int | None
     crop_id: int | None
     auto_watering: bool

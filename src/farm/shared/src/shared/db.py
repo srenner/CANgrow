@@ -28,6 +28,7 @@ def build_engine(settings: Settings | None = None) -> Engine:
         cursor = dbapi_connection.cursor()
         try:
             cursor.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+            cursor.execute("PRAGMA foreign_keys=ON")
         finally:
             cursor.close()
 

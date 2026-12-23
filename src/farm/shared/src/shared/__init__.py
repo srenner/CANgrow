@@ -21,6 +21,7 @@ from .models.environment_target import (
     ScheduleBandInput,
     ScheduleTargets,
 )
+from .models.node import Node, NodeCreate, NodePatch, NodePublic, NodeStatus, NodeType
 from .models.plant import Plant, PlantCreate, PlantPublic
 from .models.plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic
 from .models.plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic

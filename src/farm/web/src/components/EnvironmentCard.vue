@@ -1,11 +1,20 @@
 <script setup lang="ts">
+  import { computed } from 'vue';
   import { useRouter } from 'vue-router';
   import { ChevronRightIcon } from '@heroicons/vue/24/outline';
   import greenhouseIcon from '@/assets/ai/placeholder-greenhouse.svg?raw';
-  import type { EnvironmentPublic, EnvironmentSnapshot } from '@/api/types.gen';
+  import type { EnvironmentPublic, EnvironmentSnapshot, NodePublic } from '@/api/types.gen';
+  import CanNodeIcon from '@/components/CanNodeIcon.vue';
 
-  const props = defineProps<{ env: EnvironmentPublic; snapshot?: EnvironmentSnapshot; profileLabel?: string }>();
+  const props = defineProps<{
+    env: EnvironmentPublic;
+    snapshot?: EnvironmentSnapshot;
+    profileLabel?: string;
+    node?: NodePublic | null;
+  }>();
   const router = useRouter();
+
+  const nodeStatus = computed(() => (props.node === null ? null : props.node?.status));
 
   function goToEnvironment() {
     router.push('/environment/' + props.env.id);
@@ -53,6 +62,9 @@
       </p>
 
       <dl class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm">
+        <div class="flex items-center self-center">
+          <CanNodeIcon :status="nodeStatus" :last-seen-at="props.node?.last_seen_at" size="sm" />
+        </div>
         <div class="flex items-baseline gap-2">
           <dt class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Temp</dt>
           <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
@@ -85,12 +97,6 @@
               aria-hidden="true"
             ></span>
             {{ formatStatus(snapshot?.heat_status) }}
-          </dd>
-        </div>
-        <div class="flex items-baseline gap-2">
-          <dt class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">CAN</dt>
-          <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-            {{ env.can_id || '—' }}
           </dd>
         </div>
       </dl>
