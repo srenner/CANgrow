@@ -1,4 +1,4 @@
-"""Farm-wide defaults used when a profile or band has no explicit value."""
+"""Farm-wide defaults used when a stage or band has no explicit value."""
 
 DEFAULT_TARGET_TEMPERATURE: float | None = 25.0
 DEFAULT_TEMPERATURE_TOLERANCE = 3.0

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type {
-  EnvironmentScheduleUpdate,
-  EnvironmentTargetPublic,
+  CropStageBandPublic,
+  CropStageScheduleUpdate,
   ScheduleBandInput,
 } from '@/api/types.gen';
-import { EnvironmentSchedule as EnvironmentScheduleService } from '@/api/sdk.gen';
+import { CropType as CropTypeService } from '@/api/sdk.gen';
 import { useSystemDefaults } from '@/composables/useSystemDefaults';
 import { apiErrorMessage } from '@/util/apiError';
 
 const props = defineProps<{
-  profileId: number;
+  stageId: number;
   temperature?: number | null;
   humidity?: number | null;
 }>();
@@ -367,17 +367,18 @@ async function loadSchedule(): Promise<void> {
   loaded.value = false;
   error.value = null;
   try {
-    const { data, error: requestError } = await EnvironmentScheduleService.getEnvironmentSchedule({
-      path: { environmentProfileId: props.profileId },
+    const result = await CropTypeService.getCropStageSchedule({
+      path: { id: props.stageId },
     });
-    if (requestError) throw requestError;
+    if (result.error) throw result.error;
+    const data = result.data;
     if (!data) return;
 
     targets.value = {
       target_temperature: data.targets.target_temperature ?? null,
       target_humidity: data.targets.target_humidity ?? null,
     };
-    bands.value = data.bands.map((band: EnvironmentTargetPublic) => ({
+    bands.value = data.bands.map((band: CropStageBandPublic) => ({
       key: keyFor(),
       id: band.id,
       day: band.day,
@@ -407,7 +408,7 @@ async function saveSchedule(): Promise<void> {
   error.value = null;
   saved.value = false;
 
-  const payload: EnvironmentScheduleUpdate = {
+  const payload: CropStageScheduleUpdate = {
     targets: {
       target_temperature: targets.value.target_temperature,
       temperature_tolerance: defaults.value.temperature_tolerance,
@@ -425,13 +426,14 @@ async function saveSchedule(): Promise<void> {
   };
 
   try {
-    const { data, error: requestError } = await EnvironmentScheduleService.updateEnvironmentSchedule({
-      path: { environmentProfileId: props.profileId },
+    const result = await CropTypeService.updateCropStageSchedule({
+      path: { id: props.stageId },
       body: payload,
     });
-    if (requestError) throw requestError;
+    if (result.error) throw result.error;
+    const data = result.data;
     if (data) {
-      bands.value = data.bands.map((band: EnvironmentTargetPublic) => ({
+      bands.value = data.bands.map((band: CropStageBandPublic) => ({
         key: keyFor(),
         id: band.id,
         day: band.day,

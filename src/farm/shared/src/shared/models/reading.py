@@ -10,7 +10,6 @@ from sqlmodel import SQLModel
 
 class ReadingMessage(SQLModel):
     environment_id: int
-    environment_profile_id: int | None
     light_status: bool | None
     heat_status: bool | None
     temperature: float | None

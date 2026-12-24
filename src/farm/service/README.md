@@ -10,13 +10,13 @@ Contributor rules: [`AGENTS.md`](./AGENTS.md).
 
 ```bash
 uv run python service.py --init-db            # create schema, exit
+uv run python service.py --seed-db            # create schema + seed data, exit
 uv run python service.py 1 2                  # two environments
 ```
 
 `service.py` is a shim; the code is in `cangrow_service/`. Other flags:
 `--sink` (`mqtt` by default, or `http`), `--mqtt-host`, `--mqtt-port`,
-`--api-url`, `--profile-id` (1), `--seed`, `--light-cycle` (300),
-`--heat-cycle` (240). A cycle of `0` uses the real photoperiod or thermostat
+`--api-url`, `--seed`, `--light-cycle` (300), `--heat-cycle` (240). A cycle of `0` uses the real photoperiod or thermostat
 instead of the demo toggle.
 
 MQTT settings default to `CANGROW_MQTT_HOST`/`CANGROW_MQTT_PORT`, then
@@ -33,6 +33,8 @@ All simulated nodes share one fixed 250 ms interval (4 Hz).
 - `environment-<id>` — sample, hand to sinks, sleep. One per environment id.
 - `mqtt-writer` — publish queued samples (MQTT sink only).
 - `history-writer` — drain the queue, write batches.
+- `stage-advancer` — advance crops whose current stage deadline elapsed, including
+  catch-up transitions after downtime.
 
 Workers never open a database session, and each environment id is touched by one
 thread only, so no locks are needed.
@@ -64,6 +66,9 @@ the minute start. Internal datetimes are naive local time.
 
 The service owns it: `bootstrap_database` sets WAL and runs `create_all` on every
 start. No migrations. `--init-db` prepares a database for running the API alone.
+`--seed-db` also inserts one environment node, one plant node, and the
+`Primary Tent` environment linked to the environment node. Seeding is
+idempotent and fills a missing `Primary Tent` node link on repeated runs.
 
 ## Shutdown
 

@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 API_PATH = "/live/environment-history"
 DEFAULT_API_URL = "http://localhost:8000"
-DEFAULT_PROFILE_ID = 1
 DEFAULT_SINK = "mqtt"
 SAMPLE_INTERVAL_SECONDS = 0.25
 
@@ -25,7 +24,6 @@ class ServiceConfig:
 
     environment_ids: list[int]
     endpoint: str
-    profile_id: int
     seed: int | None
     light_cycle_seconds: float
     heat_cycle_seconds: float

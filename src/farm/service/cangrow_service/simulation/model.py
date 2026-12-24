@@ -26,7 +26,6 @@ class EnvironmentSimulator:
     """
 
     environment_id: int
-    environment_profile_id: int
     rng: random.Random
     base_temperature: float
     base_humidity: float
@@ -52,7 +51,6 @@ class EnvironmentSimulator:
     def create(
         cls,
         environment_id: int,
-        environment_profile_id: int,
         rng: random.Random,
         light_cycle_seconds: float = DEFAULT_LIGHT_CYCLE_SECONDS,
         heat_cycle_seconds: float = DEFAULT_HEAT_CYCLE_SECONDS,
@@ -65,7 +63,6 @@ class EnvironmentSimulator:
 
         simulator = cls(
             environment_id=environment_id,
-            environment_profile_id=environment_profile_id,
             rng=rng,
             base_temperature=base_temperature,
             base_humidity=base_humidity,
@@ -210,7 +207,6 @@ class EnvironmentSimulator:
 
         return Sample(
             environment_id=self.environment_id,
-            environment_profile_id=self.environment_profile_id,
             light_status=self.light_status,
             heat_status=self.heat_status,
             temperature=round(self.temperature, 3),

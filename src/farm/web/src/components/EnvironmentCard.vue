@@ -9,7 +9,7 @@
   const props = defineProps<{
     env: EnvironmentPublic;
     snapshot?: EnvironmentSnapshot;
-    profileLabel?: string;
+    cropLabel?: string;
     node?: NodePublic | null;
   }>();
   const router = useRouter();
@@ -52,8 +52,8 @@
         <h2 class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">
           {{ env.name }}
         </h2>
-        <span v-if="profileLabel" class="truncate text-sm text-gray-500 dark:text-gray-400">
-          {{ profileLabel }}
+        <span v-if="cropLabel" class="truncate text-sm text-gray-500 dark:text-gray-400">
+          {{ cropLabel }}
         </span>
       </div>
 

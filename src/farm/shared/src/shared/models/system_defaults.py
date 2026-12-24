@@ -10,7 +10,7 @@ from shared.defaults import (
 
 
 class SystemDefaultsPublic(SQLModel):
-    """Farm-wide defaults used when a profile or band has no explicit value."""
+    """Farm-wide defaults used when a stage or band has no explicit value."""
 
     target_temperature: float | None = DEFAULT_TARGET_TEMPERATURE
     temperature_tolerance: float = DEFAULT_TEMPERATURE_TOLERANCE

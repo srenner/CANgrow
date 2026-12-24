@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import type { EnvironmentProfilePublic } from '@/api/types.gen';
+import type { CropPublic } from '@/api/types.gen';
 
 const props = defineProps<{
   open: boolean;
-  profiles: EnvironmentProfilePublic[];
-  currentProfileId: number | null;
+  crops: CropPublic[];
+  currentCropId: number | null;
   saving: boolean;
   error: string | null;
 }>();
 
-const emit = defineEmits<{ close: []; apply: [profileId: number | null] }>();
+const emit = defineEmits<{ close: []; apply: [cropId: number | null] }>();
 
-const selectedProfileId = ref<number | null>(props.currentProfileId);
+const selectedCropId = ref<number | null>(props.currentCropId);
 
-const changed = computed(() => selectedProfileId.value !== props.currentProfileId);
+const changed = computed(() => selectedCropId.value !== props.currentCropId);
 
 watch(
   () => props.open,
   (open) => {
-    if (open) selectedProfileId.value = props.currentProfileId;
+    if (open) selectedCropId.value = props.currentCropId;
   },
 );
 </script>
@@ -30,23 +30,26 @@ watch(
     class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
     role="dialog"
     aria-modal="true"
-    aria-labelledby="assign-profile-dialog-title"
+    aria-labelledby="assign-primary-crop-dialog-title"
     @click.self="emit('close')"
   >
     <div class="w-full max-w-sm rounded-lg bg-white p-4 shadow-xl dark:bg-gray-900">
-      <h3 id="assign-profile-dialog-title" class="text-base font-semibold text-gray-900 dark:text-gray-100">
-        Change profile
+      <h3 id="assign-primary-crop-dialog-title" class="text-base font-semibold text-gray-900 dark:text-gray-100">
+        Change primary crop
       </h3>
-      <label for="profile-select" class="mt-3 block text-sm font-medium text-gray-700 dark:text-gray-200">
-        Profile
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        The primary crop's current stage drives this environment's targets.
+      </p>
+      <label for="primary-crop-select" class="mt-3 block text-sm font-medium text-gray-700 dark:text-gray-200">
+        Primary crop
         <select
-          id="profile-select"
-          v-model="selectedProfileId"
+          id="primary-crop-select"
+          v-model="selectedCropId"
           class="mt-1 block w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-800"
         >
           <option :value="null">Unmanaged</option>
-          <option v-for="profile in profiles" :key="profile.id" :value="profile.id">
-            {{ profile.name }}
+          <option v-for="crop in crops" :key="crop.id" :value="crop.id">
+            {{ crop.name }}
           </option>
         </select>
       </label>
@@ -63,7 +66,7 @@ watch(
           type="button"
           class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
           :disabled="!changed || saving"
-          @click="emit('apply', selectedProfileId)"
+          @click="emit('apply', selectedCropId)"
         >
           {{ saving ? 'Assigning…' : 'Apply' }}
         </button>

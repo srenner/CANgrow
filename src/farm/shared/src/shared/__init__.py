@@ -9,15 +9,26 @@ from .models.crop import (
     CropPublic,
     PlantMove,
 )
+from .models.crop_stage import (
+    CropStage,
+    CropStageBand,
+    CropStageBandPublic,
+    CropStageCreate,
+    CropStageDelay,
+    CropStageHistory,
+    CropStageHistoryPublic,
+    CropStageMove,
+    CropStagePatch,
+    CropStagePublic,
+    CropStageSchedulePublic,
+    CropStageScheduleUpdate,
+    EnvironmentStageSchedulePublic,
+)
+from .models.crop_type import CropType, CropTypeCreate, CropTypePatch, CropTypePublic
 from .models.environment import Environment, EnvironmentCreate, EnvironmentPatch, EnvironmentPublic
 from .models.environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic, EnvironmentSnapshot
-from .models.environment_profile import EnvironmentProfile, EnvironmentProfileCreate, EnvironmentProfilePatch, EnvironmentProfilePublic
 from .models.environment_target import (
     ActiveTargets,
-    EnvironmentSchedulePublic,
-    EnvironmentScheduleUpdate,
-    EnvironmentTarget,
-    EnvironmentTargetPublic,
     ScheduleBandInput,
     ScheduleTargets,
 )

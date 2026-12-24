@@ -52,10 +52,11 @@ settings live in `src/farm/shared`; read that guide before changing the contract
 
 - `shared/live_cache.py` prunes on item timestamps, which must be epoch
   milliseconds.
-- `shared/models/environment.py` has no `environment_profile_id` in
-  `EnvironmentCreate`, so a new Environment must be PATCHed to get a profile.
-- `shared/models/environment_target.py` stores a weekly band; `day` is 0
-  (Monday) through 6 (Sunday), and `kind` is `light`, `temperature`, or
+- `shared/models/environment.py` stores the environment's `primary_crop_id`;
+  set it with PATCH after the crop exists. The primary crop's current stage
+  drives the environment's active targets.
+- `shared/models/crop_stage.py` stores stage schedules and weekly bands; `day`
+  is 0 (Monday) through 6 (Sunday), and `kind` is `light`, `temperature`, or
   `humidity`.
 - `Plant` has no Patch schema at all.
 

@@ -6,9 +6,8 @@ from contextlib import asynccontextmanager, suppress
 from routers import live_router as live_routes
 from routers.environment_router import router as environment_router
 from routers.crop_router import router as crop_router
+from routers.crop_type_router import router as crop_type_router
 from routers.environment_history_router import router as environment_history_router
-from routers.environment_profile_router import router as environment_profile_router
-from routers.environment_target_router import router as environment_target_router
 from routers.node_router import router as node_router
 from routers.plant_router import router as plant_router
 from routers.live_router import router as live_router
@@ -43,9 +42,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 app.include_router(environment_router)
 app.include_router(crop_router)
+app.include_router(crop_type_router)
 app.include_router(environment_history_router)
-app.include_router(environment_profile_router)
-app.include_router(environment_target_router)
 app.include_router(node_router)
 app.include_router(plant_router)
 

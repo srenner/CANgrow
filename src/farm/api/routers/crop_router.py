@@ -7,15 +7,32 @@ from sqlmodel import Session, select
 from database import get_session
 from shared import (
     Crop,
-    CropCreate,
     CropPatch,
+    CropCreate,
     CropPlantAssignment,
     CropPlantAssignmentResult,
     CropPublic,
+    CropStage,
+    CropStageDelay,
+    CropStageHistory,
+    CropStageHistoryPublic,
+    CropStageMove,
+    CropType,
     Environment,
     Plant,
     PlantMove,
     PlantPublic,
+)
+from shared.crop_stages import (
+    MOVE_REASONS,
+    REASON_INITIAL,
+    current_stage_entry,
+    delay_current_stage,
+    move_crop_to_stage,
+    next_stage_for,
+    now_ms,
+    open_stage,
+    ordered_stages,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,6 +78,65 @@ def _validate_fields(
         raise HTTPException(status_code=422, detail="Crop end date cannot precede its start date")
 
 
+def _get_crop_type(session: Session, type_id: int) -> CropType:
+    crop_type = session.exec(
+        select(CropType)
+        .where(CropType.id == type_id)
+        .where(CropType.is_active == True)  # noqa: E712
+    ).one_or_none()
+    if crop_type is None:
+        raise HTTPException(status_code=404, detail="Crop type not found")
+    return crop_type
+
+
+def _get_stage_for_type(
+    session: Session, stage_id: int, crop_type_id: int
+) -> CropStage:
+    stage = session.exec(
+        select(CropStage)
+        .where(CropStage.id == stage_id)
+        .where(CropStage.crop_type_id == crop_type_id)
+        .where(CropStage.is_active == True)  # noqa: E712
+    ).one_or_none()
+    if stage is None:
+        raise HTTPException(status_code=404, detail="Crop stage not found")
+    return stage
+
+
+def _history_public(
+    session: Session, entry: CropStageHistory
+) -> CropStageHistoryPublic:
+    stage = session.get(CropStage, entry.stage_id)
+    return CropStageHistoryPublic(
+        id=entry.id or 0,
+        crop_id=entry.crop_id,
+        stage_id=entry.stage_id,
+        stage_name=stage.name if stage else None,
+        entered_at=entry.entered_at,
+        left_at=entry.left_at,
+        planned_end_at=entry.planned_end_at,
+        reason=entry.reason,
+    )
+
+
+def _initial_stage(
+    session: Session, crop_type_id: int, stage_id: int | None
+) -> CropStage | None:
+    if stage_id is not None:
+        return _get_stage_for_type(session, stage_id, crop_type_id)
+    stages = ordered_stages(session, crop_type_id)
+    return stages[0] if stages else None
+
+
+def _clear_primary_crop(session: Session, crop: Crop) -> None:
+    environment = session.exec(
+        select(Environment).where(Environment.primary_crop_id == crop.id)
+    ).first()
+    if environment is not None:
+        environment.primary_crop_id = None
+        session.add(environment)
+
+
 def _crop_plants(session: Session, crop_id: int) -> List[Plant]:
     return list(
         session.exec(
@@ -97,13 +173,42 @@ def create_crop(*, session: Session = Depends(get_session), crop: CropCreate):
         end_date=crop.end_date,
     )
     _validate_environment(session, crop.environment_id)
+    if crop.crop_type_id is not None:
+        _get_crop_type(session, crop.crop_type_id)
+    elif crop.stage_id is not None:
+        raise HTTPException(
+            status_code=422, detail="A stage requires a crop type"
+        )
 
-    db_crop = Crop.model_validate(crop)
+    initial_stage: CropStage | None = None
+    if crop.crop_type_id is not None:
+        initial_stage = _initial_stage(session, crop.crop_type_id, crop.stage_id)
+
+    data = crop.model_dump(exclude={"stage_id"})
+    db_crop = Crop.model_validate(data)
     db_crop.name = crop.name.strip()
     session.add(db_crop)
+    session.flush()
+
+    if initial_stage is not None:
+        entered_at = crop.start_date if crop.start_date is not None else now_ms()
+        open_stage(
+            session,
+            crop_id=db_crop.id or 0,
+            stage=initial_stage,
+            entered_at=entered_at,
+            reason=REASON_INITIAL,
+        )
+
     session.commit()
     session.refresh(db_crop)
-    logger.info("Created crop %s in environment %s", db_crop.id, db_crop.environment_id)
+    logger.info(
+        "Created crop %s in environment %s (type %s, stage %s)",
+        db_crop.id,
+        db_crop.environment_id,
+        db_crop.crop_type_id,
+        initial_stage.id if initial_stage else None,
+    )
     return db_crop
 
 
@@ -131,12 +236,44 @@ def update_crop(
         and updates["environment_id"] != db_crop.environment_id
     ):
         _validate_environment(session, updates["environment_id"])
+        _clear_primary_crop(session, db_crop)
+
+    new_stage: CropStage | None = None
+    if (
+        "crop_type_id" in updates
+        and updates["crop_type_id"] != db_crop.crop_type_id
+    ):
+        if db_crop.crop_type_id is not None:
+            has_history = session.exec(
+                select(CropStageHistory)
+                .where(CropStageHistory.crop_id == db_crop.id)
+                .limit(1)
+            ).first()
+            if has_history is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Crop type cannot change after a crop has stage history",
+                )
+        if updates["crop_type_id"] is not None:
+            _get_crop_type(session, updates["crop_type_id"])
+            stages = ordered_stages(session, updates["crop_type_id"])
+            new_stage = stages[0] if stages else None
 
     for field, value in updates.items():
         if field == "name" and value is not None:
             value = value.strip()
         setattr(db_crop, field, value)
     session.add(db_crop)
+
+    if new_stage is not None:
+        session.flush()
+        open_stage(
+            session,
+            crop_id=db_crop.id or 0,
+            stage=new_stage,
+            entered_at=now_ms(),
+            reason=REASON_INITIAL,
+        )
 
     session.commit()
     session.refresh(db_crop)
@@ -155,6 +292,12 @@ def delete_crop(
 ):
     db_crop = _get_crop(session, id)
     plants = _crop_plants(session, id)
+
+    current = current_stage_entry(session, id)
+    if current is not None:
+        current.left_at = now_ms()
+        session.add(current)
+    _clear_primary_crop(session, db_crop)
 
     for plant in plants:
         if deletePlants:
@@ -284,3 +427,87 @@ def remove_plant_from_crop(
     session.refresh(plant)
     logger.info("Removed plant %s from crop %s", plantId, id)
     return plant
+
+
+@router.get(
+    "/{id}/stages",
+    response_model=List[CropStageHistoryPublic],
+    operation_id="listCropStageHistory",
+)
+def list_crop_stage_history(*, session: Session = Depends(get_session), id: int):
+    _get_crop(session, id)
+    entries = session.exec(
+        select(CropStageHistory)
+        .where(CropStageHistory.crop_id == id)
+        .order_by(CropStageHistory.entered_at, CropStageHistory.id)
+    ).all()
+    return [_history_public(session, entry) for entry in entries]
+
+
+@router.post(
+    "/{id}/stage",
+    response_model=CropStageHistoryPublic,
+    operation_id="moveCropToStage",
+)
+def move_crop_stage(
+    *, session: Session = Depends(get_session), id: int, move: CropStageMove
+):
+    db_crop = _get_crop(session, id)
+    if db_crop.crop_type_id is None:
+        raise HTTPException(status_code=409, detail="Crop has no crop type")
+    if move.reason not in MOVE_REASONS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Reason must be one of: {', '.join(MOVE_REASONS)}",
+        )
+    stage = _get_stage_for_type(session, move.stage_id, db_crop.crop_type_id)
+
+    entry = move_crop_to_stage(
+        session,
+        crop=db_crop,
+        stage=stage,
+        at_ms=now_ms(),
+        reason=move.reason,
+    )
+    session.commit()
+    session.refresh(entry)
+    logger.info("Moved crop %s to stage %s (%s)", id, stage.id, move.reason)
+    return _history_public(session, entry)
+
+
+@router.post(
+    "/{id}/delay",
+    response_model=CropStageHistoryPublic,
+    operation_id="delayCropStage",
+)
+def delay_crop_stage(
+    *, session: Session = Depends(get_session), id: int, delay: CropStageDelay
+):
+    if delay.days <= 0:
+        raise HTTPException(status_code=422, detail="Delay must be at least one day")
+    db_crop = _get_crop(session, id)
+    if db_crop.crop_type_id is None:
+        raise HTTPException(status_code=409, detail="Crop has no crop type")
+
+    current = current_stage_entry(session, id)
+    if current is None:
+        raise HTTPException(status_code=409, detail="Crop has no current stage")
+    stage = session.get(CropStage, current.stage_id)
+    if stage is None:
+        raise HTTPException(status_code=404, detail="Current crop stage not found")
+    if next_stage_for(session, stage) is None:
+        raise HTTPException(
+            status_code=409, detail="Crop is in its final stage; nothing to delay"
+        )
+
+    try:
+        entry = delay_current_stage(
+            session, crop=db_crop, days=delay.days, at_ms=now_ms()
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    session.commit()
+    session.refresh(entry)
+    logger.info("Delayed crop %s stage %s by %d day(s)", id, stage.id, delay.days)
+    return _history_public(session, entry)

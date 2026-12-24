@@ -8,7 +8,6 @@ class EnvironmentHistory(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     environment_id: int | None = Field(default=None, foreign_key="environment.id")
-    environment_profile_id: int | None = Field(default=None, foreign_key="environmentprofile.id")
     light_status: bool | None
     heat_status: bool | None
     temperature: float | None
@@ -20,7 +19,6 @@ class EnvironmentHistoryCreate(SQLModel):
     """Schema for POST requests"""
     
     environment_id: int | None
-    environment_profile_id: int | None
     light_status: bool | None
     heat_status: bool | None
     temperature: float | None
@@ -32,7 +30,6 @@ class EnvironmentHistoryPublic(SQLModel):
 
     id: int | None
     environment_id: int | None
-    environment_profile_id: int | None
     light_status: bool | None
     heat_status: bool | None
     temperature: float | None
