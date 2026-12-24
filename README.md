@@ -2,36 +2,34 @@
 
 Modular, automated indoor gardening using a CAN Bus communication network.
 
-CANgrow consists of three main parts: A Farm, Environments, and Plants.
+CANgrow consists of three main parts: A `Farm`, `Environments`, and `Plants`. All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus network.
 
-The Farm is the brain of the system. It runs on a Raspberry Pi with a PiCAN hat and collects data, runs schedules, and hosts a website.
 
-The Environment is the room or tent your plants grow in. You can have more than one. Each Environment is coupled with a RP2040 microcontroller with a MCP2515 CAN controller. The microcontroller monitors temperature, humidity, and air quality. It can control relays to activate lights, heaters, and more.
+## Farm
 
-And a Plant is a plant. Each Plant is coupled with a a RP2040 microcontroller with MCP2515 CAN controller, and monitors soil moisture, and soil temperature. It can activate relays that control water flow, and measure the water usage.
+The `Farm` is the brain of the system. It runs on a Raspberry Pi with a PiCAN hat and collects data, runs schedules, and hosts a website.
 
-All of these nodes are daisy-chained on a low voltage, reliable wired CAN bus network.
+## Environment(s)
+
+The `Environment` is the room or tent your plants grow in. Each Environment is coupled with a CAN bus enabled microcontroller. The microcontroller monitors temperature, humidity, and air quality. It can control relays to activate lights, heaters, and more.
+
+## Plants
+
+The `Plant` nodes live alongside your real life plants. Each `Plant` is coupled with a CAN bus enabled microcontroller. The microcontroller monitors soil moisture and temperature. It can activate relays that control water flow, and measure the water usage.
+
+---
 
 ![CANgrow hardware overview](doc/hardware-diagram.svg)
 
 See [HARDWARE.md](HARDWARE.md).
 
+---
+
 ## Software Stack
 
-### Farm Node
+The Raspberry Pi `Farm` node uses FastAPI, Vuejs, SQLite, Mosquitto.
 
-- FastAPI
-- SQLite
-- Vue.js
-- Message service in Python
-
-### Environment Nodes
-
-- CircuitPython
-
-### Plant Nodes
-
-- CircuitPython
+The microcontroller nodes' firmware is written with CircuitPython.
 
 ## Generative AI Coding
 

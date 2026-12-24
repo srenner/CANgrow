@@ -6,9 +6,9 @@
 >
   <title id="hardware-diagram-title">CANgrow hardware overview</title>
   <desc id="hardware-diagram-desc">
-    A Raspberry Pi 5 with a PiCAN hat forms the farm node and connects to a CAN bus.
+    A Raspberry Pi 5 forms the farm node and connects to a CAN bus.
     Environment nodes and plant nodes share the bus, and plant nodes live inside the
-    environment boundary. Each node uses an RP2040 microcontroller with an MCP2515 CAN
+    environment boundary. Each node runs CircuitPython on an RP2040 with an MCP2515 CAN
     controller. Environment nodes read a BME688 sensor and switch relays for light,
     heat, and humidity. Plant nodes read soil moisture and temperature, switch a water
     valve relay, and measure water flow.
@@ -29,12 +29,6 @@
       fill: none;
       stroke: #e5e7eb;
       stroke-width: 1.5;
-    }
-
-    .connector {
-      stroke: #6b7280;
-      stroke-width: 1.5;
-      fill: none;
     }
 
     .fg {
@@ -70,10 +64,6 @@
         stroke: #1f2937;
       }
 
-      .connector {
-        stroke: #9ca3af;
-      }
-
       .fg {
         fill: #e5e7eb;
       }
@@ -97,7 +87,7 @@
   </style>
 
   <!-- CAN bus -->
-  <path class="bus" d="M154 182v30" />
+  <path class="bus" d="M154 176v36" />
   <path class="bus" d="M154 212h532" />
   <path class="bus" d="M204 212v80" />
   <path class="bus" d="M556 212v80" />
@@ -108,22 +98,20 @@
   </text>
 
   <!-- Farm node -->
-  <rect class="box" x="24" y="24" width="260" height="158" rx="14" />
+  <rect class="box" x="24" y="24" width="260" height="152" rx="14" />
   <text x="48" y="52" class="accent" font-size="12" font-weight="700" letter-spacing="1.2">
     FARM NODE
   </text>
   <text x="260" y="52" text-anchor="end" class="muted" font-size="10.5">1 node</text>
-
-  <path class="connector" d="M154 108v12" />
 
   <rect class="box" x="48" y="66" width="212" height="42" rx="8" />
   <text x="154" y="92" text-anchor="middle" class="fg" font-size="14" font-weight="600">
     Raspberry Pi 5
   </text>
 
-  <rect class="box" x="48" y="120" width="212" height="40" rx="8" />
-  <text x="154" y="145" text-anchor="middle" class="fg" font-size="14" font-weight="600">
-    PiCAN hat
+  <rect class="box" x="48" y="116" width="212" height="42" rx="8" />
+  <text x="154" y="142" text-anchor="middle" class="fg" font-size="14" font-weight="600">
+    System brain
   </text>
 
   <!-- Environment boundary -->
@@ -157,18 +145,15 @@
     1 per environment
   </text>
 
-  <rect class="box" x="64" y="338" width="280" height="44" rx="8" />
-  <text x="204" y="365" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
-    RP2040 + MCP2515 CAN
+  <rect class="box" x="64" y="338" width="280" height="80" rx="8" />
+  <text x="204" y="383" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+    CircuitPython
   </text>
 
-  <rect class="box" x="64" y="396" width="280" height="54" rx="8" />
-  <text x="80" y="418" class="fg" font-size="13" font-weight="600">BME688 sensor</text>
-  <text x="80" y="436" class="muted" font-size="11.5">Temperature · humidity · gas</text>
-
-  <rect class="box" x="64" y="458" width="280" height="54" rx="8" />
-  <text x="80" y="480" class="fg" font-size="13" font-weight="600">Relay bank</text>
-  <text x="80" y="498" class="muted" font-size="11.5">Light · heat · humidity</text>
+  <rect class="box" x="64" y="432" width="280" height="80" rx="8" />
+  <text x="204" y="477" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+    Sensors &amp; Controls
+  </text>
 
   <!-- Plant node -->
   <rect class="box" x="396" y="292" width="320" height="242" rx="14" />
@@ -177,19 +162,13 @@
   </text>
   <text x="696" y="322" text-anchor="end" class="muted" font-size="10.5">1 per plant</text>
 
-  <rect class="box" x="416" y="338" width="280" height="44" rx="8" />
-  <text x="556" y="365" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
-    RP2040 + MCP2515 CAN
+  <rect class="box" x="416" y="338" width="280" height="80" rx="8" />
+  <text x="556" y="383" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+    CircuitPython
   </text>
 
-  <rect class="box" x="416" y="396" width="280" height="36" rx="8" />
-  <text x="432" y="419" class="fg" font-size="12">
-    Soil sensor · moisture · temperature
+  <rect class="box" x="416" y="432" width="280" height="80" rx="8" />
+  <text x="556" y="477" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+    Sensors &amp; Controls
   </text>
-
-  <rect class="box" x="416" y="438" width="280" height="36" rx="8" />
-  <text x="432" y="461" class="fg" font-size="12">Water valve · relay output</text>
-
-  <rect class="box" x="416" y="480" width="280" height="36" rx="8" />
-  <text x="432" y="503" class="fg" font-size="12">Flow meter · water usage</text>
 </svg>
