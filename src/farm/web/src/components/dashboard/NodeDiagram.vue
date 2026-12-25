@@ -395,15 +395,6 @@ const layout = computed(() => {
         >
           Raspberry Pi 5
         </text>
-        <text
-          :x="layout.farmCenterX"
-          :y="layout.farmY + 63"
-          text-anchor="middle"
-          class="fill-gray-500 dark:fill-gray-400"
-          font-size="11"
-        >
-          System brain
-        </text>
 
         <!-- Environment groups -->
         <g
