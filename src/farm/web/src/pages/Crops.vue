@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type {
   CropPublic,
@@ -13,35 +13,12 @@ import {
   CropType as CropTypeService,
   Environment as EnvironmentService,
 } from '@/api/sdk.gen';
+import CropForm, { type CropFormPayload } from '@/components/CropForm.vue';
 import CropTypeManager from '@/components/CropTypeManager.vue';
 import { apiErrorMessage } from '@/util/apiError';
-import { dateInputToMs, formatDate } from '@/util/dates';
+import { formatDate } from '@/util/dates';
 
 type Tab = 'crops' | 'types';
-
-interface CropDraft {
-  name: string;
-  descr: string;
-  batchNumber: string;
-  cropTypeId: number | null;
-  stageId: number | null;
-  environmentId: number | null;
-  startDate: string;
-  endDate: string;
-}
-
-function blankDraft(): CropDraft {
-  return {
-    name: '',
-    descr: '',
-    batchNumber: '',
-    cropTypeId: null,
-    stageId: null,
-    environmentId: null,
-    startDate: '',
-    endDate: '',
-  };
-}
 
 const activeTab = ref<Tab>('crops');
 const crops = ref<CropPublic[]>([]);
@@ -54,26 +31,12 @@ const error = ref<string | null>(null);
 
 const formOpen = ref(false);
 const saving = ref(false);
-const draft = ref<CropDraft>(blankDraft());
-
-const selectedTypeStages = computed(() => {
-  if (draft.value.cropTypeId == null) return [];
-  return stagesByType.value[draft.value.cropTypeId] ?? [];
-});
 
 const typeNames = computed(
   () => new Map(cropTypes.value.map((cropType) => [cropType.id, cropType.name])),
 );
 const environmentNames = computed(
   () => new Map(environments.value.map((environment) => [environment.id, environment.name])),
-);
-
-watch(
-  () => draft.value.cropTypeId,
-  (typeId) => {
-    const stages = typeId != null ? stagesByType.value[typeId] ?? [] : [];
-    draft.value.stageId = stages[0]?.id ?? null;
-  },
 );
 
 async function loadCropStages(): Promise<void> {
@@ -136,52 +99,33 @@ function environmentName(crop: CropPublic): string | null {
 }
 
 function startCreate(): void {
-  draft.value = blankDraft();
   formOpen.value = true;
   error.value = null;
 }
 
 function cancelCreate(): void {
   formOpen.value = false;
-  draft.value = blankDraft();
   error.value = null;
 }
 
-async function createCrop(): Promise<void> {
-  const name = draft.value.name.trim();
-  if (!name) {
-    error.value = 'Crop name is required.';
-    return;
-  }
-  if (draft.value.cropTypeId == null) {
-    error.value = 'Choose a crop type.';
-    return;
-  }
-  const startDate = dateInputToMs(draft.value.startDate);
-  const endDate = dateInputToMs(draft.value.endDate);
-  if (startDate != null && endDate != null && endDate < startDate) {
-    error.value = 'End date cannot precede start date.';
-    return;
-  }
-
+async function createCrop(payload: CropFormPayload): Promise<void> {
   saving.value = true;
   error.value = null;
   try {
     const { error: requestError } = await CropService.createCrop({
       body: {
-        name,
-        descr: draft.value.descr.trim(),
-        batch_number: draft.value.batchNumber.trim() || null,
-        start_date: startDate,
-        end_date: endDate,
-        environment_id: draft.value.environmentId,
-        crop_type_id: draft.value.cropTypeId,
-        stage_id: draft.value.stageId,
+        name: payload.name,
+        descr: payload.descr,
+        batch_number: payload.batchNumber,
+        start_date: payload.startDate,
+        end_date: payload.endDate,
+        environment_id: payload.environmentId,
+        crop_type_id: payload.cropTypeId,
+        stage_id: payload.stageId,
       },
     });
     if (requestError) throw requestError;
     formOpen.value = false;
-    draft.value = blankDraft();
     await loadAll();
   } catch (err) {
     error.value = apiErrorMessage(err, 'Unable to create the crop.');
@@ -258,113 +202,16 @@ onMounted(() => {
         </button>
       </div>
 
-      <form
+      <CropForm
         v-if="formOpen"
-        class="space-y-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900"
-        @submit.prevent="createCrop"
-      >
-        <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">New crop</h2>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Name
-            <input
-              v-model="draft.name"
-              type="text"
-              required
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-            />
-          </label>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Crop type
-            <select
-              v-model="draft.cropTypeId"
-              required
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-            >
-              <option :value="null" disabled>Select a type</option>
-              <option v-for="cropType in cropTypes" :key="cropType.id" :value="cropType.id">
-                {{ cropType.name }}
-              </option>
-            </select>
-            <span v-if="!cropTypes.length" class="mt-1 block text-xs font-normal text-amber-700 dark:text-amber-400">
-              Create a crop type first in the "Crop types &amp; stages" tab.
-            </span>
-          </label>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Starting stage
-            <select
-              v-model="draft.stageId"
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-              :disabled="draft.cropTypeId == null"
-            >
-              <option :value="null">No stage yet</option>
-              <option v-for="stage in selectedTypeStages" :key="stage.id" :value="stage.id">
-                {{ stage.name }}
-              </option>
-            </select>
-          </label>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Environment
-            <select
-              v-model="draft.environmentId"
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-            >
-              <option :value="null">Unplaced</option>
-              <option v-for="environment in environments" :key="environment.id" :value="environment.id">
-                {{ environment.name }}
-              </option>
-            </select>
-          </label>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Batch number
-            <input
-              v-model="draft.batchNumber"
-              type="text"
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-            />
-          </label>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Description
-            <input
-              v-model="draft.descr"
-              type="text"
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-            />
-          </label>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Start date
-            <input
-              v-model="draft.startDate"
-              type="date"
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-            />
-          </label>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            End date
-            <input
-              v-model="draft.endDate"
-              type="date"
-              class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-            />
-          </label>
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            type="submit"
-            class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-            :disabled="saving"
-          >
-            {{ saving ? 'Saving…' : 'Create crop' }}
-          </button>
-          <button
-            type="button"
-            class="text-sm font-medium text-gray-600 hover:underline dark:text-gray-300"
-            @click="cancelCreate"
-          >
-            Cancel
-          </button>
-        </div>
-      </form>
+        mode="create"
+        :crop-types="cropTypes"
+        :stages-by-type="stagesByType"
+        :environments="environments"
+        :saving="saving"
+        @submit="createCrop"
+        @cancel="cancelCreate"
+      />
 
       <p v-if="loading" class="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-500 shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
         Loading crops…

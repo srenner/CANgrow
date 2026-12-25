@@ -3,18 +3,37 @@
   import { useRouter } from 'vue-router';
   import { ChevronRightIcon } from '@heroicons/vue/24/outline';
   import greenhouseIcon from '@/assets/ai/placeholder-greenhouse.svg?raw';
-  import type { EnvironmentPublic, EnvironmentSnapshot, NodePublic } from '@/api/types.gen';
+  import type { CropPublic, EnvironmentPublic, EnvironmentSnapshot, NodePublic, PlantPublic } from '@/api/types.gen';
   import CanNodeIcon from '@/components/CanNodeIcon.vue';
 
-  const props = defineProps<{
+  const props = withDefaults(defineProps<{
     env: EnvironmentPublic;
     snapshot?: EnvironmentSnapshot;
     cropLabel?: string;
     node?: NodePublic | null;
-  }>();
+    crops?: CropPublic[];
+    plants?: PlantPublic[];
+  }>(), {
+    crops: () => [],
+    plants: () => [],
+  });
   const router = useRouter();
 
   const nodeStatus = computed(() => (props.node === null ? null : props.node?.status));
+
+  const groupedCrops = computed(() =>
+    props.crops.map((crop) => ({
+      crop,
+      plants: props.plants.filter((plant) => plant.crop_id === crop.id),
+    })),
+  );
+
+  const ungroupedPlants = computed(() => {
+    const cropIds = new Set(props.crops.map((crop) => crop.id));
+    return props.plants.filter((plant) => plant.crop_id == null || !cropIds.has(plant.crop_id));
+  });
+
+  const hasContents = computed(() => groupedCrops.value.length > 0 || ungroupedPlants.value.length > 0);
 
   function goToEnvironment() {
     router.push('/environment/' + props.env.id);
@@ -60,6 +79,46 @@
       <p v-if="env.descr" class="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-gray-400">
         {{ env.descr }}
       </p>
+
+      <div v-if="hasContents" class="mt-3 flex flex-wrap items-start gap-2">
+        <div
+          v-for="group in groupedCrops"
+          :key="`crop-${group.crop.id}`"
+          class="rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 dark:border-gray-800 dark:bg-gray-800/60"
+        >
+          <p class="text-xs font-semibold text-gray-900 dark:text-gray-100">
+            {{ group.crop.name ?? `Crop ${group.crop.id}` }}
+          </p>
+          <div v-if="group.plants.length" class="mt-1 flex flex-wrap gap-1">
+            <span
+              v-for="plant in group.plants"
+              :key="plant.id"
+              :title="plant.species"
+              class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+            >
+              {{ plant.name }}
+            </span>
+          </div>
+        </div>
+        <div
+          v-if="ungroupedPlants.length"
+          class="rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 dark:border-gray-800 dark:bg-gray-800/60"
+        >
+          <p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+            In environment
+          </p>
+          <div class="mt-1 flex flex-wrap gap-1">
+            <span
+              v-for="plant in ungroupedPlants"
+              :key="plant.id"
+              :title="plant.species"
+              class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+            >
+              {{ plant.name }}
+            </span>
+          </div>
+        </div>
+      </div>
 
       <dl class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm">
         <div class="flex items-center self-center">

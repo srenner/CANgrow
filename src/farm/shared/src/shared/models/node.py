@@ -16,6 +16,7 @@ class Node(BaseTable, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     hardware_uid: str = Field(index=True, unique=True)
+    name: str | None = Field(default=None)
     node_type: str
     can_node_id: int | None = Field(default=None, unique=True)
     status: str = Field(default="discovered")
@@ -26,6 +27,7 @@ class NodeCreate(SQLModel):
     """Schema for POST requests"""
 
     hardware_uid: str
+    name: str | None = Field(default=None)
     node_type: NodeType
     can_node_id: int | None = Field(default=None, ge=0, le=65535)
     status: NodeStatus = Field(default="discovered")
@@ -36,6 +38,7 @@ class NodePatch(SQLModel):
     """Schema for PATCH requests"""
 
     hardware_uid: str | None = Field(default=None)
+    name: str | None = Field(default=None)
     node_type: NodeType | None = Field(default=None)
     can_node_id: int | None = Field(default=None, ge=0, le=65535)
     status: NodeStatus | None = Field(default=None)
@@ -51,6 +54,7 @@ class NodePublic(SQLModel):
     updated_at: int
     is_active: bool
     hardware_uid: str
+    name: str | None
     node_type: str
     can_node_id: int | None
     status: str

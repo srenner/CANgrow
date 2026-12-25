@@ -15,23 +15,13 @@ import {
   Environment as EnvironmentService,
   Plant as PlantService,
 } from '@/api/sdk.gen';
+import CropForm, { type CropFormPayload } from '@/components/CropForm.vue';
 import { apiErrorMessage } from '@/util/apiError';
 import {
   DAY_MS,
-  dateInputToMs,
   formatDate,
   formatDateTime,
-  msToDateInput,
 } from '@/util/dates';
-
-interface EditDraft {
-  name: string;
-  descr: string;
-  batchNumber: string;
-  environmentId: number | null;
-  startDate: string;
-  endDate: string;
-}
 
 const route = useRoute();
 const router = useRouter();
@@ -50,14 +40,6 @@ const actionError = ref<string | null>(null);
 const busy = ref(false);
 
 const editOpen = ref(false);
-const editDraft = ref<EditDraft>({
-  name: '',
-  descr: '',
-  batchNumber: '',
-  environmentId: null,
-  startDate: '',
-  endDate: '',
-});
 const confirmDelete = ref(false);
 
 const manualStageId = ref<number | null>(null);
@@ -167,43 +149,23 @@ async function refreshState(): Promise<void> {
 
 function startEdit(): void {
   if (!crop.value) return;
-  editDraft.value = {
-    name: crop.value.name ?? '',
-    descr: crop.value.descr ?? '',
-    batchNumber: crop.value.batch_number ?? '',
-    environmentId: crop.value.environment_id,
-    startDate: msToDateInput(crop.value.start_date),
-    endDate: msToDateInput(crop.value.end_date),
-  };
   editOpen.value = true;
   actionError.value = null;
 }
 
-async function saveEdit(): Promise<void> {
-  const name = editDraft.value.name.trim();
-  if (!name) {
-    actionError.value = 'Crop name is required.';
-    return;
-  }
-  const startDate = dateInputToMs(editDraft.value.startDate);
-  const endDate = dateInputToMs(editDraft.value.endDate);
-  if (startDate != null && endDate != null && endDate < startDate) {
-    actionError.value = 'End date cannot precede start date.';
-    return;
-  }
-
+async function saveEdit(payload: CropFormPayload): Promise<void> {
   busy.value = true;
   actionError.value = null;
   try {
     const { error: requestError } = await CropService.updateCrop({
       path: { id: id.value },
       body: {
-        name,
-        descr: editDraft.value.descr.trim(),
-        batch_number: editDraft.value.batchNumber.trim() || null,
-        environment_id: editDraft.value.environmentId,
-        start_date: startDate,
-        end_date: endDate,
+        name: payload.name,
+        descr: payload.descr,
+        batch_number: payload.batchNumber,
+        environment_id: payload.environmentId,
+        start_date: payload.startDate,
+        end_date: payload.endDate,
       },
     });
     if (requestError) throw requestError;
@@ -412,84 +374,15 @@ onMounted(() => {
       {{ actionError }}
     </p>
 
-    <form
-      v-if="editOpen"
-      class="space-y-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900"
-      @submit.prevent="saveEdit"
-    >
-      <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">Edit crop</h2>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-          Name
-          <input
-            v-model="editDraft.name"
-            type="text"
-            required
-            class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-          Environment
-          <select
-            v-model="editDraft.environmentId"
-            class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-          >
-            <option :value="null">Unplaced</option>
-            <option v-for="environment in environments" :key="environment.id" :value="environment.id">
-              {{ environment.name }}
-            </option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-          Batch number
-          <input
-            v-model="editDraft.batchNumber"
-            type="text"
-            class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-          Description
-          <input
-            v-model="editDraft.descr"
-            type="text"
-            class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-          Start date
-          <input
-            v-model="editDraft.startDate"
-            type="date"
-            class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-          End date
-          <input
-            v-model="editDraft.endDate"
-            type="date"
-            class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
-          />
-        </label>
-      </div>
-      <div class="flex items-center gap-2">
-        <button
-          type="submit"
-          class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-          :disabled="busy"
-        >
-          {{ busy ? 'Saving…' : 'Save' }}
-        </button>
-        <button
-          type="button"
-          class="text-sm font-medium text-gray-600 hover:underline dark:text-gray-300"
-          @click="editOpen = false"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+    <CropForm
+      v-if="editOpen && crop"
+      mode="edit"
+      :initial="crop"
+      :environments="environments"
+      :saving="busy"
+      @submit="saveEdit"
+      @cancel="editOpen = false"
+    />
 
     <template v-if="crop">
       <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
