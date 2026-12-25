@@ -72,7 +72,7 @@ class CropSeed:
 class PlantSeed:
     name: str
     species: str
-    node_uid: str | None = None
+    node_uid: str
     environment_name: str | None = None
     crop_name: str | None = None
     auto_watering: bool = True
@@ -192,36 +192,6 @@ SEED_PLANTS: tuple[PlantSeed, ...] = (
         node_uid="cangrow-plant-0001",
         crop_name="Winter 2026-2027",
         sort_order=0,
-    ),
-    PlantSeed(
-        name="Basil 2",
-        species="Ocimum basilicum",
-        crop_name="Winter 2026-2027",
-        sort_order=1,
-    ),
-    PlantSeed(
-        name="Basil 3",
-        species="Ocimum basilicum",
-        crop_name="Winter 2026-2027",
-        sort_order=2,
-    ),
-    PlantSeed(
-        name="Basil 4",
-        species="Ocimum basilicum",
-        crop_name="Winter 2026-2027",
-        sort_order=3,
-    ),
-    PlantSeed(
-        name="Basil 5",
-        species="Ocimum basilicum",
-        crop_name="Winter 2026-2027",
-        sort_order=4,
-    ),
-    PlantSeed(
-        name="Basil 6",
-        species="Ocimum basilicum",
-        crop_name="Winter 2026-2027",
-        sort_order=5,
     ),
 )
 
@@ -412,7 +382,11 @@ def _seed_plants(
         ).first()
         if existing is not None:
             continue
-        node = nodes.get(seed.node_uid) if seed.node_uid is not None else None
+        node = nodes.get(seed.node_uid)
+        if node is None:
+            raise ValueError(
+                f"Seed plant {seed.name!r} references unknown node {seed.node_uid!r}"
+            )
         environment = (
             environments.get(seed.environment_name)
             if seed.environment_name is not None
@@ -421,7 +395,7 @@ def _seed_plants(
         crop = crops.get(seed.crop_name) if seed.crop_name is not None else None
         session.add(
             Plant(
-                node_id=node.id if node is not None else None,
+                node_id=node.id,
                 species=seed.species,
                 name=seed.name,
                 environment_id=environment.id if environment is not None else None,
