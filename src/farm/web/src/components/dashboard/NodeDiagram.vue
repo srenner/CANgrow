@@ -299,12 +299,6 @@ const layout = computed(() => {
       >
         Control center
       </h2>
-      <span
-        v-if="activeNodes.length"
-        class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"
-      >
-        {{ activeNodes.length }} {{ activeNodes.length === 1 ? 'node' : 'nodes' }}
-      </span>
     </div>
 
     <p
@@ -365,7 +359,7 @@ const layout = computed(() => {
           @drop="onBusDrop"
         />
 
-        <!-- Farm node -->
+        <!-- Farm controller node -->
         <rect
           :x="layout.farmX"
           :y="layout.farmY"
@@ -376,24 +370,15 @@ const layout = computed(() => {
           class="fill-white stroke-gray-200 dark:fill-gray-900 dark:stroke-gray-700"
         />
         <text
-          :x="layout.farmX + 16"
-          :y="layout.farmY + 22"
+          :x="layout.farmCenterX"
+          :y="layout.farmY + FARM_H / 2 + 4"
+          text-anchor="middle"
           class="fill-emerald-700 dark:fill-emerald-400"
-          font-size="11"
+          font-size="12"
           font-weight="700"
           letter-spacing="1.1"
         >
-          FARM
-        </text>
-        <text
-          :x="layout.farmCenterX"
-          :y="layout.farmY + 45"
-          text-anchor="middle"
-          class="fill-gray-900 dark:fill-gray-100"
-          font-size="14"
-          font-weight="600"
-        >
-          Raspberry Pi 5
+          FARM CONTROLLER
         </text>
 
         <!-- Environment groups -->
