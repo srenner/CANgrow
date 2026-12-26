@@ -1,20 +1,21 @@
 <script setup lang="ts">
+    defineOptions({ name: 'EnvironmentsPage' });
     import { ref, onMounted, computed } from 'vue'
-    import type { EnvironmentProfilePublic, EnvironmentPublic, NodePublic } from '@/api/types.gen';
-    import { Environment as EnvironmentService, EnvironmentProfile as EnvironmentProfileService } from '@/api/sdk.gen';
+    import { RouterLink } from 'vue-router';
+    import type { CropPublic, EnvironmentPublic, NodePublic } from '@/api/types.gen';
+    import { Crop as CropService, Environment as EnvironmentService } from '@/api/sdk.gen';
     import EnvironmentCard from '@/components/EnvironmentCard.vue';
-    import ProfileManager from '@/components/ProfileManager.vue';
     import { DEFAULT_SNAPSHOT_POLL_INTERVAL_MS, useEnvironmentSnapshots } from '@/composables/useEnvironmentSnapshots';
 
     const environments = ref<EnvironmentPublic[]>([]);
-    const profiles = ref<EnvironmentProfilePublic[]>([]);
-    const profilesLoaded = ref(false);
+    const crops = ref<CropPublic[]>([]);
+    const stageLabels = ref<Record<number, string>>({});
+    const labelsLoaded = ref(false);
     const loading = ref(false);
     const error = ref<string | null>(null);
-    const profileManagerOpen = ref(false);
 
-    const profileNames = computed(
-        () => new Map(profiles.value.map((profile) => [profile.id, profile.name])),
+    const cropNames = computed(
+        () => new Map(crops.value.map((crop) => [crop.id, crop.name ?? `Crop ${crop.id}`])),
     );
 
     const nodesById = computed(
@@ -26,10 +27,12 @@
         return nodesById.value.get(env.node_id);
     }
 
-    function profileLabel(env: EnvironmentPublic): string | undefined {
-        if (!profilesLoaded.value) return undefined;
-        if (env.environment_profile_id == null) return 'Unmanaged';
-        return profileNames.value.get(env.environment_profile_id);
+    function cropLabel(env: EnvironmentPublic): string | undefined {
+        if (!labelsLoaded.value) return undefined;
+        if (env.primary_crop_id == null) return 'Unmanaged';
+        const name = cropNames.value.get(env.primary_crop_id) ?? `Crop ${env.primary_crop_id}`;
+        const stage = stageLabels.value[env.id];
+        return stage ? `${name} · ${stage}` : name;
     }
 
     // Override the list refresh rate at build time with
@@ -42,16 +45,31 @@
     });
 
     onMounted(() => {
-        loadEnvironments();
-        loadProfiles();
+        void loadPage();
     });
 
-    async function loadProfiles() {
+    async function loadPage() {
+        await loadEnvironments();
+        await loadLabels();
+    }
+
+    async function loadLabels() {
         try {
-            const { data, error: requestError } = await EnvironmentProfileService.listEnvironmentProfiles();
-            if (requestError) throw requestError;
-            profiles.value = data ?? [];
-            profilesLoaded.value = true;
+            const cropsResult = await CropService.listCrops();
+            if (cropsResult.error) throw cropsResult.error;
+            crops.value = cropsResult.data ?? [];
+
+            const entries = await Promise.all(
+                environments.value.map(async (env) => {
+                    if (env.primary_crop_id == null) return [env.id, ''] as const;
+                    const result = await EnvironmentService.getEnvironmentActiveSchedule({
+                        path: { id: env.id },
+                    });
+                    return [env.id, result.error ? '' : result.data?.stage_name ?? ''] as const;
+                }),
+            );
+            stageLabels.value = Object.fromEntries(entries);
+            labelsLoaded.value = true;
         }
         catch (err) {
             console.error(err);
@@ -88,13 +106,12 @@
                 >
                     {{ environments.length }} {{ environments.length === 1 ? 'environment' : 'environments' }}
                 </span>
-                <button
-                    type="button"
+                <RouterLink
+                    to="/crops"
                     class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                    @click="profileManagerOpen = true"
                 >
-                    Profiles
-                </button>
+                    Crops
+                </RouterLink>
             </div>
         </div>
 
@@ -129,16 +146,10 @@
                 :key="env.id"
                 :env="env"
                 :snapshot="snapshots.get(env.id)"
-                :profile-label="profileLabel(env)"
+                :crop-label="cropLabel(env)"
                 :node="nodeFor(env)"
             />
         </div>
-
-        <ProfileManager
-            :open="profileManagerOpen"
-            @close="profileManagerOpen = false"
-            @changed="loadProfiles"
-        />
     </div>
 </template>
 

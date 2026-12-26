@@ -1,4 +1,4 @@
-from sqlmodel import SQLModel, Field
+from sqlmodel import Field, SQLModel
 import time
 from shared.models.base_table import BaseTable
 
@@ -11,7 +11,7 @@ class Environment(BaseTable, table=True):
     node_id: int | None = Field(default=None, foreign_key="node.id", unique=True)
     name: str
     descr: str | None
-    environment_profile_id: int | None = Field(default=None, foreign_key="environmentprofile.id")
+    primary_crop_id: int | None = Field(default=None, foreign_key="crop.id")
     sort_order: int = Field(default=0)
     model_config = {"from_attributes": True}
 
@@ -29,7 +29,7 @@ class EnvironmentPatch(SQLModel):
     node_id: int | None = Field(default=None)
     name: str | None = Field(default=None)
     descr: str = Field(default="")
-    environment_profile_id: int | None = Field(default=None)
+    primary_crop_id: int | None = Field(default=None)
     sort_order: int | None = Field(default=None)
     is_active: bool | None = Field(default=None)
 
@@ -43,5 +43,5 @@ class EnvironmentPublic(SQLModel):
     node_id: int | None
     name: str
     descr: str | None = Field(default="")
-    environment_profile_id: int | None
+    primary_crop_id: int | None
     sort_order: int

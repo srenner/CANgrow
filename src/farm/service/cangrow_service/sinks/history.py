@@ -100,7 +100,6 @@ class HistoryWriter:
             records = [
                 EnvironmentHistory(
                     environment_id=sample.environment_id,
-                    environment_profile_id=sample.environment_profile_id,
                     light_status=sample.light_status,
                     heat_status=sample.heat_status,
                     temperature=sample.temperature,

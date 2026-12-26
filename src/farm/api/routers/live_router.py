@@ -74,7 +74,6 @@ async def ingest(reading: ReadingMessage) -> None:
     await _ingest_entry(
         EnvironmentHistory(
             environment_id=reading.environment_id,
-            environment_profile_id=reading.environment_profile_id,
             light_status=reading.light_status,
             heat_status=reading.heat_status,
             temperature=reading.temperature,

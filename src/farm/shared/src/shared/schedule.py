@@ -3,25 +3,39 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Iterable
+from typing import Iterable, Protocol
 
-from shared.models.environment_profile import EnvironmentProfile
 from shared.models.environment_target import (
     HUMIDITY_KIND,
     LIGHT_KIND,
     SCHEDULE_KINDS,
     TEMPERATURE_KIND,
-    EnvironmentTarget,
 )
 
 MINUTES_PER_DAY = 24 * 60
 DAYS_PER_WEEK = 7
 
 
-def validate_bands(bands: Iterable[EnvironmentTarget]) -> list[str]:
+class TargetBand(Protocol):
+    day: int
+    start_minute: int
+    end_minute: int
+    kind: str
+    value: float
+    tolerance: float | None
+
+
+class TargetBase(Protocol):
+    target_temperature: float | None
+    temperature_tolerance: float | None
+    target_humidity: float | None
+    humidity_tolerance: float | None
+
+
+def validate_bands(bands: Iterable[TargetBand]) -> list[str]:
     """Return human-readable problems with a set of bands; empty means valid."""
     errors: list[str] = []
-    by_day_kind: dict[tuple[int, str], list[EnvironmentTarget]] = {}
+    by_day_kind: dict[tuple[int, str], list[TargetBand]] = {}
 
     for band in bands:
         if band.day < 0 or band.day >= DAYS_PER_WEEK:
@@ -54,8 +68,8 @@ def validate_bands(bands: Iterable[EnvironmentTarget]) -> list[str]:
 
 
 def _covering_band(
-    bands: Iterable[EnvironmentTarget], day: int, minute: int, kind: str
-) -> EnvironmentTarget | None:
+    bands: Iterable[TargetBand], day: int, minute: int, kind: str
+) -> TargetBand | None:
     for band in bands:
         if band.day == day and band.kind == kind:
             if band.start_minute <= minute < band.end_minute:
@@ -64,8 +78,8 @@ def _covering_band(
 
 
 def active_targets(
-    bands: Iterable[EnvironmentTarget],
-    profile: EnvironmentProfile,
+    bands: Iterable[TargetBand],
+    stage: TargetBase,
     now: datetime | None = None,
 ) -> dict[str, object]:
     """Resolve the targets that apply at *now* in the server's local time."""
@@ -78,11 +92,11 @@ def active_targets(
     temperature_band = _covering_band(bands, day, minute, TEMPERATURE_KIND)
     humidity_band = _covering_band(bands, day, minute, HUMIDITY_KIND)
 
-    temperature_tolerance = profile.temperature_tolerance
+    temperature_tolerance = stage.temperature_tolerance
     if temperature_band is not None and temperature_band.tolerance is not None:
         temperature_tolerance = temperature_band.tolerance
 
-    humidity_tolerance = profile.humidity_tolerance
+    humidity_tolerance = stage.humidity_tolerance
     if humidity_band is not None and humidity_band.tolerance is not None:
         humidity_tolerance = humidity_band.tolerance
 
@@ -93,13 +107,13 @@ def active_targets(
         "target_temperature": (
             temperature_band.value
             if temperature_band is not None
-            else profile.target_temperature
+            else stage.target_temperature
         ),
         "temperature_tolerance": temperature_tolerance,
         "target_humidity": (
             humidity_band.value
             if humidity_band is not None
-            else profile.target_humidity
+            else stage.target_humidity
         ),
         "humidity_tolerance": humidity_tolerance,
     }

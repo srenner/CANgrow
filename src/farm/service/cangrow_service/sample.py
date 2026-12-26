@@ -11,7 +11,6 @@ class Sample:
     """One reading for one environment, captured at a single instant."""
 
     environment_id: int
-    environment_profile_id: int
     light_status: bool
     heat_status: bool
     temperature: float
@@ -27,7 +26,6 @@ class Sample:
         """
         return {
             "environment_id": self.environment_id,
-            "environment_profile_id": self.environment_profile_id,
             "light_status": self.light_status,
             "heat_status": self.heat_status,
             "temperature": self.temperature,
@@ -39,7 +37,6 @@ class Sample:
         """MQTT wire form; capture time becomes epoch milliseconds."""
         return ReadingMessage(
             environment_id=self.environment_id,
-            environment_profile_id=self.environment_profile_id,
             light_status=self.light_status,
             heat_status=self.heat_status,
             temperature=self.temperature,

@@ -1,17 +1,16 @@
 <script setup lang="ts">
     import { useRoute } from 'vue-router';
     import { ref, shallowRef, onMounted, onBeforeUnmount, computed } from 'vue'
-    import { type EnvironmentHistoryPublic, type EnvironmentProfilePublic, type EnvironmentPublic, type ActiveTargets, type NodePublic } from '@/api/types.gen';
-    import {    Environment as EnvironmentService, 
-                EnvironmentProfile as EnvironmentProfileService,
-                EnvironmentSchedule as EnvironmentScheduleService,
+    import type { CropPublic, EnvironmentHistoryPublic, EnvironmentPublic, EnvironmentStageSchedulePublic, ActiveTargets, NodePublic } from '@/api/types.gen';
+    import {    Crop as CropService,
+                Environment as EnvironmentService,
                 Node as NodeService,
                 Live as LiveService } from '@/api/sdk.gen';
     import CanNodeIcon from '@/components/CanNodeIcon.vue';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
     import LiveChart, { type LiveChartSeries } from '@/components/LiveChart.vue';
     import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
-    import ProfileAssignmentDialog from '@/components/ProfileAssignmentDialog.vue';
+    import PrimaryCropDialog from '@/components/PrimaryCropDialog.vue';
     import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
     import { useLiveCache } from '@/composables/useLiveCache';
     import { useLiveChartData } from '@/composables/useLiveChartData';
@@ -25,15 +24,16 @@
 
     const environment = ref<EnvironmentPublic>();
     const node = ref<NodePublic>();
-    const environmentProfile = ref<EnvironmentProfilePublic>();
     const environmentHistoryLatest = ref<EnvironmentHistoryPublic>();
     const loading = ref(false);
     const error = ref<string | null>(null);
-    const profiles = ref<EnvironmentProfilePublic[]>([]);
+    const crops = ref<CropPublic[]>([]);
+    const activeStageName = ref<string | null>(null);
     const assignmentOpen = ref(false);
-    const assigningProfile = ref(false);
-    const profileError = ref<string | null>(null);
+    const assigningPrimaryCrop = ref(false);
+    const primaryCropError = ref<string | null>(null);
     const activeTargets = ref<ActiveTargets | null>(null);
+    const activeSchedule = ref<EnvironmentStageSchedulePublic | null>(null);
 
     const liveTemps = useLiveCache<EnvironmentHistoryPublic>(
         (t) => t.temperature!,
@@ -185,10 +185,9 @@
             loading.value = false;
             if (environment.value) {
                 await loadNode();
-                await loadProfiles();
-                await loadActiveProfile();
+                await loadCrops();
                 await loadScheduleTargets();
-                // Live history is keyed by environment, not profile.
+                // Live history is keyed by environment id.
                 await loadHistoryCacheFromServer();
             }
         }
@@ -208,90 +207,73 @@
         }
     }
 
-    async function loadProfiles() {
+    async function loadCrops() {
         try {
-            const { data, error: requestError } = await EnvironmentProfileService.listEnvironmentProfiles();
+            const { data, error: requestError } = await CropService.listCrops();
             if (requestError) throw requestError;
-            profiles.value = data ?? [];
+            crops.value = data ?? [];
         }
         catch (err) {
-            profileError.value = apiErrorMessage(err, 'Unable to load profiles.');
+            console.error(err);
         }
     }
 
-    async function loadActiveProfile() {
-        const profileId = environment.value?.environment_profile_id;
-        if (profileId == null) {
-            environmentProfile.value = undefined;
-            return;
-        }
-
-        try {
-            const { data, error: requestError } = await EnvironmentProfileService.getEnvironmentProfile({ path: { id: profileId } });
-            if (requestError) throw requestError;
-            environmentProfile.value = data ?? undefined;
-        }
-        catch (err) {
-            profileError.value = apiErrorMessage(err, 'Unable to load the assigned profile.');
-        }
-    }
+    const environmentCrops = computed(() =>
+        crops.value.filter((crop) => crop.environment_id === environment.value?.id),
+    );
 
     async function loadScheduleTargets() {
-        const profileId = environment.value?.environment_profile_id;
-        if (profileId == null) {
-            activeTargets.value = null;
-            return;
-        }
-
         try {
-            const { data, error: requestError } = await EnvironmentScheduleService.getEnvironmentSchedule({
-                path: { environmentProfileId: profileId },
+            const { data, error: requestError } = await EnvironmentService.getEnvironmentActiveSchedule({
+                path: { id: id.value },
             });
             if (requestError) throw requestError;
+            activeSchedule.value = data ?? null;
             activeTargets.value = data?.active ?? null;
+            activeStageName.value = data?.stage_name ?? null;
         }
         catch {
+            activeSchedule.value = null;
             activeTargets.value = null;
+            activeStageName.value = null;
         }
     }
 
-    async function applyProfile(profileId: number | null) {
-        if (!environment.value || assigningProfile.value) return;
+    async function applyPrimaryCrop(cropId: number | null) {
+        if (!environment.value || assigningPrimaryCrop.value) return;
 
-        assigningProfile.value = true;
-        profileError.value = null;
+        assigningPrimaryCrop.value = true;
+        primaryCropError.value = null;
         try {
             const { data, error: requestError } = await EnvironmentService.updateEnvironment({
                 path: { id: environment.value.id },
-                body: { environment_profile_id: profileId },
+                body: { primary_crop_id: cropId },
             });
             if (requestError) throw requestError;
 
             environment.value = data ?? {
                 ...environment.value,
-                environment_profile_id: profileId,
+                primary_crop_id: cropId,
             };
-            environmentProfile.value = undefined;
-            await loadActiveProfile();
             await loadScheduleTargets();
             assignmentOpen.value = false;
         }
         catch (err) {
-            profileError.value = apiErrorMessage(err, 'Unable to assign the profile.');
+            primaryCropError.value = apiErrorMessage(err, 'Unable to assign the primary crop.');
         }
         finally {
-            assigningProfile.value = false;
+            assigningPrimaryCrop.value = false;
         }
     }
 
     function openAssignment() {
-        profileError.value = null;
+        primaryCropError.value = null;
         assignmentOpen.value = true;
     }
 
     function closeAssignment() {
         assignmentOpen.value = false;
-        profileError.value = null;
+        primaryCropError.value = null;
     }
 
     const nodeStatus = computed(() => {
@@ -299,10 +281,13 @@
         return node.value?.status;
     });
 
-    const currentProfileLabel = computed(() => {
+    const currentCropLabel = computed(() => {
         if (!environment.value) return '';
-        if (environment.value.environment_profile_id == null) return 'Unmanaged';
-        return environmentProfile.value?.name ?? 'Loading…';
+        if (environment.value.primary_crop_id == null) return 'Unmanaged';
+        const cropName =
+            crops.value.find((crop) => crop.id === environment.value?.primary_crop_id)?.name ??
+            `Crop ${environment.value.primary_crop_id}`;
+        return activeStageName.value ? `${cropName} · ${activeStageName.value}` : cropName;
     });
 
     function expectedRange(
@@ -320,6 +305,26 @@
     const humidityRange = computed(() =>
         expectedRange(activeTargets.value?.target_humidity, activeTargets.value?.humidity_tolerance),
     );
+
+    const activeBands = computed(() => activeSchedule.value?.bands ?? []);
+
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    function dayLabel(day: number): string {
+        return dayLabels[day] ?? `Day ${day}`;
+    }
+
+    function minutesToTime(minutes: number): string {
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+        return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    }
+
+    function bandValueLabel(kind: string, value: number): string {
+        if (kind === 'temperature') return `${value} °C`;
+        if (kind === 'humidity') return `${value} %`;
+        return value > 0 ? 'On' : 'Off';
+    }
 
     async function loadHistoryCacheFromServer() {
         try {
@@ -349,7 +354,7 @@
                 </span>
             </h1>
             <div class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <span>{{ currentProfileLabel }}</span>
+                <span>{{ currentCropLabel }}</span>
                 <button
                     type="button"
                     class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
@@ -362,7 +367,7 @@
         <div v-if="loading">Loading...</div>
         <div v-else-if="error">{{ error }}</div>
         <div v-else class="space-y-4">
-            <p v-if="profileError" class="text-sm text-red-700 dark:text-red-300">{{ profileError }}</p>
+            <p v-if="primaryCropError" class="text-sm text-red-700 dark:text-red-300">{{ primaryCropError }}</p>
 
             <div>
                 <EnvironmentHistorySnapshot
@@ -371,6 +376,48 @@
                     :humidity-range="humidityRange"
                 />
             </div>
+
+            <section
+                v-if="activeSchedule?.stage_name"
+                class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900"
+            >
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 class="text-sm font-semibold tracking-wide text-gray-600 uppercase dark:text-gray-300">
+                        Active stage schedule
+                    </h2>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">Read-only</span>
+                </div>
+                <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">
+                    {{ activeSchedule.stage_name }}
+                    <template v-if="activeSchedule.targets?.target_temperature != null">
+                        · {{ activeSchedule.targets.target_temperature }} °C
+                        <template v-if="activeSchedule.targets.temperature_tolerance != null">
+                            ± {{ activeSchedule.targets.temperature_tolerance }}
+                        </template>
+                    </template>
+                    <template v-if="activeSchedule.targets?.target_humidity != null">
+                        · {{ activeSchedule.targets.target_humidity }} %
+                        <template v-if="activeSchedule.targets.humidity_tolerance != null">
+                            ± {{ activeSchedule.targets.humidity_tolerance }}
+                        </template>
+                    </template>
+                </p>
+                <p v-if="!activeBands.length" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    No weekly bands; base targets apply.
+                </p>
+                <ul v-else class="mt-3 space-y-1 text-xs text-gray-600 dark:text-gray-400">
+                    <li
+                        v-for="band in activeBands"
+                        :key="band.id"
+                        class="flex flex-wrap items-baseline gap-x-2 tabular-nums"
+                    >
+                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ dayLabel(band.day) }}</span>
+                        <span>{{ minutesToTime(band.start_minute) }}–{{ minutesToTime(band.end_minute) }}</span>
+                        <span>{{ band.kind }}: {{ bandValueLabel(band.kind, band.value) }}</span>
+                        <span v-if="band.tolerance != null">± {{ band.tolerance }}</span>
+                    </li>
+                </ul>
+            </section>
             <div>
                 <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands" :x-range="xRange"></LiveChart>
                 <ChartDensitySlider
@@ -383,14 +430,14 @@
             </div>
         </div>
 
-        <ProfileAssignmentDialog
+        <PrimaryCropDialog
             :open="assignmentOpen"
-            :profiles="profiles"
-            :current-profile-id="environment?.environment_profile_id ?? null"
-            :saving="assigningProfile"
-            :error="profileError"
+            :crops="environmentCrops"
+            :current-crop-id="environment?.primary_crop_id ?? null"
+            :saving="assigningPrimaryCrop"
+            :error="primaryCropError"
             @close="closeAssignment"
-            @apply="applyProfile"
+            @apply="applyPrimaryCrop"
         />
     </div>
 </template>

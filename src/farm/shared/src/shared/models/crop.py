@@ -16,6 +16,9 @@ class Crop(BaseTable, table=True):
     environment_id: int | None = Field(
         default=None, foreign_key="environment.id", index=True
     )
+    crop_type_id: int | None = Field(
+        default=None, foreign_key="croptype.id", index=True
+    )
 
 
 class CropCreate(SQLModel):
@@ -27,6 +30,8 @@ class CropCreate(SQLModel):
     start_date: int | None = Field(default=None)
     end_date: int | None = Field(default=None)
     environment_id: int | None = Field(default=None)
+    crop_type_id: int | None = Field(default=None)
+    stage_id: int | None = Field(default=None)
 
 
 class CropPatch(SQLModel):
@@ -38,6 +43,7 @@ class CropPatch(SQLModel):
     start_date: int | None = Field(default=None)
     end_date: int | None = Field(default=None)
     environment_id: int | None = Field(default=None)
+    crop_type_id: int | None = Field(default=None)
 
 
 class CropPublic(SQLModel):
@@ -53,6 +59,7 @@ class CropPublic(SQLModel):
     start_date: int | None
     end_date: int | None
     environment_id: int | None
+    crop_type_id: int | None
 
 
 class CropPlantAssignment(SQLModel):

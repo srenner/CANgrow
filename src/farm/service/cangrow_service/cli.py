@@ -13,7 +13,6 @@ from cangrow_service.config import (
     DEFAULT_API_URL,
     DEFAULT_HEAT_CYCLE_SECONDS,
     DEFAULT_LIGHT_CYCLE_SECONDS,
-    DEFAULT_PROFILE_ID,
     DEFAULT_SINK,
     SAMPLE_INTERVAL_SECONDS,
     ServiceConfig,
@@ -27,6 +26,8 @@ from cangrow_service.simulation.model import EnvironmentSimulator
 from cangrow_service.sinks.history import HistorySink
 from cangrow_service.sinks.live import LiveApiSink
 from cangrow_service.sinks.mqtt import MqttSink
+from cangrow_service.seed import seed_database
+from cangrow_service.stages import StageAdvancer
 
 logger = logging.getLogger(__name__)
 
@@ -95,12 +96,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="MQTT broker port (default: CANGROW_MQTT_PORT or 1883)",
     )
     parser.add_argument(
-        "--profile-id",
-        type=int,
-        default=DEFAULT_PROFILE_ID,
-        help=f"environment_profile_id to tag samples with (default: {DEFAULT_PROFILE_ID})",
-    )
-    parser.add_argument(
         "--seed",
         type=int,
         default=None,
@@ -131,6 +126,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="create the database and tables, then exit",
     )
+    parser.add_argument(
+        "--seed-db",
+        action="store_true",
+        help="create the database and tables, add development seed data, then exit",
+    )
     return parser
 
 
@@ -145,7 +145,6 @@ def _build_simulators(config: ServiceConfig) -> list[EnvironmentSimulator]:
         simulators.append(
             EnvironmentSimulator.create(
                 environment_id,
-                config.profile_id,
                 rng,
                 light_cycle_seconds=config.light_cycle_seconds,
                 heat_cycle_seconds=config.heat_cycle_seconds,
@@ -183,8 +182,14 @@ def main(argv: list[str] | None = None) -> int:
         logger.exception("Failed to initialize the database at %s", settings.DATABASE_URL)
         return 1
 
-    if args.init_db:
-        logger.info("Database initialized; exiting")
+    if args.init_db or args.seed_db:
+        if args.seed_db:
+            seed_database(engine)
+        logger.info(
+            "Database %s; exiting",
+            "seeded and initialized" if (args.init_db and args.seed_db) else
+            "seeded" if args.seed_db else "initialized",
+        )
         return 0
 
     try:
@@ -199,7 +204,6 @@ def main(argv: list[str] | None = None) -> int:
     config = ServiceConfig(
         environment_ids=environment_ids,
         endpoint=f"{args.api_url.rstrip('/')}{API_PATH}",
-        profile_id=args.profile_id,
         seed=args.seed,
         light_cycle_seconds=args.light_cycle,
         heat_cycle_seconds=args.heat_cycle,
@@ -226,8 +230,10 @@ def main(argv: list[str] | None = None) -> int:
 
     stop_event = threading.Event()
     install_signal_handlers(stop_event)
+    stage_advancer = StageAdvancer(engine)
 
     try:
+        stage_advancer.start()
         for sink in sinks:
             sink.start()
         threads = start_workers(
@@ -241,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         wait_for_shutdown(threads, sinks, stop_event)
     finally:
+        stage_advancer.stop()
         engine.dispose()
 
     return 0
