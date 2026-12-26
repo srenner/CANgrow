@@ -10,8 +10,9 @@
     <div class="navbar bg-base-100 shadow-sm">
         <div class="flex-1">
             <RouterLink to="/" class="btn btn-ghost text-xl">CANgrow</RouterLink>
-            <RouterLink to="/" class="btn btn-ghost btn-sm">Environments</RouterLink>
+            <RouterLink to="/environments" class="btn btn-ghost btn-sm">Environments</RouterLink>
             <RouterLink to="/crops" class="btn btn-ghost btn-sm">Crops</RouterLink>
+            <RouterLink to="/nodes" class="btn btn-ghost btn-sm">Nodes</RouterLink>
         </div>
         <div class="flex-none">
             <button class="btn btn-square btn-ghost" @click="toggleDark">

@@ -123,7 +123,6 @@ erDiagram
         int id PK
         string name
         string descr
-        string batch_number
         int start_date
         int end_date
         int environment_id FK
@@ -187,8 +186,7 @@ single `datetime`/`created_at` column instead.
 
 - **Crop**: A batch of plants grown together at the same time
   - Inherits: `created_at`, `updated_at`, `is_active`
-  - Uses `start_date`/`end_date` for the batch lifetime and `batch_number` as an
-    external reference
+  - Uses `start_date`/`end_date` for the batch lifetime
   - Optionally placed in one Environment via `environment_id`
   - Groups plants through `Plant.crop_id`; a plant belongs to at most one crop
   - Authoritative location for its plants: assigning a plant to a crop clears

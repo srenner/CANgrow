@@ -1,7 +1,9 @@
-import Crops from '@/pages/CropsPage.vue'
+import Crops from '@/pages/Crops.vue'
 import CropDetail from '@/pages/CropDetail.vue'
+import Dashboard from '@/pages/Dashboard.vue'
 import EnvironmentDetail from '@/pages/EnvironmentDetail.vue'
 import Environments from '@/pages/Environments.vue'
+import Nodes from '@/pages/Nodes.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
 const router = createRouter({
@@ -9,6 +11,11 @@ const router = createRouter({
   routes: [
     {
       path: '/',
+      name: 'Dashboard',
+      component: Dashboard
+    },
+    {
+      path: '/environments',
       name: 'Environments',
       component: Environments
     },
@@ -26,6 +33,11 @@ const router = createRouter({
       path: '/crop/:id',
       name: 'Crop Detail',
       component: CropDetail
+    },
+    {
+      path: '/nodes',
+      name: 'Nodes',
+      component: Nodes
     }
   ],
 })

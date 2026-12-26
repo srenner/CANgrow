@@ -52,9 +52,11 @@ def create_node(*, session: Session = Depends(get_session), node: NodeCreate):
     hardware_uid = node.hardware_uid.strip()
     if not hardware_uid:
         raise HTTPException(status_code=422, detail="hardware_uid cannot be blank")
+    name = node.name.strip() if node.name else None
 
     db_node = Node(
         hardware_uid=hardware_uid,
+        name=name or None,
         node_type=node.node_type,
         can_node_id=node.can_node_id,
         status=node.status,
@@ -92,6 +94,11 @@ def update_node(
             raise HTTPException(
                 status_code=422, detail="hardware_uid cannot be blank"
             )
+
+    if "name" in updates:
+        updates["name"] = updates["name"].strip() if updates["name"] else None
+        if updates["name"] == "":
+            updates["name"] = None
 
     for field, value in updates.items():
         setattr(db_node, field, value)

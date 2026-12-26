@@ -2,13 +2,15 @@
     defineOptions({ name: 'EnvironmentsPage' });
     import { ref, onMounted, computed } from 'vue'
     import { RouterLink } from 'vue-router';
-    import type { CropPublic, EnvironmentPublic, NodePublic } from '@/api/types.gen';
-    import { Crop as CropService, Environment as EnvironmentService } from '@/api/sdk.gen';
+    import type { CropPublic, EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen';
+    import { Crop as CropService, Environment as EnvironmentService, Plant as PlantService } from '@/api/sdk.gen';
     import EnvironmentCard from '@/components/EnvironmentCard.vue';
     import { DEFAULT_SNAPSHOT_POLL_INTERVAL_MS, useEnvironmentSnapshots } from '@/composables/useEnvironmentSnapshots';
+    import { buildEnvironmentContents } from '@/util/environmentContents';
 
     const environments = ref<EnvironmentPublic[]>([]);
     const crops = ref<CropPublic[]>([]);
+    const plants = ref<PlantPublic[]>([]);
     const stageLabels = ref<Record<number, string>>({});
     const labelsLoaded = ref(false);
     const loading = ref(false);
@@ -21,6 +23,14 @@
     const nodesById = computed(
         () => new Map(nodes.value.map((node) => [node.id, node])),
     );
+
+    const environmentContents = computed(() =>
+        buildEnvironmentContents(environments.value, crops.value, plants.value),
+    );
+
+    function contentsFor(env: EnvironmentPublic) {
+        return environmentContents.value.get(env.id);
+    }
 
     function nodeFor(env: EnvironmentPublic): NodePublic | null | undefined {
         if (env.node_id == null) return null;
@@ -55,9 +65,14 @@
 
     async function loadLabels() {
         try {
-            const cropsResult = await CropService.listCrops();
+            const [cropsResult, plantsResult] = await Promise.all([
+                CropService.listCrops(),
+                PlantService.listPlants(),
+            ]);
             if (cropsResult.error) throw cropsResult.error;
+            if (plantsResult.error) throw plantsResult.error;
             crops.value = cropsResult.data ?? [];
+            plants.value = plantsResult.data ?? [];
 
             const entries = await Promise.all(
                 environments.value.map(async (env) => {
@@ -148,6 +163,8 @@
                 :snapshot="snapshots.get(env.id)"
                 :crop-label="cropLabel(env)"
                 :node="nodeFor(env)"
+                :crops="contentsFor(env)?.crops ?? []"
+                :plants="contentsFor(env)?.plants ?? []"
             />
         </div>
     </div>

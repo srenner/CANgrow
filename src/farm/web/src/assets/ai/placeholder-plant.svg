@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Ground -->
+  <path fill="none" d="M6 54h52" />
+
+  <!-- Pot -->
+  <path fill="none" d="M20 40h24l-3 14H23l-3-14Z" />
+  <path fill="none" d="M18 40h28" />
+
+  <!-- Stem -->
+  <path fill="none" d="M32 40V22" />
+
+  <!-- Leaves -->
+  <path fill="none" d="M32 30c-7 0-10-4-10-10 7 0 10 4 10 10Z" />
+  <path fill="none" d="M32 26c6 0 9-3.5 9-9-6 0-9 3.5-9 9Z" />
+
+  <!-- Top sprout -->
+  <path fill="none" d="M32 22c0-5 3-8 8-8 0 5-3 8-8 8Z" />
+</svg>
