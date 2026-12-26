@@ -55,10 +55,6 @@ export type CropCreate = {
      */
     descr?: string;
     /**
-     * Batch Number
-     */
-    batch_number?: string | null;
-    /**
      * Start Date
      */
     start_date?: number | null;
@@ -94,10 +90,6 @@ export type CropPatch = {
      * Descr
      */
     descr?: string | null;
-    /**
-     * Batch Number
-     */
-    batch_number?: string | null;
     /**
      * Start Date
      */
@@ -174,10 +166,6 @@ export type CropPublic = {
      * Descr
      */
     descr: string | null;
-    /**
-     * Batch Number
-     */
-    batch_number: string | null;
     /**
      * Start Date
      */

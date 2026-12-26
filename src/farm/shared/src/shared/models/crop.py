@@ -10,7 +10,6 @@ class Crop(BaseTable, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str | None
     descr: str | None
-    batch_number: str | None
     start_date: int | None
     end_date: int | None
     environment_id: int | None = Field(
@@ -26,7 +25,6 @@ class CropCreate(SQLModel):
 
     name: str
     descr: str = Field(default="")
-    batch_number: str | None = Field(default=None)
     start_date: int | None = Field(default=None)
     end_date: int | None = Field(default=None)
     environment_id: int | None = Field(default=None)
@@ -39,7 +37,6 @@ class CropPatch(SQLModel):
 
     name: str | None = Field(default=None)
     descr: str | None = Field(default=None)
-    batch_number: str | None = Field(default=None)
     start_date: int | None = Field(default=None)
     end_date: int | None = Field(default=None)
     environment_id: int | None = Field(default=None)
@@ -55,7 +52,6 @@ class CropPublic(SQLModel):
     is_active: bool
     name: str | None
     descr: str | None
-    batch_number: str | None
     start_date: int | None
     end_date: int | None
     environment_id: int | None

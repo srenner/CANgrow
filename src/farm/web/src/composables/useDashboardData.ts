@@ -1,7 +1,15 @@
 import { computed, onMounted, ref } from 'vue';
-import type { CropPublic, EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen';
+import type {
+  CropPublic,
+  CropStageHistoryPublic,
+  CropTypePublic,
+  EnvironmentPublic,
+  NodePublic,
+  PlantPublic,
+} from '@/api/types.gen';
 import {
   Crop as CropService,
+  CropType as CropTypeService,
   Environment as EnvironmentService,
   Node as NodeService,
   Plant as PlantService,
@@ -17,6 +25,8 @@ import { buildEnvironmentContents } from '@/util/environmentContents';
 export function useDashboardData() {
   const environments = ref<EnvironmentPublic[]>([]);
   const crops = ref<CropPublic[]>([]);
+  const cropTypes = ref<CropTypePublic[]>([]);
+  const cropStageHistories = ref<Record<number, CropStageHistoryPublic[]>>({});
   const plants = ref<PlantPublic[]>([]);
   const environmentError = ref<string | null>(null);
   const actionBusy = ref(false);
@@ -42,20 +52,34 @@ export function useDashboardData() {
     environments.value.filter((env) => env.is_active && hasContents(env)),
   );
 
+  async function loadCropStageHistories(): Promise<void> {
+    const entries = await Promise.all(
+      crops.value.map(async (crop) => {
+        const result = await CropService.listCropStageHistory({ path: { id: crop.id } });
+        return [crop.id, result.error ? [] : result.data ?? []] as const;
+      }),
+    );
+    cropStageHistories.value = Object.fromEntries(entries);
+  }
+
   async function loadData(): Promise<void> {
     environmentError.value = null;
     try {
-      const [environmentsResult, cropsResult, plantsResult] = await Promise.all([
+      const [environmentsResult, cropsResult, cropTypesResult, plantsResult] = await Promise.all([
         EnvironmentService.listEnvironments(),
         CropService.listCrops(),
+        CropTypeService.listCropTypes(),
         PlantService.listPlants(),
       ]);
       if (environmentsResult.error) throw environmentsResult.error;
       if (cropsResult.error) throw cropsResult.error;
+      if (cropTypesResult.error) throw cropTypesResult.error;
       if (plantsResult.error) throw plantsResult.error;
       environments.value = environmentsResult.data ?? [];
       crops.value = cropsResult.data ?? [];
+      cropTypes.value = cropTypesResult.data ?? [];
       plants.value = plantsResult.data ?? [];
+      await loadCropStageHistories();
     } catch (err) {
       environmentError.value = apiErrorMessage(err, 'Unable to load environments.');
     }
@@ -128,6 +152,8 @@ export function useDashboardData() {
   return {
     environments,
     crops,
+    cropTypes,
+    cropStageHistories,
     plants,
     snapshots,
     nodes,

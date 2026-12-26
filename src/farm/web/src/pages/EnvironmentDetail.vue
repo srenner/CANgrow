@@ -403,7 +403,7 @@
                     </template>
                 </p>
                 <p v-if="!activeBands.length" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                    No weekly bands; base targets apply.
+                    These targets apply all week.
                 </p>
                 <ul v-else class="mt-3 space-y-1 text-xs text-gray-600 dark:text-gray-400">
                     <li

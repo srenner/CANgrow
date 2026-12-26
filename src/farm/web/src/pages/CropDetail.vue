@@ -162,7 +162,6 @@ async function saveEdit(payload: CropFormPayload): Promise<void> {
       body: {
         name: payload.name,
         descr: payload.descr,
-        batch_number: payload.batchNumber,
         environment_id: payload.environmentId,
         start_date: payload.startDate,
         end_date: payload.endDate,
@@ -598,7 +597,7 @@ onMounted(() => {
 
       <p v-if="crop.start_date != null || crop.end_date != null" class="text-xs text-gray-500 dark:text-gray-400">
         <span v-if="crop.start_date != null">Started {{ formatDate(crop.start_date) }}</span>
-        <span v-if="crop.end_date != null"> · Ends {{ formatDate(crop.end_date) }}</span>
+        <span v-if="crop.end_date != null"> · Harvest {{ formatDate(crop.end_date) }}</span>
       </p>
     </template>
   </div>
