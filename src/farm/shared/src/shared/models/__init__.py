@@ -38,4 +38,5 @@ from .plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic
 from .plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
 from .reading import ReadingMessage
 from .system_defaults import SystemDefaultsPublic
+from .system_status import ServiceHeartbeat, SystemStatusPublic
 from .system_time import SystemTimePublic

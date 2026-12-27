@@ -1,0 +1,232 @@
+"""CANgrow wire protocol, host-side copy of ``src/nodes/common/protocol.py``.
+
+All payloads are exactly 8 bytes and little-endian.  Keep this in sync with the
+node firmware copy; CircuitPython needs the flat file next to ``code.py``.
+"""
+
+import struct
+
+NODE_TYPE_ENV = 0x01
+NODE_TYPE_PLANT = 0x02
+
+NODE_TYPE_NAMES = {
+    NODE_TYPE_ENV: "environment",
+    NODE_TYPE_PLANT: "plant",
+}
+
+NODE_TYPE_PREFIXES = {
+    NODE_TYPE_ENV: "cangrow-env-",
+    NODE_TYPE_PLANT: "cangrow-plnt-",
+}
+
+PRIORITY_EMERGENCY = 0
+PRIORITY_COMMAND = 1
+PRIORITY_DISCOVERY = 2
+PRIORITY_CONFIG = 3
+PRIORITY_TELEMETRY = 4
+
+CLASS_DISCOVERY = 0x0
+CLASS_COMMAND = 0x1
+CLASS_TELEMETRY = 0x2
+CLASS_CONFIG = 0x3
+
+SUBTYPE_HELLO = 0x01
+SUBTYPE_ASSIGN = 0x02
+SUBTYPE_ASSIGN_ACK = 0x03
+SUBTYPE_HEARTBEAT = 0x04
+
+SUBTYPE_TELEMETRY = 0x01
+
+STATUS_OK = 0x00
+STATUS_UNKNOWN_NODE = 0x01
+STATUS_ID_CONFLICT = 0x02
+STATUS_REJECTED = 0x03
+STATUS_REASSIGN = 0x04
+STATUS_REVOKE = 0x05
+
+CMD_ALL_OFF = 0x07
+CMD_IDENTIFY = 0x08
+CMD_FACTORY_RESET = 0x09
+CMD_FACTORY_RESET_NEW_TOKEN = 0x0A
+
+CMD_LIGHT_ON = 0x01
+CMD_LIGHT_OFF = 0x02
+CMD_HEAT_ON = 0x03
+CMD_HEAT_OFF = 0x04
+CMD_HUMIDITY_ON = 0x05
+CMD_HUMIDITY_OFF = 0x06
+
+CMD_VALVE_ON = 0x20
+CMD_VALVE_OFF = 0x21
+
+FLAG_LIGHT_ON = 1 << 0
+FLAG_HEAT_ON = 1 << 1
+FLAG_HUMIDITY_ON = 1 << 2
+FLAG_SENSOR_FAULT = 1 << 3
+FLAG_REGISTERED = 1 << 4
+FLAG_ACTUATOR_CAPPED = 1 << 5
+FLAG_RELAYS_DISABLED = 1 << 6
+
+PLANT_FLAG_VALVE_OPEN = 1 << 0
+PLANT_FLAG_SENSOR_FAULT = 1 << 1
+PLANT_FLAG_REGISTERED = 1 << 2
+PLANT_FLAG_VALVE_CAPPED = 1 << 3
+PLANT_FLAG_VALVE_DISABLED = 1 << 4
+PLANT_FLAG_FLOW_STALLED = 1 << 5
+PLANT_FLAG_FLOW_DISABLED = 1 << 6
+PLANT_FLAG_FLOW_ACTIVE = 1 << 7
+
+PAYLOAD_SIZE = 8
+TOKEN_SIZE = 5
+
+BASE32_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz"
+
+
+def build_id(priority, frame_class, node_id, subtype):
+    """Pack the four ID fields into a 29-bit extended CAN ID."""
+    return (
+        ((priority & 0x7) << 26)
+        | ((frame_class & 0xF) << 22)
+        | ((node_id & 0xFFFF) << 6)
+        | (subtype & 0x3F)
+    )
+
+
+def parse_id(can_id):
+    """Split a 29-bit extended ID into (priority, class, node, subtype)."""
+    if can_id < 0 or can_id > 0x1FFFFFFF:
+        return None
+    return (
+        (can_id >> 26) & 0x7,
+        (can_id >> 22) & 0xF,
+        (can_id >> 6) & 0xFFFF,
+        can_id & 0x3F,
+    )
+
+
+def token_hash(token):
+    """Return the 16-bit FNV-1a hash used to route discovery frames."""
+    if len(token) != TOKEN_SIZE:
+        raise ValueError("token must be 5 bytes")
+    value = 0x811C9DC5
+    for byte in token:
+        value ^= byte
+        value = (value * 0x01000193) & 0xFFFFFFFF
+    value = (value ^ (value >> 16)) & 0xFFFF
+    return value if value else 1
+
+
+def token_to_string(token):
+    """Render a 5-byte token as eight Crockford base32 characters."""
+    if len(token) != TOKEN_SIZE:
+        raise ValueError("token must be 5 bytes")
+    value = 0
+    for byte in token:
+        value = (value << 8) | byte
+    chars = []
+    for shift in (35, 30, 25, 20, 15, 10, 5, 0):
+        chars.append(BASE32_ALPHABET[(value >> shift) & 0x1F])
+    return "".join(chars)
+
+
+def _payload(data):
+    if data is None or len(data) != PAYLOAD_SIZE:
+        return None
+    return bytes(data)
+
+
+def encode_hello(token, node_type, fw_version, protocol_version):
+    """Discovery HELLO: token(5), node_type(1), fw(1), protocol(1)."""
+    return struct.pack("<5sBBB", token, node_type, fw_version, protocol_version)
+
+
+def decode_hello(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<5sBBB", data)
+
+
+def encode_assign(token, status, assigned_id):
+    """Farm ASSIGN: token(5), status(1), assigned_node_id(uint16)."""
+    return struct.pack("<5sBH", token, status, assigned_id)
+
+
+def decode_assign(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<5sBH", data)
+
+
+def encode_assign_ack(token, assigned_id, status):
+    return struct.pack("<5sHB", token, assigned_id, status)
+
+
+def decode_assign_ack(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<5sHB", data)
+
+
+def encode_heartbeat(token, assigned_id, status):
+    return struct.pack("<5sHB", token, assigned_id, status)
+
+
+def decode_heartbeat(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<5sHB", data)
+
+
+def encode_command(arg, seq):
+    """Farm command: arg(1), seq(1), reserved(6)."""
+    return struct.pack("<BB6s", arg & 0xFF, seq & 0xFF, b"\x00" * 6)
+
+
+def decode_command(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    arg, seq, _reserved = struct.unpack("<BB6s", data)
+    return arg, seq
+
+
+def encode_telemetry(temperature_centi, humidity_centi, gas_kohm, flags, seq):
+    return struct.pack(
+        "<hHHBB",
+        temperature_centi,
+        humidity_centi,
+        gas_kohm,
+        flags & 0xFF,
+        seq & 0xFF,
+    )
+
+
+def decode_telemetry(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<hHHBB", data)
+
+
+def encode_plant_telemetry(
+    soil_temperature_centi, soil_moisture_raw, flow_ml_per_min, flags, seq
+):
+    return struct.pack(
+        "<hHHBB",
+        soil_temperature_centi,
+        soil_moisture_raw,
+        flow_ml_per_min,
+        flags & 0xFF,
+        seq & 0xFF,
+    )
+
+
+def decode_plant_telemetry(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<hHHBB", data)

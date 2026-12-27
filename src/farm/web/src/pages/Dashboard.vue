@@ -4,8 +4,11 @@ import type { CropPublic, CropStageHistoryPublic } from '@/api/types.gen';
 import CropCard from '@/components/CropCard.vue';
 import NodeDiagram from '@/components/dashboard/NodeDiagram.vue';
 import { useDashboardData } from '@/composables/useDashboardData';
+import { useServiceStatus } from '@/composables/useServiceStatus';
 
 defineOptions({ name: 'Dashboard' });
+
+const { status: serviceStatus, error: serviceStatusError } = useServiceStatus();
 
 const {
   environments,
@@ -93,6 +96,8 @@ function environmentName(crop: CropPublic): string | null {
       :environments="environments"
       :plants="plants"
       :environment-contents="environmentContents"
+      :service-status="serviceStatus"
+      :service-status-error="serviceStatusError"
       :busy="actionBusy"
       :action-error="actionError"
       @place-plant="placePlant"

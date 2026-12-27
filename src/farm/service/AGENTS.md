@@ -4,16 +4,18 @@ Inherits `../../AGENTS.md`.
 
 ## Scope
 
-The service publishes mock environment readings to MQTT by default (HTTP with
-`--sink http`) and persists minute-level history. Real CAN RX/TX is not
-implemented yet.
+The service simulates environment readings by default and can bridge real
+SocketCAN environment nodes with `--can-channel`. Both publish to MQTT (or HTTP
+with `--sink http`) and persist minute-level history.
 
 ## Layout
 
 `service.py` is a shim; the code is in `cangrow_service/`. `cli.py` parses and
-wires, `runner.py` owns threads and shutdown, `simulation/` is the pure model,
-`sinks/` holds each consumer. Add consumers as sinks, not branches in the sample
-loop.
+dispatches, `runner.py` owns simulation threads and shutdown, `heartbeat.py`
+reports service liveness to the API, `simulation/` is the pure model, `sinks/`
+holds each consumer, and `can/` holds protocol, transport, node registry,
+telemetry router, worker loop, control server, and CAN runner. Add consumers as
+sinks, not branches in the sample loop.
 
 ## Ownership
 

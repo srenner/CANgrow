@@ -16,6 +16,8 @@ SAMPLE_INTERVAL_SECONDS = 0.25
 # (daily photoperiod for lights, thermostat hysteresis for heat).
 DEFAULT_LIGHT_CYCLE_SECONDS = 300.0
 DEFAULT_HEAT_CYCLE_SECONDS = 240.0
+DEFAULT_CAN_INTERFACE = "socketcan"
+DEFAULT_CONTROL_SOCKET = "/tmp/cangrow-control.sock"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,3 +32,7 @@ class ServiceConfig:
     sink: str
     mqtt_host: str
     mqtt_port: int
+    api_url: str = DEFAULT_API_URL
+    can_channel: str | None = None
+    can_interface: str = DEFAULT_CAN_INTERFACE
+    control_socket: str = DEFAULT_CONTROL_SOCKET

@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen';
+import type {
+  EnvironmentPublic,
+  NodePublic,
+  PlantPublic,
+  SystemStatusPublic,
+} from '@/api/types.gen';
 import NewNodeCard from '@/components/nodes/NewNodeCard.vue';
 import type { EnvironmentContents } from '@/util/environmentContents';
 import { formatDateTime } from '@/util/dates';
@@ -11,6 +16,8 @@ const props = defineProps<{
   environments: EnvironmentPublic[];
   plants: PlantPublic[];
   environmentContents: Map<number, EnvironmentContents>;
+  serviceStatus?: SystemStatusPublic | null;
+  serviceStatusError?: string | null;
   busy?: boolean;
   actionError?: string | null;
 }>();
@@ -84,6 +91,51 @@ const newPlantNodes = computed(() =>
 
 const dragging = ref<{ id: number; nodeType: string } | null>(null);
 const dropTarget = ref<string | null>(null);
+
+type ServiceStatusTone = 'online' | 'offline' | 'checking';
+
+const SERVICE_STATUS_CLASS: Record<ServiceStatusTone, string> = {
+  online: 'fill-emerald-700 dark:fill-emerald-400',
+  offline: 'fill-red-600 dark:fill-red-400',
+  checking: 'fill-gray-500 dark:fill-gray-400',
+};
+
+const serviceBadge = computed<{ label: string; tone: ServiceStatusTone }>(() => {
+  if (props.serviceStatusError) {
+    return { label: 'Offline', tone: 'offline' };
+  }
+  const status = props.serviceStatus;
+  if (!status) {
+    return { label: 'Checking…', tone: 'checking' };
+  }
+  const mode = status.mode === 'mqtt' ? 'MQTT' : status.mode === 'http' ? 'HTTP' : '';
+  if (status.online) {
+    return {
+      label: mode ? `Online · ${mode}` : 'Online',
+      tone: 'online',
+    };
+  }
+  if (status.can_connected === false) {
+    return { label: 'Offline · CAN', tone: 'offline' };
+  }
+  return {
+    label: mode ? `Offline · ${mode}` : 'Offline',
+    tone: 'offline',
+  };
+});
+
+const serviceStatusClass = computed(() => SERVICE_STATUS_CLASS[serviceBadge.value.tone]);
+
+const serviceStatusTooltip = computed(() => {
+  if (props.serviceStatusError) {
+    return `Farm service unavailable: ${props.serviceStatusError}`;
+  }
+  const lastSeenAt = props.serviceStatus?.last_seen_at;
+  if (lastSeenAt != null) {
+    return `Farm service ${serviceBadge.value.label} · last heartbeat ${formatDateTime(lastSeenAt)}`;
+  }
+  return 'Waiting for the CAN service heartbeat';
+});
 
 function draggedNode(): NodePublic | null {
   if (!dragging.value) return null;
@@ -323,7 +375,8 @@ const layout = computed(() => {
         <title id="node-diagram-title">CAN node map</title>
         <desc id="node-diagram-desc">
           The farm connects to a CAN bus with all active environment controllers and plant monitors,
-          grouped by environment and showing their connectivity status.
+          grouped by environment and showing their connectivity status. Farm service status:
+          {{ serviceBadge.label }}.
         </desc>
 
         <!-- CAN bus: farm terminates the left end -->
@@ -371,7 +424,7 @@ const layout = computed(() => {
         />
         <text
           :x="layout.farmCenterX"
-          :y="layout.farmY + FARM_H / 2 + 4"
+          :y="layout.farmY + 30"
           text-anchor="middle"
           class="fill-emerald-700 dark:fill-emerald-400"
           font-size="12"
@@ -380,6 +433,19 @@ const layout = computed(() => {
         >
           FARM CONTROLLER
         </text>
+        <g>
+          <title>{{ serviceStatusTooltip }}</title>
+          <text
+            :x="layout.farmCenterX"
+            :y="layout.farmY + 53"
+            text-anchor="middle"
+            :class="serviceStatusClass"
+            font-size="10"
+            font-weight="600"
+          >
+            {{ serviceBadge.label }}
+          </text>
+        </g>
 
         <!-- Environment groups -->
         <g

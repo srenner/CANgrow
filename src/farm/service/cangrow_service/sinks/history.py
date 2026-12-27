@@ -161,7 +161,9 @@ class HistorySink:
         batch_size: int = DEFAULT_BATCH_SIZE,
     ) -> None:
         self._writer = HistoryWriter(engine, maxsize=queue_size, batch_size=batch_size)
-        # One aggregator per environment: each is touched by exactly one worker.
+        self._lock = threading.Lock()
+        # One aggregator per environment; CAN-linked environments are added on
+        # first sample so a node linked from the UI needs no service restart.
         self._aggregators = {
             environment_id: MinuteAggregator(environment_id, self._writer)
             for environment_id in environment_ids
@@ -171,22 +173,23 @@ class HistorySink:
         self._writer.start()
 
     def on_sample(self, sample: Sample) -> None:
-        aggregator = self._aggregators.get(sample.environment_id)
-        if aggregator is None:
-            logger.warning(
-                "Environment %s: no history aggregator; sample not persisted",
-                sample.environment_id,
-            )
-            return
+        with self._lock:
+            aggregator = self._aggregators.get(sample.environment_id)
+            if aggregator is None:
+                aggregator = MinuteAggregator(sample.environment_id, self._writer)
+                self._aggregators[sample.environment_id] = aggregator
         aggregator.add(sample)
 
     def flush(self, environment_id: int) -> None:
-        aggregator = self._aggregators.get(environment_id)
+        with self._lock:
+            aggregator = self._aggregators.get(environment_id)
         if aggregator is not None:
             aggregator.flush()
 
     def close(self) -> None:
         # Workers flush their own minute on exit; this catches crashed workers.
-        for aggregator in self._aggregators.values():
+        with self._lock:
+            aggregators = list(self._aggregators.values())
+        for aggregator in aggregators:
             aggregator.flush()
         self._writer.stop()

@@ -1,4 +1,5 @@
 *.pyc
 src/farm/database/cangrow*.db*
+dist/
 .vscode/*
 doc/private/*

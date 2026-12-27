@@ -61,6 +61,9 @@ class MqttSink:
             daemon=True,
         )
 
+    def is_connected(self) -> bool:
+        return self._client.is_connected()
+
     def start(self) -> None:
         logger.info(
             "Publishing %d environment(s) to MQTT at %s:%s",

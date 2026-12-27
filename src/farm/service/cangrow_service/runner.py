@@ -1,13 +1,20 @@
 """Environment workers and process lifecycle."""
 
 import logging
+import random
 import signal
 import threading
 import time
 from datetime import datetime
 
+from shared.config import Settings
+
+from cangrow_service.config import SAMPLE_INTERVAL_SECONDS, ServiceConfig
+from cangrow_service.heartbeat import build_service_heartbeat
 from cangrow_service.simulation.model import EnvironmentSimulator
 from cangrow_service.sinks.base import Sink
+from cangrow_service.sinks.factory import build_sinks
+from cangrow_service.stages import StageAdvancer
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +69,58 @@ def start_workers(
         thread.start()
         threads.append(thread)
     return threads
+
+
+def _build_simulators(config: ServiceConfig) -> list[EnvironmentSimulator]:
+    simulators: list[EnvironmentSimulator] = []
+    for environment_id in config.environment_ids:
+        rng = (
+            random.Random()
+            if config.seed is None
+            else random.Random(config.seed + environment_id)
+        )
+        simulators.append(
+            EnvironmentSimulator.create(
+                environment_id,
+                rng,
+                light_cycle_seconds=config.light_cycle_seconds,
+                heat_cycle_seconds=config.heat_cycle_seconds,
+            )
+        )
+    return simulators
+
+
+def run_simulation(config: ServiceConfig, engine, settings: Settings) -> int:
+    """Run the mock environment workers until shutdown."""
+    simulators = _build_simulators(config)
+    sinks, destination = build_sinks(config, engine, settings)
+    heartbeat = build_service_heartbeat(config, sinks)
+
+    stop_event = threading.Event()
+    install_signal_handlers(stop_event)
+    stage_advancer = StageAdvancer(engine)
+
+    try:
+        stage_advancer.start()
+        for sink in sinks:
+            sink.start()
+        heartbeat.start()
+        threads = start_workers(
+            simulators, sinks, SAMPLE_INTERVAL_SECONDS, stop_event
+        )
+        logger.info(
+            "Simulating environments %s at %d ms intervals via %s",
+            config.environment_ids,
+            round(SAMPLE_INTERVAL_SECONDS * 1000),
+            destination,
+        )
+        wait_for_shutdown(threads, sinks, stop_event)
+    finally:
+        heartbeat.close()
+        stage_advancer.stop()
+        engine.dispose()
+
+    return 0
 
 
 def install_signal_handlers(stop_event: threading.Event) -> None:

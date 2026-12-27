@@ -31,6 +31,23 @@ CircuitPython firmware for the CANgrow Environment node: RP2040 CAN Feather
 4. Leave `NODE_ID = 0` for production. A non-zero `NODE_ID` is a bench override
    only and is never written to NVM.
 
+### Packaged release
+
+From the repo root, build a user-ready zip with pinned libraries and an
+installer:
+
+```bash
+python3 src/nodes/tools/build_release.py
+# output: dist/cangrow-env-v1.zip
+```
+
+The first build downloads the pinned Adafruit CircuitPython bundle into
+`~/.cache/cangrow-firmware/`; later builds reuse it, or pass `--bundle-zip` for
+offline builds. The zip contains `firmware/` (copy into `CIRCUITPY/`), `install.py`,
+and a `manifest.json` with checksums. Run the installer from the extracted
+archive with `python3 install.py` (or `py install.py` on Windows); it preserves
+an existing `config.py` unless `--reset-config` is passed.
+
 The BME688 sits on the STEMMA/QT I2C bus at address `0x77`. CAN chip select,
 reset, standby, and the SPI bus are the Feather's internal wiring; no external
 pins are configured for CAN.
@@ -115,5 +132,6 @@ slots; the node then regenerates its token and asks to be re-adopted.
 
 No hardware has run this firmware. The CAN frame builder/parser and identity
 record were checked on a host; sensors, relays, the MCP2515 link, and the
-provisioning handshake still need a bench test. The farm side has no CAN
-implementation yet, so provisioning can only be exercised with `cansend`.
+provisioning handshake still need a bench test. The farm CAN service can now
+provision and ingest environment nodes, but the full path has not been tested on
+real hardware yet.
