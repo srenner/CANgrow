@@ -7,7 +7,7 @@ import {
   NODE_TYPES,
   nodeStatusMeta,
   nodeTypeLabel,
-  parseCanNodeId,
+  parseNodeId,
   type NodeStatusValue,
   type NodeTypeValue,
 } from '@/util/nodes';
@@ -16,7 +16,7 @@ interface AddNodeDraft {
   name: string;
   hardwareUid: string;
   nodeType: NodeTypeValue;
-  canNodeId: string;
+  nodeId: string;
   status: NodeStatusValue;
 }
 
@@ -29,7 +29,7 @@ const draft = ref<AddNodeDraft>({
   name: '',
   hardwareUid: '',
   nodeType: 'plant',
-  canNodeId: '',
+  nodeId: '',
   status: 'discovered',
 });
 const busy = ref(false);
@@ -41,9 +41,9 @@ async function createNode(): Promise<void> {
     actionError.value = 'Hardware UID is required.';
     return;
   }
-  const canNodeId = parseCanNodeId(draft.value.canNodeId);
-  if (canNodeId.error) {
-    actionError.value = canNodeId.error;
+  const nodeId = parseNodeId(draft.value.nodeId);
+  if (nodeId.error) {
+    actionError.value = nodeId.error;
     return;
   }
 
@@ -55,7 +55,7 @@ async function createNode(): Promise<void> {
         hardware_uid: hardwareUid,
         name: draft.value.name.trim() || null,
         node_type: draft.value.nodeType,
-        can_node_id: canNodeId.value,
+        node_id: nodeId.value,
         status: draft.value.status,
       },
     });
@@ -113,9 +113,9 @@ async function createNode(): Promise<void> {
         </select>
       </label>
       <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-        CAN node ID
+        Node Id
         <input
-          v-model="draft.canNodeId"
+          v-model="draft.nodeId"
           type="number"
           min="0"
           max="65535"

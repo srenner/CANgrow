@@ -58,7 +58,7 @@ def create_node(*, session: Session = Depends(get_session), node: NodeCreate):
         hardware_uid=hardware_uid,
         name=name or None,
         node_type=node.node_type,
-        can_node_id=node.can_node_id,
+        node_id=node.node_id,
         status=node.status,
         last_seen_at=node.last_seen_at,
     )

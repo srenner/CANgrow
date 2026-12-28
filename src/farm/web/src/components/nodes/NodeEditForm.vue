@@ -10,7 +10,7 @@ import {
   normalizeNodeType,
   nodeStatusMeta,
   nodeTypeLabel,
-  parseCanNodeId,
+  parseNodeId,
   type NodeStatusValue,
   type NodeTypeValue,
 } from '@/util/nodes';
@@ -19,7 +19,7 @@ interface EditNodeDraft {
   name: string;
   hardwareUid: string;
   nodeType: NodeTypeValue;
-  canNodeId: string;
+  nodeId: string;
   status: NodeStatusValue;
 }
 
@@ -36,7 +36,7 @@ const draft = ref<EditNodeDraft>({
   name: props.node.name ?? '',
   hardwareUid: props.node.hardware_uid,
   nodeType: normalizeNodeType(props.node.node_type),
-  canNodeId: props.node.can_node_id != null ? String(props.node.can_node_id) : '',
+  nodeId: props.node.node_id != null ? String(props.node.node_id) : '',
   status: normalizeNodeStatus(props.node.status),
 });
 const busy = ref(false);
@@ -48,9 +48,9 @@ async function saveNode(): Promise<void> {
     actionError.value = 'Hardware UID is required.';
     return;
   }
-  const canNodeId = parseCanNodeId(draft.value.canNodeId);
-  if (canNodeId.error) {
-    actionError.value = canNodeId.error;
+  const nodeId = parseNodeId(draft.value.nodeId);
+  if (nodeId.error) {
+    actionError.value = nodeId.error;
     return;
   }
 
@@ -63,7 +63,7 @@ async function saveNode(): Promise<void> {
         hardware_uid: hardwareUid,
         name: draft.value.name.trim() || null,
         node_type: draft.value.nodeType,
-        can_node_id: canNodeId.value,
+        node_id: nodeId.value,
         status: draft.value.status,
       },
     });
@@ -115,9 +115,9 @@ async function saveNode(): Promise<void> {
         </select>
       </label>
       <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">
-        CAN node ID
+        Node Id
         <input
-          v-model="draft.canNodeId"
+          v-model="draft.nodeId"
           type="number"
           min="0"
           max="65535"

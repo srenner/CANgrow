@@ -52,7 +52,7 @@ class CanWorker:
                 stop_event.wait(0.05)
 
     def execute_command(
-        self, command: str, can_node_id: int, arg: int = 0
+        self, command: str, node_id: int, arg: int = 0
     ) -> dict[str, Any]:
         """Send a farm command to a known node; called from the control thread."""
         if not isinstance(command, str):
@@ -63,23 +63,23 @@ class CanWorker:
                 f"unknown command {command!r}; expected one of "
                 f"{', '.join(sorted(COMMAND_CODES))}"
             )
-        if isinstance(can_node_id, bool) or not isinstance(can_node_id, int):
-            raise ValueError("can_node_id must be an integer")
+        if isinstance(node_id, bool) or not isinstance(node_id, int):
+            raise ValueError("node_id must be an integer")
         if isinstance(arg, bool) or not isinstance(arg, int):
             raise ValueError("arg must be an integer")
-        if not 1 <= can_node_id <= 0xFFFF:
-            raise ValueError("can_node_id must be between 1 and 65535")
+        if not 1 <= node_id <= 0xFFFF:
+            raise ValueError("node_id must be between 1 and 65535")
         if not 0 <= arg <= 0xFF:
             raise ValueError("arg must be between 0 and 255")
-        if not self._registry.has_active_node(can_node_id):
-            raise ValueError(f"no active node with CAN ID {can_node_id}")
+        if not self._registry.has_active_node(node_id):
+            raise ValueError(f"no active node with node Id {node_id}")
 
         with self._tx_lock:
             sequence = self._next_sequence()
             can_id = protocol.build_id(
                 protocol.PRIORITY_COMMAND,
                 protocol.CLASS_COMMAND,
-                can_node_id,
+                node_id,
                 code,
             )
             data = protocol.encode_command(arg, sequence)
@@ -90,11 +90,11 @@ class CanWorker:
         logger.info(
             "Sent command %s to CAN node %d (arg=%d, seq=%d)",
             command,
-            can_node_id,
+            node_id,
             arg,
             sequence,
         )
-        return {"command": command, "can_node_id": can_node_id, "seq": sequence}
+        return {"command": command, "node_id": node_id, "seq": sequence}
 
     def _next_sequence(self) -> int:
         self._sequence = (self._sequence + 1) & 0xFF
@@ -134,13 +134,13 @@ class CanWorker:
         )
         if adoption is None:
             return
-        self._send_assign(token, adoption.can_node_id)
+        self._send_assign(token, adoption.node_id)
 
-    def _handle_telemetry(self, can_node_id: int, data: bytes) -> None:
+    def _handle_telemetry(self, node_id: int, data: bytes) -> None:
         decoded = protocol.decode_telemetry(data)
         if decoded is None:
             return
-        self._router.route_environment_telemetry(can_node_id, decoded)
+        self._router.route_environment_telemetry(node_id, decoded)
 
     def _send_assign(self, token: bytes, assigned_id: int) -> None:
         can_id = protocol.build_id(
@@ -154,6 +154,6 @@ class CanWorker:
             sent = self._transport.send(can_id, payload)
         if not sent:
             logger.warning(
-                "Failed to send ASSIGN for CAN ID %d; node will retry HELLO",
+                "Failed to send ASSIGN for node Id %d; node will retry HELLO",
                 assigned_id,
             )

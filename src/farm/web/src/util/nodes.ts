@@ -79,14 +79,14 @@ export function nodeTypeLabel(type: string): string {
   return type;
 }
 
-export function parseCanNodeId(raw: string): { value: number | null; error: string | null } {
+export function parseNodeId(raw: string): { value: number | null; error: string | null } {
   const text = raw.trim();
   if (!text) return { value: null, error: null };
   const parsed = Number(text);
   if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
     return {
       value: null,
-      error: 'CAN node ID must be a whole number from 0 to 65535.',
+      error: 'Node Id must be a whole number from 0 to 65535.',
     };
   }
   return { value: parsed, error: null };

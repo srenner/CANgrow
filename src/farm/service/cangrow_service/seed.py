@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 class NodeSeed:
     hardware_uid: str
     node_type: str
-    can_node_id: int
+    node_id: int
     status: str = "discovered"
 
 
@@ -83,54 +83,54 @@ SEED_NODES: tuple[NodeSeed, ...] = (
     NodeSeed(
         hardware_uid="cangrow-env-0001",
         node_type="environment",
-        can_node_id=1,
+        node_id=1,
         status="assigned",
     ),
     NodeSeed(
         hardware_uid="cangrow-plant-0001",
         node_type="plant",
-        can_node_id=2,
+        node_id=2,
         status="assigned",
     ),
     NodeSeed(
         hardware_uid="cangrow-plant-0002",
         node_type="plant",
-        can_node_id=3,
+        node_id=3,
     ),
     NodeSeed(
         hardware_uid="cangrow-plant-0003",
         node_type="plant",
-        can_node_id=4,
+        node_id=4,
     ),
     NodeSeed(
         hardware_uid="cangrow-plant-0004",
         node_type="plant",
-        can_node_id=5,
+        node_id=5,
     ),
     NodeSeed(
         hardware_uid="cangrow-plant-0005",
         node_type="plant",
-        can_node_id=6,
+        node_id=6,
     ),
     NodeSeed(
         hardware_uid="cangrow-plant-0006",
         node_type="plant",
-        can_node_id=7,
+        node_id=7,
     ),
     NodeSeed(
         hardware_uid="cangrow-plant-0007",
         node_type="plant",
-        can_node_id=8,
+        node_id=8,
     ),
     NodeSeed(
         hardware_uid="cangrow-env-0002",
         node_type="environment",
-        can_node_id=9,
+        node_id=9,
     ),
     NodeSeed(
         hardware_uid="cangrow-env-0003",
         node_type="environment",
-        can_node_id=10,
+        node_id=10,
     ),
 )
 
@@ -233,7 +233,7 @@ def _seed_nodes(session: Session) -> tuple[dict[str, Node], int]:
             existing = Node(
                 hardware_uid=seed.hardware_uid,
                 node_type=seed.node_type,
-                can_node_id=seed.can_node_id,
+                node_id=seed.node_id,
                 status=seed.status,
             )
             session.add(existing)
