@@ -33,6 +33,7 @@ export function useDashboardData() {
   const environmentError = ref<string | null>(null);
   const actionBusy = ref(false);
   const actionError = ref<string | null>(null);
+  const dataLoaded = ref(false);
 
   const {
     snapshots,
@@ -95,6 +96,7 @@ export function useDashboardData() {
       cropTypes.value = cropTypesResult.data ?? [];
       plants.value = plantsResult.data ?? [];
       await Promise.all([loadCropStageHistories(), loadEnvironmentSchedules()]);
+      dataLoaded.value = true;
     } catch (err) {
       environmentError.value = apiErrorMessage(err, 'Unable to load environments.');
     }
@@ -188,6 +190,7 @@ export function useDashboardData() {
     liveError,
     actionBusy,
     actionError,
+    dataLoaded,
     placePlant,
     createEnvironment,
   };

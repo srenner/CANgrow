@@ -22,9 +22,11 @@
     crops?: CropPublic[];
     plants?: PlantPublic[];
     schedule?: EnvironmentStageSchedulePublic | null;
+    embedded?: boolean;
   }>(), {
     crops: () => [],
     plants: () => [],
+    embedded: false,
   });
   const router = useRouter();
 
@@ -71,9 +73,15 @@
 
 <template>
   <article
-    class="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700 sm:flex-row sm:items-center"
+    :class="[
+      'flex flex-col gap-4 sm:flex-row sm:items-center',
+      embedded
+        ? ''
+        : 'rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700',
+    ]"
   >
     <button
+      v-if="!embedded"
       type="button"
       :aria-label="`View details for ${env.name}`"
       class="inline-flex size-24 shrink-0 cursor-pointer items-center justify-center rounded-md bg-gradient-to-br from-emerald-50 to-lime-100 text-emerald-700 ring-1 ring-emerald-200/70 ring-inset transition hover:from-emerald-100 hover:to-lime-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:from-emerald-950/60 dark:to-lime-900/30 dark:text-emerald-300 dark:ring-emerald-900/60 dark:hover:from-emerald-900/70 dark:hover:to-lime-900/50 dark:focus-visible:ring-offset-gray-900 sm:size-20"
@@ -84,7 +92,7 @@
 
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <h2 v-if="!embedded" class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">
           {{ env.name }}
         </h2>
       </div>
@@ -143,7 +151,7 @@
         />
       </div>
 
-      <dl class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm">
+      <dl v-if="!embedded" class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm">
         <div class="flex items-center self-center">
           <CanNodeIcon :status="nodeStatus" :last-seen-at="props.node?.last_seen_at" size="sm" />
         </div>

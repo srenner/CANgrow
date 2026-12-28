@@ -4,6 +4,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+import dashboard_live
 from database import get_session
 from shared import (
     Crop,
@@ -41,6 +42,12 @@ router = APIRouter(
     prefix="/crop",
     tags=["crop"]
 )
+
+
+def _notify_crop_change() -> None:
+    dashboard_live.notify_topics_changed(
+        {"crops", "plants", "environments"}, all_schedules=True
+    )
 
 
 def _get_crop(session: Session, crop_id: int) -> Crop:
@@ -209,6 +216,7 @@ def create_crop(*, session: Session = Depends(get_session), crop: CropCreate):
         db_crop.crop_type_id,
         initial_stage.id if initial_stage else None,
     )
+    _notify_crop_change()
     return db_crop
 
 
@@ -280,6 +288,7 @@ def update_crop(
     logger.info(
         "Updated crop %s (environment %s)", db_crop.id, db_crop.environment_id
     )
+    _notify_crop_change()
     return db_crop
 
 
@@ -316,6 +325,7 @@ def delete_crop(
         len(plants),
         deletePlants,
     )
+    _notify_crop_change()
     return db_crop
 
 
@@ -393,6 +403,7 @@ def assign_plants_to_crop(
     logger.info(
         "Assigned %d plants to crop %s (%d moved)", len(plants), db_crop.id, len(moved)
     )
+    dashboard_live.notify_topics_changed({"plants"})
     return CropPlantAssignmentResult(
         assigned=[PlantPublic.model_validate(plant, from_attributes=True) for plant in plants],
         moved=moved,
@@ -426,6 +437,7 @@ def remove_plant_from_crop(
     session.commit()
     session.refresh(plant)
     logger.info("Removed plant %s from crop %s", plantId, id)
+    dashboard_live.notify_topics_changed({"plants"})
     return plant
 
 
@@ -472,6 +484,7 @@ def move_crop_stage(
     session.commit()
     session.refresh(entry)
     logger.info("Moved crop %s to stage %s (%s)", id, stage.id, move.reason)
+    dashboard_live.notify_topics_changed(all_schedules=True)
     return _history_public(session, entry)
 
 
@@ -510,4 +523,5 @@ def delay_crop_stage(
     session.commit()
     session.refresh(entry)
     logger.info("Delayed crop %s stage %s by %d day(s)", id, stage.id, delay.days)
+    dashboard_live.notify_topics_changed(all_schedules=True)
     return _history_public(session, entry)

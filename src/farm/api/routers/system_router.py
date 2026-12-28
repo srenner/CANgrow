@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 
+import dashboard_live
 from shared.models.system_defaults import SystemDefaultsPublic
 from shared.models.system_status import ServiceHeartbeat, SystemStatusPublic
 from shared.models.system_time import SystemTimePublic
@@ -95,6 +96,7 @@ def post_system_heartbeat(heartbeat: ServiceHeartbeat) -> SystemStatusPublic:
     with _heartbeat_lock:
         _last_heartbeat = heartbeat
         _last_heartbeat_at_ms = int(time.time() * 1000)
+    dashboard_live.notify_topics_changed({"system-status"})
     return _current_status()
 
 

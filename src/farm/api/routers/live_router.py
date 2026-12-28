@@ -1,12 +1,14 @@
 import asyncio
 import logging
+import time
 from collections import deque
 from typing import List
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
+import dashboard_live
 from database import get_session  # noqa: F401  shared session dependency for future persistence
 from shared.live_cache import LiveCache
-from shared.models.can_frame import CanFrameMessage
+from shared.models.can_frame import CanBusSummary, CanFrameMessage
 from shared.models.environment_history import (
     EnvironmentHistory,
     EnvironmentHistoryCreate,
@@ -28,7 +30,11 @@ ws_connections: dict[int, set[WebSocket]] = {}
 _environment_broadcast_locks: dict[int, asyncio.Lock] = {}
 
 CAN_FRAME_BUFFER_SIZE = 400
+CAN_RATE_WINDOW_SECONDS = 5.0
+CAN_RATE_SAMPLE_LIMIT = 5000
 can_frame_buffer: deque[CanFrameMessage] = deque(maxlen=CAN_FRAME_BUFFER_SIZE)
+can_frame_arrivals: deque[float] = deque(maxlen=CAN_RATE_SAMPLE_LIMIT)
+_last_can_frame_at: float | None = None
 ws_can_connections: set[WebSocket] = set()
 _can_broadcast_lock = asyncio.Lock()
 
@@ -122,6 +128,7 @@ async def _ingest_entry(validated_environment_history: EnvironmentHistory) -> No
                 if not connections:
                     ws_connections.pop(environment_id, None)
                     _environment_broadcast_locks.pop(environment_id, None)
+        await dashboard_live.publish_snapshots()
 
 
 @router.post("/environment-history", response_model=int, operation_id="createLiveEnvironmentHistory")
@@ -132,9 +139,13 @@ async def post_live_environment_history(*, environment_history: EnvironmentHisto
 
 @router.post("/can-frames", response_model=int, operation_id="postLiveCanFrames")
 async def post_live_can_frames(*, frames: List[CanFrameMessage]) -> int:
+    global _last_can_frame_at
     if not frames:
         return len(can_frame_buffer)
     can_frame_buffer.extend(frames)
+    now = time.monotonic()
+    can_frame_arrivals.extend([now] * len(frames))
+    _last_can_frame_at = now
     payload = [frame.model_dump() for frame in frames]
     async with _can_broadcast_lock:
         stale: list[WebSocket] = []
@@ -146,7 +157,41 @@ async def post_live_can_frames(*, frames: List[CanFrameMessage]) -> int:
         for connection in stale:
             ws_can_connections.discard(connection)
             logger.info("Dropped CAN bus socket (%d open)", len(ws_can_connections))
+    await dashboard_live.publish_can_frames(payload)
     return len(can_frame_buffer)
+
+
+def get_can_bus_summary() -> CanBusSummary:
+    now = time.monotonic()
+    cutoff = now - CAN_RATE_WINDOW_SECONDS
+    while can_frame_arrivals and can_frame_arrivals[0] < cutoff:
+        can_frame_arrivals.popleft()
+    last_frame = can_frame_buffer[-1] if can_frame_buffer else None
+    last_frame_age_ms = (
+        max(0, int((now - _last_can_frame_at) * 1000))
+        if _last_can_frame_at is not None
+        else None
+    )
+    return CanBusSummary(
+        buffered_frames=len(can_frame_buffer),
+        frames_per_second=round(len(can_frame_arrivals) / CAN_RATE_WINDOW_SECONDS, 1),
+        last_frame=last_frame,
+        last_frame_age_ms=last_frame_age_ms,
+    )
+
+
+@router.get(
+    "/can-bus/summary",
+    response_model=CanBusSummary,
+    operation_id="getLiveCanBusSummary",
+)
+async def get_live_can_bus_summary() -> CanBusSummary:
+    return get_can_bus_summary()
+
+
+@router.websocket("/ws/dashboard")
+async def dashboard_ws(websocket: WebSocket):
+    await dashboard_live.handle_dashboard_ws(websocket)
 
 
 @router.websocket("/ws/can-bus")

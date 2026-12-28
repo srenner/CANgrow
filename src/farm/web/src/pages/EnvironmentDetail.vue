@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import { useRoute } from 'vue-router';
-    import { ref, shallowRef, onMounted, onBeforeUnmount, computed } from 'vue'
+    import { ref, shallowRef, onMounted, onBeforeUnmount, computed, nextTick } from 'vue'
+    import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
     import type { CropPublic, EnvironmentHistoryPublic, EnvironmentPublic, EnvironmentStageSchedulePublic, ActiveTargets, NodePublic } from '@/api/types.gen';
     import {    Crop as CropService,
                 Environment as EnvironmentService,
@@ -33,6 +34,11 @@
     const assignmentOpen = ref(false);
     const assigningPrimaryCrop = ref(false);
     const primaryCropError = ref<string | null>(null);
+    const editingName = ref(false);
+    const nameInput = ref('');
+    const savingName = ref(false);
+    const renameError = ref<string | null>(null);
+    const nameInputEl = ref<HTMLInputElement | null>(null);
     const activeTargets = ref<ActiveTargets | null>(null);
     const activeSchedule = ref<EnvironmentStageSchedulePublic | null>(null);
 
@@ -277,6 +283,45 @@
         primaryCropError.value = null;
     }
 
+    function startRename() {
+        if (!environment.value) return;
+        nameInput.value = environment.value.name;
+        renameError.value = null;
+        editingName.value = true;
+        void nextTick(() => {
+            nameInputEl.value?.focus();
+            nameInputEl.value?.select();
+        });
+    }
+
+    function cancelRename() {
+        editingName.value = false;
+        renameError.value = null;
+    }
+
+    async function saveRename() {
+        if (!environment.value || savingName.value) return;
+        const defaultName = node.value?.name || node.value?.hardware_uid || environment.value.name;
+        const name = nameInput.value.trim() || defaultName;
+        savingName.value = true;
+        renameError.value = null;
+        try {
+            const { data, error: requestError } = await EnvironmentService.updateEnvironment({
+                path: { id: environment.value.id },
+                body: { name },
+            });
+            if (requestError) throw requestError;
+            environment.value = data ?? { ...environment.value, name };
+            editingName.value = false;
+        }
+        catch (err) {
+            renameError.value = apiErrorMessage(err, 'Unable to rename the environment.');
+        }
+        finally {
+            savingName.value = false;
+        }
+    }
+
     const nodeStatus = computed(() => {
         if (environment.value?.node_id == null) return null;
         return node.value?.status;
@@ -353,7 +398,53 @@
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h1 class="flex min-w-0 flex-wrap items-center gap-x-2">
                 <CanNodeIcon :status="nodeStatus" :last-seen-at="node?.last_seen_at" />
-                <span class="text-xl font-semibold">{{ environment?.name }}</span>
+                <form
+                    v-if="editingName"
+                    class="flex min-w-0 items-center gap-1"
+                    @submit.prevent="saveRename"
+                >
+                    <input
+                        ref="nameInputEl"
+                        v-model="nameInput"
+                        type="text"
+                        aria-label="Environment name"
+                        :disabled="savingName"
+                        class="min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1 text-base font-semibold text-gray-900 focus:border-emerald-500 focus:outline-none disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                        @keydown.esc.prevent="cancelRename"
+                    />
+                    <button
+                        type="submit"
+                        class="btn btn-ghost btn-xs btn-square text-emerald-700 dark:text-emerald-400"
+                        title="Save name"
+                        aria-label="Save name"
+                        :disabled="savingName"
+                    >
+                        <CheckIcon class="size-4" />
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square text-gray-600 dark:text-gray-300"
+                        title="Cancel rename"
+                        aria-label="Cancel rename"
+                        :disabled="savingName"
+                        @click="cancelRename"
+                    >
+                        <XMarkIcon class="size-4" />
+                    </button>
+                </form>
+                <template v-else>
+                    <span class="text-xl font-semibold">{{ environment?.name }}</span>
+                    <button
+                        v-if="environment"
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square text-gray-500 dark:text-gray-400"
+                        title="Rename environment"
+                        aria-label="Rename environment"
+                        @click="startRename"
+                    >
+                        <PencilIcon class="size-4" />
+                    </button>
+                </template>
                 <span v-if="environment?.descr" class="text-sm font-normal text-gray-500 dark:text-gray-400">
                     — {{ environment.descr }}
                 </span>
@@ -369,6 +460,7 @@
                 </button>
             </div>
         </div>
+        <p v-if="renameError" class="text-sm text-red-700 dark:text-red-300">{{ renameError }}</p>
         <div v-if="loading">Loading...</div>
         <div v-else-if="error">{{ error }}</div>
         <div v-else class="space-y-4">

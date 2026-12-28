@@ -26,11 +26,17 @@ from shared import (
 from shared.crop_stages import ordered_stages, stage_active_targets, stage_bands
 from shared.schedule import validate_bands
 
+import dashboard_live
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
     tags=["crop-type"],
 )
+
+
+def _notify_schedule_change() -> None:
+    dashboard_live.notify_topics_changed(all_schedules=True)
 
 
 def _get_type(session: Session, type_id: int) -> CropType:
@@ -129,6 +135,7 @@ def create_crop_type(*, session: Session = Depends(get_session), crop_type: Crop
     session.commit()
     session.refresh(db_type)
     logger.info("Created crop type %s", db_type.id)
+    _notify_schedule_change()
     return db_type
 
 
@@ -149,6 +156,7 @@ def update_crop_type(
     session.add(db_type)
     session.commit()
     session.refresh(db_type)
+    _notify_schedule_change()
     return db_type
 
 
@@ -174,6 +182,7 @@ def delete_crop_type(*, session: Session = Depends(get_session), id: int):
     session.commit()
     session.refresh(db_type)
     logger.info("Deleted crop type %s", db_type.id)
+    _notify_schedule_change()
     return db_type
 
 
@@ -225,6 +234,7 @@ def create_crop_stage(
     session.commit()
     session.refresh(db_stage)
     logger.info("Created stage %s in crop type %s", db_stage.id, id)
+    _notify_schedule_change()
     return _stage_public(db_stage)
 
 
@@ -256,6 +266,7 @@ def update_crop_stage(
     session.add(db_stage)
     session.commit()
     session.refresh(db_stage)
+    _notify_schedule_change()
     return _stage_public(db_stage)
 
 
@@ -276,6 +287,7 @@ def delete_crop_stage(*, session: Session = Depends(get_session), id: int):
     session.add(db_stage)
     session.commit()
     session.refresh(db_stage)
+    _notify_schedule_change()
     return _stage_public(db_stage)
 
 
@@ -334,4 +346,5 @@ def update_crop_stage_schedule(
     session.commit()
     session.refresh(stage)
     logger.info("Replaced schedule for stage %s with %d bands", id, len(candidate_bands))
+    _notify_schedule_change()
     return _to_schedule(session, stage)

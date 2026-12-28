@@ -13,3 +13,10 @@ class CanFrameMessage(SQLModel):
     can_id: int
     data: str  # uppercase hex bytes without separators
     label: str
+
+
+class CanBusSummary(SQLModel):
+    buffered_frames: int
+    frames_per_second: float
+    last_frame: CanFrameMessage | None = None
+    last_frame_age_ms: int | None = None
