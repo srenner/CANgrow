@@ -15,7 +15,7 @@ The `Environment` is the room or tent your plants grow in. Each Environment is c
 
 ## Plants
 
-The `Plant` nodes live alongside your real life plants. Each `Plant` is coupled with a CAN bus enabled microcontroller. The microcontroller monitors soil moisture and temperature. It can activate relays that control water flow, and measure the water usage.
+The `Plant` nodes live alongside your real life plants. Each `Plant` is coupled with a CAN bus enabled microcontroller. The microcontroller monitors soil moisture and temperature. It can control a 12v water valve and measure the water usage.
 
 ---
 

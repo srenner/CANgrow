@@ -1,13 +1,28 @@
-## Partial hardware list
+# Partial hardware list
 
-- Raspberry Pi - [Raspberry Pi 5 - 2 GB RAM](https://www.adafruit.com/product/6007)
-- CAN Bus board - [PiCAN3 CAN Bus Board for Raspberry Pi 4 with 3A SMPS And RTC](https://copperhilltech.com/pican3-can-bus-board-for-raspberry-pi-4-with-3a-smps-and-rtc/)
+## Farm node
 
-- Microcontroller - [Adafruit RP2040 CAN Bus Feather with MCP2515 CAN Controller - STEMMA QT](https://www.adafruit.com/product/5724)
-- Environment sensor - [Adafruit BME688 - Temperature, Humidity, Pressure and Gas Sensor - STEMMA QT](https://www.adafruit.com/product/5046)
-- Soil sensor - [Adafruit STEMMA Soil Sensor - I2C Capacitive Moisture Sensor - JST PH 2mm](https://www.adafruit.com/product/4026)
-- Water valve - [Brass Liquid Solenoid Valve - 12V - 1/2 Inch G / BSP Thread](https://www.adafruit.com/product/996)
-- Water flow sensor - [Liquid Flow Meter - Plastic 1/2" NPS Threaded](https://www.adafruit.com/product/828)
+- [Raspberry Pi 5 - 2 GB RAM](https://www.adafruit.com/product/6007)
+- [PiCAN3 CAN Bus Board for Raspberry Pi 4 with 3A SMPS And RTC](https://copperhilltech.com/pican3-can-bus-board-for-raspberry-pi-4-with-3a-smps-and-rtc/)
+
+## Environment node
+
+- [Adafruit RP2040 CAN Bus Feather with MCP2515 CAN Controller - STEMMA QT](https://www.adafruit.com/product/5724)
+- [Adafruit BME688 - Temperature, Humidity, Pressure and Gas Sensor - STEMMA QT](https://www.adafruit.com/product/5046)
+
+## Plant node
+
+- [Adafruit RP2040 CAN Bus Feather with MCP2515 CAN Controller - STEMMA QT](https://www.adafruit.com/product/5724)
+- [Adafruit STEMMA Soil Sensor - I2C Capacitive Moisture Sensor - JST PH 2mm](https://www.adafruit.com/product/4026)
+- [Adafruit 5648 MOSFET Driver](https://www.adafruit.com/product/5648)
+- [ZAOJIAO CWX-15N motorized ball valve, 1/2" 12 V, normally closed, 2-wire auto-return (CR04)](https://www.amazon.com/dp/B07SK7FX4K)
+- [Liquid Flow Meter - Plastic 1/2" NPS Threaded](https://www.adafruit.com/product/828)
+
+## Power and bus
+
+- Cat5e keystone jacks
+- 120 ohm RJ45 terminator plug
+- GX16-5 panel socket for each Plant node that uses water.
 
 ## Raspberry Pi / PiCAN Pinout (DRAFT)
 
