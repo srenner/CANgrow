@@ -1,80 +1,31 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { CanBusSummary, SystemStatusPublic } from '@/api/types.gen';
-import { Live as LiveService } from '@/api/sdk.gen';
-import { apiErrorMessage } from '@/util/apiError';
+import { computed, ref, watch } from 'vue';
+import {
+  useDashboardLive,
+  type DashboardTopic,
+} from '@/composables/useDashboardLive';
 import { canBusUnavailableMessage } from '@/util/canBus';
 
 defineOptions({ name: 'CanBusStatus' });
 
-const props = defineProps<{
-  serviceStatus?: SystemStatusPublic | null;
-  serviceStatusError?: string | null;
-}>();
+const topics = ref<DashboardTopic[]>(['system-status']);
+const { systemStatus, canSummary: summary, errors } = useDashboardLive(topics);
 
-const SUMMARY_POLL_INTERVAL_MS = 3000;
-
-const summary = ref<CanBusSummary | null>(null);
-const error = ref<string | null>(null);
+const serviceStatusError = computed(() => errors.value['system-status'] ?? null);
 const unavailableMessage = computed(() =>
-  canBusUnavailableMessage(props.serviceStatus, props.serviceStatusError),
+  canBusUnavailableMessage(systemStatus.value, serviceStatusError.value),
 );
 
-let timer: number | null = null;
-let inFlight = false;
+watch(
+  unavailableMessage,
+  (message) => {
+    topics.value =
+      message === null ? ['system-status', 'can-summary'] : ['system-status'];
+  },
+  { immediate: true },
+);
 
-async function refresh(): Promise<void> {
-  if (inFlight || unavailableMessage.value !== null) return;
-  inFlight = true;
-  try {
-    const { data, error: requestError } = await LiveService.getLiveCanBusSummary();
-    if (requestError) throw requestError;
-    summary.value = data ?? null;
-    error.value = null;
-  } catch (err) {
-    error.value = apiErrorMessage(err, 'CAN bus summary unavailable');
-  } finally {
-    inFlight = false;
-  }
-}
-
-function stop(): void {
-  if (timer !== null) {
-    window.clearInterval(timer);
-    timer = null;
-  }
-}
-
-function start(): void {
-  if (timer !== null || unavailableMessage.value !== null || document.hidden) return;
-  void refresh();
-  timer = window.setInterval(() => {
-    void refresh();
-  }, SUMMARY_POLL_INTERVAL_MS);
-}
-
-function handleVisibilityChange(): void {
-  if (document.hidden) stop();
-  else start();
-}
-
-watch(unavailableMessage, (message) => {
-  if (message !== null) {
-    stop();
-  } else {
-    start();
-  }
-});
-
-onMounted(() => {
-  document.addEventListener('visibilitychange', handleVisibilityChange);
-  start();
-});
-
-onBeforeUnmount(() => {
-  document.removeEventListener('visibilitychange', handleVisibilityChange);
-  stop();
-});
+const summaryError = computed(() => errors.value['can-summary'] ?? null);
 
 const ageLabel = computed(() => {
   const age = summary.value?.last_frame_age_ms;
@@ -98,6 +49,6 @@ const ageLabel = computed(() => {
     <span v-if="summary" class="whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-400">
       {{ summary.frames_per_second.toFixed(1) }} frames/s
     </span>
-    <span v-if="error" class="text-amber-700 dark:text-amber-400">{{ error }}</span>
+    <span v-if="summaryError" class="text-amber-700 dark:text-amber-400">{{ summaryError }}</span>
   </div>
 </template>

@@ -6,6 +6,7 @@ export type WidgetNonDismissedState = Exclude<WidgetState, 'dismissed'>;
 export interface DashboardLayoutData {
   order: string[];
   states: Record<string, WidgetState>;
+  restoreStates: Record<string, WidgetNonDismissedState>;
 }
 
 export const DASHBOARD_LAYOUT_STORAGE_KEY = 'cangrow.dashboard.v1';
@@ -14,8 +15,12 @@ function isWidgetState(value: unknown): value is WidgetState {
   return value === 'dismissed' || value === 'status' || value === 'full';
 }
 
+function isNonDismissedState(value: unknown): value is WidgetNonDismissedState {
+  return value === 'status' || value === 'full';
+}
+
 function emptyLayout(): DashboardLayoutData {
-  return { order: [], states: {} };
+  return { order: [], states: {}, restoreStates: {} };
 }
 
 function loadLayout(): DashboardLayoutData {
@@ -34,7 +39,20 @@ function loadLayout(): DashboardLayoutData {
         if (isWidgetState(value)) states[id] = value;
       }
     }
-    return { order, states };
+    const restoreStates: Record<string, WidgetNonDismissedState> = {};
+    if (typeof record.restoreStates === 'object' && record.restoreStates !== null) {
+      for (const [id, value] of Object.entries(
+        record.restoreStates as Record<string, unknown>,
+      )) {
+        if (isNonDismissedState(value)) restoreStates[id] = value;
+      }
+    }
+    for (const [id, value] of Object.entries(states)) {
+      if (isNonDismissedState(value) && restoreStates[id] === undefined) {
+        restoreStates[id] = value;
+      }
+    }
+    return { order, states, restoreStates };
   } catch {
     return emptyLayout();
   }
@@ -42,7 +60,6 @@ function loadLayout(): DashboardLayoutData {
 
 export function useDashboardLayout() {
   const layout = ref<DashboardLayoutData>(loadLayout());
-  const lastNonDismissed = new Map<string, WidgetNonDismissedState>();
 
   function persist(): void {
     try {
@@ -58,22 +75,21 @@ export function useDashboardLayout() {
 
   function setState(id: string, state: WidgetState): void {
     layout.value.states[id] = state;
+    if (state !== 'dismissed') layout.value.restoreStates[id] = state;
     persist();
   }
 
   function dismiss(id: string, defaultState: WidgetState): void {
     const current = stateFor(id, defaultState);
-    if (current !== 'dismissed') lastNonDismissed.set(id, current);
+    if (current !== 'dismissed') layout.value.restoreStates[id] = current;
     setState(id, 'dismissed');
   }
 
   function restore(id: string, defaultState: WidgetState): void {
-    const previous = lastNonDismissed.get(id);
-    if (previous) {
-      setState(id, previous);
-      return;
-    }
-    setState(id, defaultState === 'dismissed' ? 'status' : defaultState);
+    const previous =
+      layout.value.restoreStates[id] ??
+      (defaultState === 'dismissed' ? 'status' : defaultState);
+    setState(id, previous);
   }
 
   function orderedIds(defaultOrder: string[]): string[] {
@@ -111,6 +127,12 @@ export function useDashboardLayout() {
     for (const id of Object.keys(layout.value.states)) {
       if (!available.has(id)) {
         delete layout.value.states[id];
+        changed = true;
+      }
+    }
+    for (const id of Object.keys(layout.value.restoreStates)) {
+      if (!available.has(id)) {
+        delete layout.value.restoreStates[id];
         changed = true;
       }
     }

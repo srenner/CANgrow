@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import type { EnvironmentPublic } from '@/api/types.gen';
 import ControlCenter from '@/components/control-center/ControlCenter.vue';
 import CanBusTerminal from '@/components/control-center/CanBusTerminal.vue';
-import EnvironmentCard from '@/components/EnvironmentCard.vue';
-import NodeDiagram from '@/components/dashboard/NodeDiagram.vue';
+import NodeMapFullView from '@/components/dashboard/widgets/NodeMapFullView.vue';
+import EnvironmentFullView from '@/components/dashboard/widgets/EnvironmentFullView.vue';
 import CanBusStatus from '@/components/dashboard/widgets/CanBusStatus.vue';
 import EnvironmentStatus from '@/components/dashboard/widgets/EnvironmentStatus.vue';
 import NodeMapStatus from '@/components/dashboard/widgets/NodeMapStatus.vue';
@@ -15,34 +14,47 @@ import {
   environmentWidget,
   type DashboardWidget,
 } from '@/components/dashboard/widgets/registry';
-import { useDashboardData } from '@/composables/useDashboardData';
+import { useDashboardInventory } from '@/composables/useDashboardLive';
 import {
   useDashboardLayout,
   type WidgetState,
 } from '@/composables/useDashboardLayout';
-import { useServiceStatus } from '@/composables/useServiceStatus';
+import { buildEnvironmentContents } from '@/util/environmentContents';
 
 defineOptions({ name: 'Dashboard' });
 
-const { status: serviceStatus, error: serviceStatusError } = useServiceStatus();
-
 const {
   environments,
-  crops,
   plants,
-  snapshots,
-  nodes,
-  environmentContents,
-  environmentSchedules,
-  activeEnvironments,
-  environmentError,
-  liveError,
-  actionBusy,
-  actionError,
-  dataLoaded,
-  placePlant,
-  createEnvironment,
-} = useDashboardData();
+  crops,
+  loaded: dataLoaded,
+  errors,
+  dataRateBytesPerSecond,
+} = useDashboardInventory();
+
+function formatDataRate(bytesPerSecond: number): string {
+  if (bytesPerSecond <= 0) return '0 B/s';
+  if (bytesPerSecond < 1024) return `${Math.round(bytesPerSecond)} B/s`;
+  if (bytesPerSecond < 1024 * 1024) return `${(bytesPerSecond / 1024).toFixed(1)} KB/s`;
+  return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`;
+}
+
+const formattedDataRate = computed(() => formatDataRate(dataRateBytesPerSecond.value));
+
+const inventoryError = computed(
+  () => errors.value.environments ?? errors.value.plants ?? errors.value.crops ?? null,
+);
+
+const activeEnvironments = computed(() => {
+  const contents = buildEnvironmentContents(
+    environments.value ?? [],
+    crops.value ?? [],
+    plants.value ?? [],
+  );
+  return (environments.value ?? []).filter(
+    (env) => env.is_active && (contents.get(env.id)?.plants.length ?? 0) > 0,
+  );
+});
 
 const {
   stateFor,
@@ -79,21 +91,6 @@ watch(
 
 function widgetState(widget: DashboardWidget): WidgetState {
   return stateFor(widget.id, widget.defaultState);
-}
-
-function nodeFor(env: EnvironmentPublic) {
-  if (env.node_id == null) return null;
-  return nodes.value.find((node) => node.id === env.node_id) ?? null;
-}
-
-function contentsFor(env: EnvironmentPublic) {
-  return environmentContents.value.get(env.id);
-}
-
-function cropLabel(env: EnvironmentPublic): string | undefined {
-  if (env.primary_crop_id == null) return undefined;
-  const crop = crops.value.find((item) => item.id === env.primary_crop_id);
-  return crop?.name ?? `Crop ${env.primary_crop_id}`;
 }
 
 const draggingId = ref<string | null>(null);
@@ -160,11 +157,16 @@ function onDrop(event: DragEvent, targetId: string): void {
 
 <template>
   <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
-    <p v-if="environmentError" class="text-xs text-red-700 dark:text-red-300">
-      {{ environmentError }}
-    </p>
-    <p v-if="liveError" class="text-xs text-amber-700 dark:text-amber-400">
-      {{ liveError }}
+    <div class="flex items-center justify-end">
+      <span
+        class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-gray-500 shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
+        title="Dashboard data received over the last second"
+      >
+        Dashboard data {{ formattedDataRate }}
+      </span>
+    </div>
+    <p v-if="inventoryError" class="text-xs text-red-700 dark:text-red-300">
+      {{ inventoryError }}
     </p>
 
     <ControlCenter>
@@ -189,52 +191,20 @@ function onDrop(event: DragEvent, targetId: string): void {
         <template #status>
           <EnvironmentStatus
             v-if="widget.kind === 'environment'"
-            :snapshot="snapshots.get(widget.environment.id)"
-            :node="nodeFor(widget.environment)"
-            :plant-count="contentsFor(widget.environment)?.plants.length ?? 0"
+            :environment="widget.environment"
           />
           <NodeMapStatus
             v-else-if="widget.kind === 'node-map'"
-            :nodes="nodes"
-            :service-status="serviceStatus"
-            :service-status-error="serviceStatusError"
           />
-          <CanBusStatus
-            v-else
-            :service-status="serviceStatus"
-            :service-status-error="serviceStatusError"
-          />
+          <CanBusStatus v-else />
         </template>
 
-        <EnvironmentCard
+        <EnvironmentFullView
           v-if="widget.kind === 'environment'"
-          embedded
-          :env="widget.environment"
-          :snapshot="snapshots.get(widget.environment.id)"
-          :crop-label="cropLabel(widget.environment)"
-          :node="nodeFor(widget.environment)"
-          :crops="contentsFor(widget.environment)?.crops ?? []"
-          :plants="contentsFor(widget.environment)?.plants ?? []"
-          :schedule="environmentSchedules.get(widget.environment.id) ?? null"
+          :environment="widget.environment"
         />
-        <NodeDiagram
-          v-else-if="widget.kind === 'node-map'"
-          :nodes="nodes"
-          :environments="environments"
-          :plants="plants"
-          :environment-contents="environmentContents"
-          :service-status="serviceStatus"
-          :service-status-error="serviceStatusError"
-          :busy="actionBusy"
-          :action-error="actionError"
-          @place-plant="placePlant"
-          @create-environment="createEnvironment"
-        />
-        <CanBusTerminal
-          v-else
-          :service-status="serviceStatus"
-          :service-status-error="serviceStatusError"
-        />
+        <NodeMapFullView v-else-if="widget.kind === 'node-map'" />
+        <CanBusTerminal v-else />
       </WidgetShell>
     </ControlCenter>
   </div>

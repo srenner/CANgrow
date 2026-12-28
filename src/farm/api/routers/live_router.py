@@ -5,6 +5,7 @@ from collections import deque
 from typing import List
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
+import dashboard_live
 from database import get_session  # noqa: F401  shared session dependency for future persistence
 from shared.live_cache import LiveCache
 from shared.models.can_frame import CanBusSummary, CanFrameMessage
@@ -127,6 +128,7 @@ async def _ingest_entry(validated_environment_history: EnvironmentHistory) -> No
                 if not connections:
                     ws_connections.pop(environment_id, None)
                     _environment_broadcast_locks.pop(environment_id, None)
+        await dashboard_live.publish_snapshots()
 
 
 @router.post("/environment-history", response_model=int, operation_id="createLiveEnvironmentHistory")
@@ -155,15 +157,11 @@ async def post_live_can_frames(*, frames: List[CanFrameMessage]) -> int:
         for connection in stale:
             ws_can_connections.discard(connection)
             logger.info("Dropped CAN bus socket (%d open)", len(ws_can_connections))
+    await dashboard_live.publish_can_frames(payload)
     return len(can_frame_buffer)
 
 
-@router.get(
-    "/can-bus/summary",
-    response_model=CanBusSummary,
-    operation_id="getLiveCanBusSummary",
-)
-async def get_live_can_bus_summary() -> CanBusSummary:
+def get_can_bus_summary() -> CanBusSummary:
     now = time.monotonic()
     cutoff = now - CAN_RATE_WINDOW_SECONDS
     while can_frame_arrivals and can_frame_arrivals[0] < cutoff:
@@ -180,6 +178,20 @@ async def get_live_can_bus_summary() -> CanBusSummary:
         last_frame=last_frame,
         last_frame_age_ms=last_frame_age_ms,
     )
+
+
+@router.get(
+    "/can-bus/summary",
+    response_model=CanBusSummary,
+    operation_id="getLiveCanBusSummary",
+)
+async def get_live_can_bus_summary() -> CanBusSummary:
+    return get_can_bus_summary()
+
+
+@router.websocket("/ws/dashboard")
+async def dashboard_ws(websocket: WebSocket):
+    await dashboard_live.handle_dashboard_ws(websocket)
 
 
 @router.websocket("/ws/can-bus")

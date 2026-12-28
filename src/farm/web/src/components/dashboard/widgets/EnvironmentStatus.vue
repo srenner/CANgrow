@@ -1,14 +1,37 @@
 <script setup lang="ts">
-import type { EnvironmentSnapshot, NodePublic } from '@/api/types.gen';
+import { computed } from 'vue';
+import type { EnvironmentPublic } from '@/api/types.gen';
 import CanNodeIcon from '@/components/CanNodeIcon.vue';
+import { useDashboardLive } from '@/composables/useDashboardLive';
+import { buildEnvironmentContents } from '@/util/environmentContents';
 
 defineOptions({ name: 'EnvironmentStatus' });
 
-defineProps<{
-  snapshot?: EnvironmentSnapshot;
-  node?: NodePublic | null;
-  plantCount?: number;
+const props = defineProps<{
+  environment: EnvironmentPublic;
 }>();
+
+const { snapshots, nodes, crops, plants, errors } = useDashboardLive([
+  'snapshots',
+  'nodes',
+  'crops',
+  'plants',
+]);
+
+const snapshot = computed(() => snapshots.value.get(props.environment.id));
+const node = computed(() => {
+  if (props.environment.node_id == null) return null;
+  return nodes.value?.find((item) => item.id === props.environment.node_id) ?? null;
+});
+const plantCount = computed(() => {
+  const contents = buildEnvironmentContents(
+    [props.environment],
+    crops.value ?? [],
+    plants.value ?? [],
+  );
+  return contents.get(props.environment.id)?.plants.length ?? 0;
+});
+const liveError = computed(() => errors.value.snapshots ?? errors.value.nodes ?? null);
 
 function formatMeasurement(value: number | null | undefined, unit: string): string {
   return value == null ? '—' : `${value.toFixed(1)} ${unit}`;
@@ -51,5 +74,6 @@ function statusDotClass(value: boolean | null | undefined, onClass: string): str
     <span v-if="plantCount" class="text-xs text-gray-500 dark:text-gray-400">
       {{ plantCount }} {{ plantCount === 1 ? 'plant' : 'plants' }}
     </span>
+    <span v-if="liveError" class="text-xs text-amber-700 dark:text-amber-400">{{ liveError }}</span>
   </div>
 </template>

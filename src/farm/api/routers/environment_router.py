@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select # todo - move to sqlmodel import?
 from sqlmodel import Session
+import dashboard_live
 from database import get_session
 from shared import (
     ActiveTargets,
@@ -48,6 +49,7 @@ def post_environment(*, session: Session = Depends(get_session), environment: En
     session.add(db_environment)
     session.commit()
     session.refresh(db_environment)
+    dashboard_live.notify_topics_changed({"environments"}, all_schedules=True)
     return db_environment
     
 @router.patch("/{id}", response_model=EnvironmentPublic, operation_id="updateEnvironment")
@@ -73,6 +75,7 @@ def patch_environment(*, session: Session = Depends(get_session), id: int, envir
     session.add(db_environment)
     session.commit()
     session.refresh(db_environment)
+    dashboard_live.notify_topics_changed({"environments"}, all_schedules=True)
     return db_environment
 
 
@@ -84,9 +87,18 @@ def patch_environment(*, session: Session = Depends(get_session), id: int, envir
 def get_environment_active_schedule(
     *, session: Session = Depends(get_session), id: int
 ):
+    result = build_environment_schedule(session, id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Environment not found")
+    return result
+
+
+def build_environment_schedule(
+    session: Session, id: int
+) -> EnvironmentStageSchedulePublic | None:
     environment = session.get(Environment, id)
     if environment is None or not environment.is_active:
-        raise HTTPException(status_code=404, detail="Environment not found")
+        return None
 
     result = EnvironmentStageSchedulePublic(
         environment_id=id,

@@ -1,34 +1,57 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import type { SystemStatusPublic } from '@/api/types.gen';
-import { useCanBusStream, type CanBusFrame } from '@/composables/useCanBusStream';
+import { PauseIcon, PlayIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import type { CanBusFrame } from '@/composables/useCanBusStream';
+import {
+  useDashboardLive,
+  type DashboardTopic,
+} from '@/composables/useDashboardLive';
 import { canBusUnavailableMessage } from '@/util/canBus';
 
 defineOptions({ name: 'CanBusTerminal' });
 
-const props = defineProps<{
-  serviceStatus?: SystemStatusPublic | null;
-  serviceStatusError?: string | null;
-}>();
-
 const scrollEl = ref<HTMLDivElement | null>(null);
 const following = ref(true);
 
-const { frames, revision, connected, paused, connect, disconnect, clear, togglePause } =
-  useCanBusStream();
+// Keep stripe parity attached to each frame object so trimming old frames
+// doesn't flip the striping of every remaining row while the list scrolls.
+const frameStripes = new WeakMap<CanBusFrame, boolean>();
+let nextStriped = false;
 
+function frameStripeClass(frame: CanBusFrame): string {
+  let striped = frameStripes.get(frame);
+  if (striped === undefined) {
+    striped = nextStriped;
+    nextStriped = !nextStriped;
+    frameStripes.set(frame, striped);
+  }
+  return striped ? 'bg-white/[0.02]' : '';
+}
+
+const topics = ref<DashboardTopic[]>(['system-status']);
+const {
+  systemStatus,
+  errors,
+  canFrames: frames,
+  canFramesRevision: revision,
+  canFramesPaused: paused,
+  toggleCanFramesPaused,
+  clearCanFrames,
+} = useDashboardLive(topics);
+
+const serviceStatusError = computed(() => errors.value['system-status'] ?? null);
 const unavailableMessage = computed(() =>
-  canBusUnavailableMessage(props.serviceStatus, props.serviceStatusError),
+  canBusUnavailableMessage(
+    systemStatus.value,
+    serviceStatusError.value,
+  ),
 );
 
 watch(
   unavailableMessage,
   (message) => {
-    if (message === null) {
-      connect();
-    } else {
-      disconnect();
-    }
+    topics.value =
+      message === null ? ['system-status', 'can-frames'] : ['system-status'];
   },
   { immediate: true },
 );
@@ -53,6 +76,14 @@ function onScroll(): void {
 function followTail(): void {
   following.value = true;
   void nextTick(() => scrollToBottom());
+}
+
+function togglePause(): void {
+  toggleCanFramesPaused();
+}
+
+function clear(): void {
+  clearCanFrames();
 }
 
 function formatTimestamp(ms: number): string {
@@ -84,23 +115,6 @@ function dataLength(frame: CanBusFrame): number {
     </p>
 
     <template v-else>
-      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p class="text-xs text-gray-500 dark:text-gray-400">
-          {{ connected ? 'Listening to the CAN bus' : 'Connecting to the CAN bus…' }}
-        </p>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            class="btn btn-xs btn-outline"
-            :aria-pressed="paused"
-            @click="togglePause"
-          >
-            {{ paused ? 'Resume' : 'Pause' }}
-          </button>
-          <button type="button" class="btn btn-xs btn-outline" @click="clear">Clear</button>
-        </div>
-      </div>
-
       <div class="relative">
         <div
           ref="scrollEl"
@@ -117,6 +131,7 @@ function dataLength(frame: CanBusFrame): number {
             v-for="(frame, index) in frames"
             :key="index"
             class="flex gap-3 whitespace-nowrap"
+            :class="frameStripeClass(frame)"
           >
             <span class="text-gray-500">{{ formatTimestamp(frame.timestamp) }}</span>
             <span
@@ -138,6 +153,29 @@ function dataLength(frame: CanBusFrame): number {
           @click="followTail"
         >
           Jump to latest
+        </button>
+      </div>
+
+      <div class="mt-1.5 flex items-center justify-end gap-1">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square text-gray-600 dark:text-gray-300"
+          :title="paused ? 'Resume' : 'Pause'"
+          :aria-label="paused ? 'Resume' : 'Pause'"
+          :aria-pressed="paused"
+          @click="togglePause"
+        >
+          <PlayIcon v-if="paused" class="size-4" />
+          <PauseIcon v-else class="size-4" />
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square text-gray-600 dark:text-gray-300"
+          title="Clear"
+          aria-label="Clear"
+          @click="clear"
+        >
+          <TrashIcon class="size-4" />
         </button>
       </div>
     </template>

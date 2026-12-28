@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outline';
+import {
+  ArrowPathIcon,
+  Bars3Icon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  XMarkIcon,
+} from '@heroicons/vue/24/outline';
 import type { WidgetState } from '@/composables/useDashboardLayout';
 
 defineOptions({ name: 'WidgetShell' });
@@ -70,10 +76,12 @@ function onHandleDragStart(event: DragEvent): void {
       <span class="truncate self-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ title }}</span>
       <button
         type="button"
-        class="btn btn-ghost btn-sm my-auto ml-auto text-gray-500 dark:text-gray-400"
+        class="btn btn-ghost btn-sm btn-square my-auto ml-auto text-gray-500 dark:text-gray-400"
+        :title="`Restore ${title}`"
+        :aria-label="`Restore ${title}`"
         @click="emit('restore')"
       >
-        Restore
+        <ArrowPathIcon class="size-5" />
       </button>
     </div>
 
@@ -103,6 +111,15 @@ function onHandleDragStart(event: DragEvent): void {
         <div class="min-w-0 flex-1">
           <slot name="status" />
         </div>
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm btn-square my-auto shrink-0"
+        :title="`Expand ${title}`"
+        :aria-label="`Expand ${title}`"
+        @click="emit('expand')"
+      >
+        <ChevronDownIcon class="size-5" />
       </button>
       <button
         type="button"
@@ -140,6 +157,15 @@ function onHandleDragStart(event: DragEvent): void {
           <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
             {{ title }}
           </h3>
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square my-auto shrink-0"
+          :title="`Minimize ${title}`"
+          :aria-label="`Minimize ${title}`"
+          @click="emit('minimize')"
+        >
+          <ChevronUpIcon class="size-5" />
         </button>
         <button
           type="button"

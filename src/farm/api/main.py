@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 import mqtt_bridge
+import dashboard_live
 from shared.config import Settings
 
 
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Farm API starting; schema is owned by the CAN service")
+    dashboard_live.set_event_loop(asyncio.get_running_loop())
     settings = Settings()
     mqtt_task: asyncio.Task[None] | None = None
     if settings.MQTT_ENABLED:

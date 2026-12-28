@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlmodel import Session
+import dashboard_live
 from database import get_session
 from shared import Crop, Environment, Plant, PlantCreate, PlantPublic
 
@@ -37,4 +38,5 @@ def create_plant(*, session: Session = Depends(get_session), plant: PlantCreate)
     session.add(db_plant)
     session.commit()
     session.refresh(db_plant)
+    dashboard_live.notify_topics_changed({"plants"})
     return db_plant

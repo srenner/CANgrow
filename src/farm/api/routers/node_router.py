@@ -4,6 +4,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+import dashboard_live
 from database import get_session
 from shared import Node, NodeCreate, NodePatch, NodePublic, NodeStatus, NodeType
 
@@ -71,6 +72,7 @@ def create_node(*, session: Session = Depends(get_session), node: NodeCreate):
         db_node.node_type,
         db_node.hardware_uid,
     )
+    dashboard_live.notify_topics_changed({"nodes"})
     return db_node
 
 
@@ -106,6 +108,7 @@ def update_node(
     session.commit()
     session.refresh(db_node)
     logger.info("Updated node %s", db_node.id)
+    dashboard_live.notify_topics_changed({"nodes"})
     return db_node
 
 
@@ -117,4 +120,5 @@ def delete_node(*, session: Session = Depends(get_session), id: int):
     session.commit()
     session.refresh(db_node)
     logger.info("Deleted node %s", db_node.id)
+    dashboard_live.notify_topics_changed({"nodes"})
     return db_node

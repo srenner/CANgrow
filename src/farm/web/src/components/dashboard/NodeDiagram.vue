@@ -34,6 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'place-plant': [node: NodePublic, environmentId: number];
   'create-environment': [node: NodePublic];
+  'dragging-change': [boolean];
 }>();
 
 interface DiagramItem {
@@ -138,6 +139,7 @@ function onCardDragStart(event: DragEvent, node: NodePublic): void {
     return;
   }
   dragging.value = { id: node.id, nodeType: node.node_type };
+  emit('dragging-change', true);
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', node.hardware_uid);
@@ -145,8 +147,10 @@ function onCardDragStart(event: DragEvent, node: NodePublic): void {
 }
 
 function onCardDragEnd(): void {
+  const wasDragging = dragging.value !== null;
   dragging.value = null;
   dropTarget.value = null;
+  if (wasDragging) emit('dragging-change', false);
 }
 
 function isInsideCurrentTarget(event: DragEvent): boolean {
