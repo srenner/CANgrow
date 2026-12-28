@@ -1,0 +1,102 @@
+"""Run the service in real SocketCAN mode."""
+
+import logging
+import threading
+
+from shared.config import Settings
+
+from cangrow_service.can.control import ControlServer
+from cangrow_service.can.registry import NodeRegistry
+from cangrow_service.can.router import TelemetryRouter
+from cangrow_service.can.transport import SocketCanTransport
+from cangrow_service.can.worker import CanWorker
+from cangrow_service.config import ServiceConfig
+from cangrow_service.heartbeat import build_service_heartbeat
+from cangrow_service.runner import install_signal_handlers, wait_for_shutdown
+from cangrow_service.sinks.factory import build_sinks
+from cangrow_service.stages import StageAdvancer
+
+logger = logging.getLogger(__name__)
+
+
+def _control_handler(worker: CanWorker):
+    def handle(request: dict) -> dict:
+        return worker.execute_command(
+            request.get("command"),
+            request.get("can_node_id"),
+            request.get("arg", 0),
+        )
+
+    return handle
+
+
+def run_can_mode(config: ServiceConfig, engine, settings: Settings) -> int:
+    try:
+        transport = SocketCanTransport(
+            config.can_channel or "",
+            config.can_interface,
+        )
+    except Exception:
+        logger.exception(
+            "Failed to open CAN interface %s on channel %s",
+            config.can_interface,
+            config.can_channel,
+        )
+        engine.dispose()
+        return 1
+
+    sinks, destination = build_sinks(config, engine, settings)
+    heartbeat = build_service_heartbeat(config, sinks, transport.is_connected)
+    registry = NodeRegistry(engine)
+    router = TelemetryRouter(registry, sinks)
+    worker = CanWorker(transport, registry, router)
+    stop_event = threading.Event()
+    install_signal_handlers(stop_event)
+    stage_advancer = StageAdvancer(engine)
+    control_server = ControlServer(
+        config.control_socket,
+        _control_handler(worker),
+        stop_event,
+    )
+    started_sinks = []
+    shutdown_complete = False
+
+    try:
+        stage_advancer.start()
+        for sink in sinks:
+            sink.start()
+            started_sinks.append(sink)
+        heartbeat.start()
+        control_server.start()
+        worker_thread = threading.Thread(
+            target=worker.run,
+            args=(stop_event,),
+            name="can-worker",
+            daemon=True,
+        )
+        worker_thread.start()
+        logger.info(
+            "Bridging CAN %s:%s via %s; control socket %s",
+            config.can_interface,
+            config.can_channel,
+            destination,
+            config.control_socket,
+        )
+        wait_for_shutdown(
+            [worker_thread, control_server.thread],
+            sinks,
+            stop_event,
+        )
+        shutdown_complete = True
+    finally:
+        stop_event.set()
+        heartbeat.close()
+        control_server.close()
+        transport.close()
+        if not shutdown_complete:
+            for sink in started_sinks:
+                sink.close()
+        stage_advancer.stop()
+        engine.dispose()
+
+    return 0

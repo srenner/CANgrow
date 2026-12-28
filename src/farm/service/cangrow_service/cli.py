@@ -2,32 +2,23 @@
 
 import argparse
 import logging
-import random
-import threading
 
 from shared.config import Settings
 from shared.db import bootstrap_database, build_engine
 
+from cangrow_service.can.runner import run_can_mode
 from cangrow_service.config import (
     API_PATH,
     DEFAULT_API_URL,
+    DEFAULT_CAN_INTERFACE,
+    DEFAULT_CONTROL_SOCKET,
     DEFAULT_HEAT_CYCLE_SECONDS,
     DEFAULT_LIGHT_CYCLE_SECONDS,
     DEFAULT_SINK,
-    SAMPLE_INTERVAL_SECONDS,
     ServiceConfig,
 )
-from cangrow_service.runner import (
-    install_signal_handlers,
-    start_workers,
-    wait_for_shutdown,
-)
-from cangrow_service.simulation.model import EnvironmentSimulator
-from cangrow_service.sinks.history import HistorySink
-from cangrow_service.sinks.live import LiveApiSink
-from cangrow_service.sinks.mqtt import MqttSink
+from cangrow_service.runner import run_simulation
 from cangrow_service.seed import seed_database
-from cangrow_service.stages import StageAdvancer
 
 logger = logging.getLogger(__name__)
 
@@ -57,8 +48,9 @@ def parse_environment_ids(values: list[str]) -> list[int]:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Stream realistic mock environment readings to the CANgrow API. "
-            "One firehose is started per environment id."
+            "Simulate environment readings or bridge real CAN nodes to the "
+            "CANgrow API. Without --can-channel, one mock firehose is started "
+            "per environment id."
         )
     )
     parser.add_argument(
@@ -66,8 +58,8 @@ def _build_parser() -> argparse.ArgumentParser:
         nargs="*",
         metavar="ENVIRONMENT_ID",
         help=(
-            "environment ids to simulate; accepts '1 2 3' or '1,2,3' "
-            "(defaults to 1)"
+            "mock environment ids to simulate; accepts '1 2 3' or '1,2,3' "
+            "(defaults to 1). Not used with --can-channel"
         ),
     )
     parser.add_argument(
@@ -131,26 +123,28 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="create the database and tables, add development seed data, then exit",
     )
+    parser.add_argument(
+        "--can-channel",
+        default=None,
+        help=(
+            "SocketCAN channel to bridge (e.g. can0); enables real CAN mode "
+            "instead of simulation"
+        ),
+    )
+    parser.add_argument(
+        "--can-interface",
+        default=DEFAULT_CAN_INTERFACE,
+        help=f"python-can interface for --can-channel (default: {DEFAULT_CAN_INTERFACE})",
+    )
+    parser.add_argument(
+        "--control-socket",
+        default=DEFAULT_CONTROL_SOCKET,
+        help=(
+            "Unix socket for CAN control commands in real CAN mode "
+            f"(default: {DEFAULT_CONTROL_SOCKET})"
+        ),
+    )
     return parser
-
-
-def _build_simulators(config: ServiceConfig) -> list[EnvironmentSimulator]:
-    simulators: list[EnvironmentSimulator] = []
-    for environment_id in config.environment_ids:
-        rng = (
-            random.Random()
-            if config.seed is None
-            else random.Random(config.seed + environment_id)
-        )
-        simulators.append(
-            EnvironmentSimulator.create(
-                environment_id,
-                rng,
-                light_cycle_seconds=config.light_cycle_seconds,
-                heat_cycle_seconds=config.heat_cycle_seconds,
-            )
-        )
-    return simulators
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -166,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--light-cycle and --heat-cycle must be zero or greater")
     if args.mqtt_port is not None and not 0 < args.mqtt_port < 65536:
         parser.error("--mqtt-port must be between 1 and 65535")
+    if args.can_channel is not None and args.environment_ids:
+        parser.error("environment ids cannot be combined with --can-channel")
 
     settings = Settings()
     if args.sink is None:
@@ -192,6 +188,23 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    if args.can_channel is not None:
+        can_config = ServiceConfig(
+            environment_ids=[],
+            endpoint=f"{args.api_url.rstrip('/')}{API_PATH}",
+            seed=args.seed,
+            light_cycle_seconds=args.light_cycle,
+            heat_cycle_seconds=args.heat_cycle,
+            sink=args.sink,
+            mqtt_host=args.mqtt_host or settings.MQTT_HOST,
+            mqtt_port=args.mqtt_port or settings.MQTT_PORT,
+            api_url=args.api_url,
+            can_channel=args.can_channel,
+            can_interface=args.can_interface,
+            control_socket=args.control_socket,
+        )
+        return run_can_mode(can_config, engine, settings)
+
     try:
         environment_ids = parse_environment_ids(args.environment_ids)
     except ValueError as exc:
@@ -210,44 +223,6 @@ def main(argv: list[str] | None = None) -> int:
         sink=args.sink,
         mqtt_host=args.mqtt_host or settings.MQTT_HOST,
         mqtt_port=args.mqtt_port or settings.MQTT_PORT,
+        api_url=args.api_url,
     )
-    simulators = _build_simulators(config)
-
-    if config.sink == "http":
-        transport_sink = LiveApiSink(
-            config.endpoint, SAMPLE_INTERVAL_SECONDS, config.environment_ids
-        )
-        destination = config.endpoint
-        if not settings.MQTT_ENABLED:
-            logger.info("MQTT is disabled; samples go to the HTTP live endpoint")
-    else:
-        transport_sink = MqttSink(
-            config.mqtt_host, config.mqtt_port, config.environment_ids
-        )
-        destination = f"mqtt://{config.mqtt_host}:{config.mqtt_port}"
-
-    sinks = [transport_sink, HistorySink(engine, config.environment_ids)]
-
-    stop_event = threading.Event()
-    install_signal_handlers(stop_event)
-    stage_advancer = StageAdvancer(engine)
-
-    try:
-        stage_advancer.start()
-        for sink in sinks:
-            sink.start()
-        threads = start_workers(
-            simulators, sinks, SAMPLE_INTERVAL_SECONDS, stop_event
-        )
-        logger.info(
-            "Simulating environments %s at %d ms intervals via %s",
-            config.environment_ids,
-            round(SAMPLE_INTERVAL_SECONDS * 1000),
-            destination,
-        )
-        wait_for_shutdown(threads, sinks, stop_event)
-    finally:
-        stage_advancer.stop()
-        engine.dispose()
-
-    return 0
+    return run_simulation(config, engine, settings)

@@ -1068,6 +1068,26 @@ export type ScheduleTargets = {
 };
 
 /**
+ * ServiceHeartbeat
+ *
+ * Latest heartbeat posted by the CAN service.
+ */
+export type ServiceHeartbeat = {
+    /**
+     * Mode
+     */
+    mode: 'mqtt' | 'http';
+    /**
+     * Mqtt Connected
+     */
+    mqtt_connected?: boolean | null;
+    /**
+     * Can Connected
+     */
+    can_connected?: boolean | null;
+};
+
+/**
  * SystemDefaultsPublic
  *
  * Farm-wide defaults used when a stage or band has no explicit value.
@@ -1093,6 +1113,34 @@ export type SystemDefaultsPublic = {
      * Light Band Value
      */
     light_band_value?: number;
+};
+
+/**
+ * SystemStatusPublic
+ *
+ * Resolved service liveness and its active telemetry transport.
+ */
+export type SystemStatusPublic = {
+    /**
+     * Mode
+     */
+    mode?: 'mqtt' | 'http' | null;
+    /**
+     * Online
+     */
+    online?: boolean;
+    /**
+     * Mqtt Connected
+     */
+    mqtt_connected?: boolean | null;
+    /**
+     * Can Connected
+     */
+    can_connected?: boolean | null;
+    /**
+     * Last Seen At
+     */
+    last_seen_at?: number | null;
 };
 
 /**
@@ -2284,6 +2332,47 @@ export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdG
 };
 
 export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponse = GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses[keyof GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses];
+
+export type GetSystemStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/system/status';
+};
+
+export type GetSystemStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemStatusPublic;
+};
+
+export type GetSystemStatusResponse = GetSystemStatusResponses[keyof GetSystemStatusResponses];
+
+export type PostSystemHeartbeatData = {
+    body: ServiceHeartbeat;
+    path?: never;
+    query?: never;
+    url: '/system/heartbeat';
+};
+
+export type PostSystemHeartbeatErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostSystemHeartbeatError = PostSystemHeartbeatErrors[keyof PostSystemHeartbeatErrors];
+
+export type PostSystemHeartbeatResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemStatusPublic;
+};
+
+export type PostSystemHeartbeatResponse = PostSystemHeartbeatResponses[keyof PostSystemHeartbeatResponses];
 
 export type GetSystemDefaultsData = {
     body?: never;

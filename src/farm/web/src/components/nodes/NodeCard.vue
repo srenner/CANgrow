@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen';
 import { Node as NodeService } from '@/api/sdk.gen';
@@ -10,7 +10,7 @@ import NodeEditForm from '@/components/nodes/NodeEditForm.vue';
 import PlantSetupForm from '@/components/nodes/PlantSetupForm.vue';
 import { apiErrorMessage } from '@/util/apiError';
 import { formatDateTime } from '@/util/dates';
-import { nodeStatusMeta, nodeTypeLabel } from '@/util/nodes';
+import { connectivityMeta, nodeConnectivity, nodeStatusMeta, nodeTypeLabel } from '@/util/nodes';
 
 const props = defineProps<{
   node: NodePublic;
@@ -25,6 +25,10 @@ const props = defineProps<{
 const emit = defineEmits<{
   changed: [];
 }>();
+
+const connectivity = computed(() =>
+  connectivityMeta(nodeConnectivity(props.node.last_seen_at)),
+);
 
 const editing = ref(false);
 const plantSetupOpen = ref(false);
@@ -108,6 +112,12 @@ async function deleteNode(): Promise<void> {
               :class="nodeStatusMeta(node.status).badgeClass"
             >
               {{ nodeStatusMeta(node.status).label }}
+            </span>
+            <span
+              class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
+              :class="connectivity.badgeClass"
+            >
+              {{ connectivity.label }}
             </span>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400">
