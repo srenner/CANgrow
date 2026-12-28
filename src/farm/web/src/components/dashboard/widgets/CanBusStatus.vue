@@ -26,13 +26,6 @@ watch(
 );
 
 const summaryError = computed(() => errors.value['can-summary'] ?? null);
-
-const ageLabel = computed(() => {
-  const age = summary.value?.last_frame_age_ms;
-  if (age == null) return null;
-  if (age < 1000) return `${age} ms ago`;
-  return `${(age / 1000).toFixed(1)} s ago`;
-});
 </script>
 
 <template>
@@ -40,14 +33,12 @@ const ageLabel = computed(() => {
     {{ unavailableMessage }}
   </p>
   <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-    <span v-if="summary?.last_frame" class="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span class="text-gray-500 dark:text-gray-400">Last frame</span>
-      <span class="font-semibold text-gray-900 dark:text-gray-100">{{ summary.last_frame.label }}</span>
-      <span v-if="ageLabel" class="text-gray-500 dark:text-gray-400">· {{ ageLabel }}</span>
+    <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span class="size-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+      <span class="font-medium text-gray-900 dark:text-gray-100">Online</span>
     </span>
-    <span v-else class="text-gray-500 dark:text-gray-400">No frames yet</span>
-    <span v-if="summary" class="whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-400">
-      {{ summary.frames_per_second.toFixed(1) }} frames/s
+    <span class="whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-400">
+      {{ summary ? `${summary.frames_per_second.toFixed(1)} frames/s` : '— frames/s' }}
     </span>
     <span v-if="summaryError" class="text-amber-700 dark:text-amber-400">{{ summaryError }}</span>
   </div>

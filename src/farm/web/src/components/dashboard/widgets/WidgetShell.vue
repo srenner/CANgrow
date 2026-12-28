@@ -39,10 +39,7 @@ function onHandleDragStart(event: DragEvent): void {
 <template>
   <section
     :class="[
-      'relative rounded-lg border bg-white shadow-sm transition-colors dark:bg-gray-900',
-      dropPosition
-        ? 'border-emerald-400 dark:border-emerald-600'
-        : 'border-gray-200 dark:border-gray-800',
+      'relative rounded-lg border border-gray-200 bg-white shadow-sm transition-colors dark:border-gray-800 dark:bg-gray-900',
       dragging ? 'opacity-50' : '',
       state === 'dismissed' ? 'opacity-60 transition hover:opacity-80' : '',
     ]"
@@ -85,56 +82,12 @@ function onHandleDragStart(event: DragEvent): void {
       </button>
     </div>
 
-    <div
-      v-else-if="state === 'status'"
-      class="flex items-stretch gap-1 rounded-lg bg-gray-50 px-4 transition-colors hover:bg-gray-100 dark:bg-gray-800/60 dark:hover:bg-gray-800"
-    >
-      <!-- Accessibility tradeoff: reorder is drag-handle only, with no keyboard alternative yet. -->
-      <span
-        draggable="true"
-        title="Drag to reorder"
-        class="inline-flex cursor-grab touch-none items-center px-1 text-gray-400 select-none hover:text-gray-600 active:cursor-grabbing dark:text-gray-500 dark:hover:text-gray-300"
-        aria-hidden="true"
-        @dragstart="onHandleDragStart"
-        @dragend="emit('drag-end')"
-      >
-        <Bars3Icon class="size-4" />
-      </span>
-      <button
-        type="button"
-        class="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 py-3 text-left"
-        :title="`Expand ${title}`"
-        :aria-label="`Expand ${title}`"
-        @click="emit('expand')"
-      >
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ title }}</h3>
-        <div class="min-w-0 flex-1">
-          <slot name="status" />
-        </div>
-      </button>
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm btn-square my-auto shrink-0"
-        :title="`Expand ${title}`"
-        :aria-label="`Expand ${title}`"
-        @click="emit('expand')"
-      >
-        <ChevronDownIcon class="size-5" />
-      </button>
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm btn-square my-auto shrink-0"
-        :title="`Dismiss ${title}`"
-        :aria-label="`Dismiss ${title}`"
-        @click="emit('dismiss')"
-      >
-        <XMarkIcon class="size-5" />
-      </button>
-    </div>
-
     <template v-else>
       <div
-        class="flex items-stretch gap-1 rounded-t-lg border-b border-gray-200 bg-gray-50 px-4 transition-colors hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-800/60 dark:hover:bg-gray-800"
+        :class="[
+          'flex items-stretch gap-1 rounded-t-lg bg-gray-50 px-4 transition-colors hover:bg-gray-100 dark:bg-gray-800/60 dark:hover:bg-gray-800',
+          state === 'full' ? 'border-b border-gray-200 dark:border-gray-800' : '',
+        ]"
       >
         <!-- Accessibility tradeoff: reorder is drag-handle only, with no keyboard alternative yet. -->
         <span
@@ -150,22 +103,21 @@ function onHandleDragStart(event: DragEvent): void {
         <button
           type="button"
           class="flex min-w-0 flex-1 cursor-pointer items-center py-3 text-left"
-          :title="`Minimize ${title}`"
-          :aria-label="`Minimize ${title}`"
-          @click="emit('minimize')"
+          :title="state === 'full' ? `Minimize ${title}` : `Expand ${title}`"
+          :aria-label="state === 'full' ? `Minimize ${title}` : `Expand ${title}`"
+          @click="state === 'full' ? emit('minimize') : emit('expand')"
         >
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
-            {{ title }}
-          </h3>
+          <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ title }}</h3>
         </button>
         <button
           type="button"
           class="btn btn-ghost btn-sm btn-square my-auto shrink-0"
-          :title="`Minimize ${title}`"
-          :aria-label="`Minimize ${title}`"
-          @click="emit('minimize')"
+          :title="state === 'full' ? `Minimize ${title}` : `Expand ${title}`"
+          :aria-label="state === 'full' ? `Minimize ${title}` : `Expand ${title}`"
+          @click="state === 'full' ? emit('minimize') : emit('expand')"
         >
-          <ChevronUpIcon class="size-5" />
+          <ChevronUpIcon v-if="state === 'full'" class="size-5" />
+          <ChevronDownIcon v-else class="size-5" />
         </button>
         <button
           type="button"
@@ -177,8 +129,13 @@ function onHandleDragStart(event: DragEvent): void {
           <XMarkIcon class="size-5" />
         </button>
       </div>
-      <div class="px-4 pb-4">
+      <div v-if="state === 'full'" class="px-4 pb-4">
         <slot />
+      </div>
+      <div
+        class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-lg border-t border-gray-200 bg-gray-50 px-4 py-2.5 dark:border-gray-800 dark:bg-gray-800/60"
+      >
+        <slot name="status" />
       </div>
     </template>
   </section>

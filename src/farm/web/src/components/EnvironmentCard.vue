@@ -150,7 +150,7 @@
         />
       </div>
 
-      <dl class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm">
+      <dl v-if="!embedded" class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm">
         <div class="flex items-center self-center">
           <CanNodeIcon :status="nodeStatus" :last-seen-at="props.node?.last_seen_at" size="sm" />
         </div>

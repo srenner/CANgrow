@@ -15,21 +15,12 @@ const props = defineProps<{
 }>();
 
 const topics = computed<DashboardTopic[]>(() => [
-  'snapshots',
-  'nodes',
   'crops',
   'plants',
   `schedule:${props.environment.id}`,
 ]);
 
-const { snapshots, nodes, crops, plants, schedules, errors } = useDashboardLive(topics);
-
-const snapshot = computed(() => snapshots.value.get(props.environment.id));
-
-const node = computed(() => {
-  if (props.environment.node_id == null) return null;
-  return nodes.value?.find((item) => item.id === props.environment.node_id) ?? null;
-});
+const { crops, plants, schedules, errors } = useDashboardLive(topics);
 
 const contents = computed(() => {
   const map = buildEnvironmentContents(
@@ -50,8 +41,6 @@ const schedule = computed(() => schedules.value.get(props.environment.id) ?? nul
 
 const fullError = computed(
   () =>
-    errors.value.snapshots ??
-    errors.value.nodes ??
     errors.value.crops ??
     errors.value.plants ??
     errors.value[`schedule:${props.environment.id}`] ??
@@ -60,16 +49,14 @@ const fullError = computed(
 </script>
 
 <template>
-  <div>
+  <div class="pt-4">
     <p v-if="fullError" class="mb-2 text-xs text-amber-700 dark:text-amber-400">
       {{ fullError }}
     </p>
     <EnvironmentCard
       embedded
       :env="environment"
-      :snapshot="snapshot"
       :crop-label="cropLabel"
-      :node="node"
       :crops="contents?.crops ?? []"
       :plants="contents?.plants ?? []"
       :schedule="schedule"
