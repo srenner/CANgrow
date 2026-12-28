@@ -18,3 +18,16 @@ def state_topic(environment_id: int) -> str:
 
 # The API only needs the UI-rate stream, so it subscribes to state messages.
 STATE_SUBSCRIPTION = f"{TOPIC_PREFIX}/env/+/state"
+
+
+def plant_raw_topic(plant_id: int) -> str:
+    """Every plant soil reading."""
+    return f"{TOPIC_PREFIX}/plant/{plant_id}/raw"
+
+
+def plant_state_topic(plant_id: int) -> str:
+    """Newest plant soil reading; retained and throttled for the UI."""
+    return f"{TOPIC_PREFIX}/plant/{plant_id}/state"
+
+
+PLANT_STATE_SUBSCRIPTION = f"{TOPIC_PREFIX}/plant/+/state"

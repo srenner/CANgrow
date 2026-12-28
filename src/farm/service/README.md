@@ -24,7 +24,10 @@ uv run python service.py --can-channel can0 --sink http
 ```
 
 Nodes are auto-adopted from `HELLO` as `discovered`; link them from the Nodes
-UI to start routing telemetry. Unknown heartbeats are ignored.
+UI to start routing telemetry. Environment nodes feed environment live/history;
+plant nodes feed soil live readings and one `PlantHistory` row per plant per
+minute. Faulted plant sensor readings are stored with null soil values. Unknown
+heartbeats are ignored.
 
 Commands go through the service's local control socket:
 

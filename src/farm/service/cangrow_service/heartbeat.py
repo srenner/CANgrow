@@ -10,6 +10,7 @@ import requests
 from cangrow_service.config import ServiceConfig
 from cangrow_service.sinks.base import Sink
 from cangrow_service.sinks.mqtt import MqttSink
+from cangrow_service.sinks.plant_mqtt import PlantMqttSink
 from shared.models.system_status import ServiceHeartbeat as ServiceHeartbeatPayload
 from shared.models.system_status import ServiceMode
 from shared.service_status import (
@@ -100,7 +101,14 @@ def build_service_heartbeat(
     sinks: list[Sink],
     can_connected: Callable[[], bool] | None = None,
 ) -> ServiceHeartbeat:
-    mqtt_sink = next((sink for sink in sinks if isinstance(sink, MqttSink)), None)
+    mqtt_sink = next(
+        (
+            sink
+            for sink in sinks
+            if isinstance(sink, (MqttSink, PlantMqttSink))
+        ),
+        None,
+    )
     return ServiceHeartbeat(
         config.api_url,
         config.sink,

@@ -27,3 +27,13 @@ class PlantHistoryPublic(SQLModel):
     soil_moisture: float | None
     soil_temperature: float | None
     datetime: int
+
+
+class PlantLiveReading(SQLModel):
+    """Recent live soil reading for one plant, including sensor health."""
+
+    plant_id: int
+    soil_moisture: float | None
+    soil_temperature: float | None
+    sensor_fault: bool = False
+    datetime: int

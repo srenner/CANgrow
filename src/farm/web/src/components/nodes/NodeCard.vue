@@ -186,7 +186,13 @@ async function deleteNode(): Promise<void> {
           {{ plantLocation }}
         </span>
       </div>
-      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+      <p class="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-500 dark:text-gray-400">
+        <RouterLink
+          :to="`/plant/${linkedPlant.id}`"
+          class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+        >
+          Open plant
+        </RouterLink>
         <RouterLink
           v-if="linkedPlant.crop_id != null"
           :to="`/crop/${linkedPlant.crop_id}`"

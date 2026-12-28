@@ -4,6 +4,7 @@ import Dashboard from '@/pages/Dashboard.vue'
 import EnvironmentDetail from '@/pages/EnvironmentDetail.vue'
 import Environments from '@/pages/Environments.vue'
 import Nodes from '@/pages/Nodes.vue'
+import PlantDetail from '@/pages/PlantDetail.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
 const router = createRouter({
@@ -23,6 +24,11 @@ const router = createRouter({
       path: '/environment/:id',
       name: 'Environment Detail',
       component: EnvironmentDetail
+    },
+    {
+      path: '/plant/:id',
+      name: 'Plant Detail',
+      component: PlantDetail
     },
     {
       path: '/crops',

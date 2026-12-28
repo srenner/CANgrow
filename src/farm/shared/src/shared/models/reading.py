@@ -16,3 +16,13 @@ class ReadingMessage(SQLModel):
     humidity: float | None
     gas: float | None
     at: int  # epoch milliseconds
+
+
+class PlantReadingMessage(SQLModel):
+    """One plant soil reading as published on MQTT or posted over HTTP."""
+
+    plant_id: int
+    soil_moisture: float | None
+    soil_temperature: float | None
+    sensor_fault: bool = False
+    at: int  # epoch milliseconds

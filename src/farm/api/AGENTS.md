@@ -41,7 +41,9 @@ settings live in `src/farm/shared`; read that guide before changing the contract
 - The service persists one `EnvironmentHistory` row per environment per minute.
   Live history still comes from the in-memory cache.
 - Live readings arrive over MQTT (`mqtt_bridge.py`, subscribing to
-  `cangrow/env/+/state`). The legacy `POST /live/environment-history` still works.
+  `cangrow/env/+/state` and `cangrow/plant/+/state`). The legacy
+  `POST /live/environment-history` still works; plant soil readings use
+  `POST /live/plant-history`.
 - `/system/status` reports CAN service liveness from the service's periodic
   `POST /system/heartbeat`; the heartbeat includes the active sink mode, MQTT
   connection state, and CAN interface state, and goes stale after 15 s.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { computed } from 'vue';
-  import { useRouter } from 'vue-router';
+  import { RouterLink, useRouter } from 'vue-router';
   import { ChevronRightIcon } from '@heroicons/vue/24/outline';
   import greenhouseIcon from '@/assets/ai/placeholder-greenhouse.svg?raw';
   import type {
@@ -111,14 +111,15 @@
             {{ group.crop.name ?? `Crop ${group.crop.id}` }}
           </p>
           <div v-if="group.plants.length" class="mt-1 flex flex-wrap gap-1">
-            <span
+            <RouterLink
               v-for="plant in group.plants"
               :key="plant.id"
+              :to="`/plant/${plant.id}`"
               :title="plant.species"
-              class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+              class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
             >
               {{ plant.name }}
-            </span>
+            </RouterLink>
           </div>
         </div>
         <div
@@ -129,14 +130,15 @@
             In environment
           </p>
           <div class="mt-1 flex flex-wrap gap-1">
-            <span
+            <RouterLink
               v-for="plant in ungroupedPlants"
               :key="plant.id"
+              :to="`/plant/${plant.id}`"
               :title="plant.species"
-              class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+              class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
             >
               {{ plant.name }}
-            </span>
+            </RouterLink>
           </div>
         </div>
       </div>
