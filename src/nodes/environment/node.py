@@ -22,8 +22,8 @@ from config import (
     NODE_ID,
     NODE_TYPE_CODE,
     PROTOCOL_VERSION,
-    READ_INTERVAL_S,
-    REPORT_INTERVAL_S,
+    READ_INTERVAL_MS,
+    REPORT_INTERVAL_MS,
     SENSOR_FAIL_LIMIT,
 )
 
@@ -287,7 +287,7 @@ class Node:
     def _maybe_report(self, now):
         if now < self.next_report or self.temperature is None:
             return
-        self.next_report = now + REPORT_INTERVAL_S
+        self.next_report = now + REPORT_INTERVAL_MS / 1000
 
         temperature = _clamp(int(round(self.temperature * 100)), -32768, 32767)
         humidity = _clamp(int(round((self.humidity or 0) * 100)), 0, 65535)
@@ -314,7 +314,7 @@ class Node:
     def _read_sensor(self, now):
         if now < self.next_read:
             return
-        self.next_read = now + READ_INTERVAL_S
+        self.next_read = now + READ_INTERVAL_MS / 1000
 
         if self.sensor is None:
             if not self.sensor_fault:
