@@ -19,8 +19,8 @@ class CanFarmController:
     def run(self, stop_event) -> None:
         self._worker.run(stop_event)
 
-    def execute_command(self, command: str, can_node_id: int, arg: int = 0):
-        return self._worker.execute_command(command, can_node_id, arg)
+    def execute_command(self, command: str, node_id: int, arg: int = 0):
+        return self._worker.execute_command(command, node_id, arg)
 
 
 __all__ = ["CanFarmController"]

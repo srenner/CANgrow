@@ -23,7 +23,7 @@ def _control_handler(worker: CanWorker):
     def handle(request: dict) -> dict:
         return worker.execute_command(
             request.get("command"),
-            request.get("can_node_id"),
+            request.get("node_id"),
             request.get("arg", 0),
         )
 

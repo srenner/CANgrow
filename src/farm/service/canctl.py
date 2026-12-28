@@ -2,7 +2,7 @@
 
 This  connects to the service's local Unix control socket 
 (default /tmp/cangrow-control.sock), sends one JSON
-request line (command, CAN node ID, arg), and prints the service's JSON reply.
+request line (command, node Id, arg), and prints the service's JSON reply.
 """
 
 from cangrow_service.can_cli import main

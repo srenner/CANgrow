@@ -228,7 +228,7 @@ function cardTooltip(item: DiagramItem): string {
     nodeTypeLabel(item.node.node_type),
     `Status: ${nodeStatusMeta(item.node.status).label}`,
   ];
-  if (item.node.can_node_id != null) parts.push(`CAN ID: ${item.node.can_node_id}`);
+  if (item.node.node_id != null) parts.push(`Node Id: ${item.node.node_id}`);
   if (item.node.last_seen_at != null) parts.push(`Last seen: ${formatDateTime(item.node.last_seen_at)}`);
   if (item.plant) parts.push(`Plant: ${item.plant.name} (${item.plant.species})`);
   return parts.join(' · ');
@@ -535,7 +535,7 @@ const layout = computed(() => {
               class="fill-gray-500 dark:fill-gray-400"
               font-size="10"
             >
-              CAN {{ card.item.node.can_node_id ?? '—' }}
+              Node Id: {{ card.item.node.node_id ?? '—' }}
             </text>
             <text
               :x="card.x + 12"

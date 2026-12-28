@@ -21,7 +21,7 @@ LAST_SEEN_WRITE_INTERVAL_MS = 2_000
 class HelloAdoption:
     hardware_uid: str
     node_type: str
-    can_node_id: int
+    node_id: int
     status: str
     created: bool
 
@@ -31,7 +31,7 @@ class NodeSnapshot:
     id: int
     hardware_uid: str
     node_type: str
-    can_node_id: int | None
+    node_id: int | None
 
 
 def _prefix_for_node_type(node_type: str) -> str | None:
@@ -79,7 +79,7 @@ class NodeRegistry:
                 node = Node(
                     hardware_uid=hardware_uid,
                     node_type=node_type,
-                    can_node_id=self._allocate_node_id(session),
+                    node_id=self._allocate_node_id(session),
                     status="discovered",
                 )
             elif node.node_type != node_type:
@@ -90,8 +90,8 @@ class NodeRegistry:
                     hardware_uid,
                 )
                 return None
-            elif node.can_node_id is None or node.can_node_id == 0:
-                node.can_node_id = self._allocate_node_id(session)
+            elif node.node_id is None or node.node_id == 0:
+                node.node_id = self._allocate_node_id(session)
 
             node.last_seen_at = now_ms
             session.add(node)
@@ -105,17 +105,17 @@ class NodeRegistry:
             adoption = HelloAdoption(
                 hardware_uid=hardware_uid,
                 node_type=node_type,
-                can_node_id=node.can_node_id,
+                node_id=node.node_id,
                 status=node.status,
                 created=created,
             )
 
         logger.info(
-            "%s node %s as %s (CAN ID %d, status %s, fw %d, protocol %d)",
+            "%s node %s as %s (node Id %d, status %s, fw %d, protocol %d)",
             "Adopted" if adoption.created else "Re-provisioned",
             adoption.hardware_uid,
             adoption.node_type,
-            adoption.can_node_id,
+            adoption.node_id,
             adoption.status,
             fw_version,
             protocol_version,
@@ -132,7 +132,7 @@ class NodeRegistry:
         now_ms = int(time.time() * 1000)
         with open_session(self._engine) as session:
             node = session.exec(
-                select(Node).where(Node.can_node_id == assigned_id)
+                select(Node).where(Node.node_id == assigned_id)
             ).first()
             if node is None or not node.is_active:
                 logger.info(
@@ -162,23 +162,23 @@ class NodeRegistry:
                 session.add(node)
                 session.commit()
 
-    def record_telemetry_node(self, can_node_id: int) -> NodeSnapshot | None:
+    def record_telemetry_node(self, node_id: int) -> NodeSnapshot | None:
         """Update last-seen for an active node and return its current fields."""
         now_ms = int(time.time() * 1000)
         with open_session(self._engine) as session:
             node = session.exec(
                 select(Node).where(
-                    Node.can_node_id == can_node_id,
+                    Node.node_id == node_id,
                     Node.is_active == True,  # noqa: E712
                 )
             ).first()
             if node is None:
                 return None
             snapshot = NodeSnapshot(
-                id=node.id or can_node_id,
+                id=node.id or node_id,
                 hardware_uid=node.hardware_uid,
                 node_type=node.node_type,
-                can_node_id=node.can_node_id,
+                node_id=node.node_id,
             )
             if self._touch_node(node, now_ms):
                 session.add(node)
@@ -195,11 +195,11 @@ class NodeRegistry:
             ).first()
             return environment.id if environment is not None else None
 
-    def has_active_node(self, can_node_id: int) -> bool:
+    def has_active_node(self, node_id: int) -> bool:
         with open_session(self._engine) as session:
             node = session.exec(
                 select(Node).where(
-                    Node.can_node_id == can_node_id,
+                    Node.node_id == node_id,
                     Node.is_active == True,  # noqa: E712
                 )
             ).first()
@@ -207,12 +207,12 @@ class NodeRegistry:
 
     @staticmethod
     def _allocate_node_id(session) -> int:
-        nodes = session.exec(select(Node).where(Node.can_node_id.is_not(None))).all()
-        used = {node.can_node_id for node in nodes}
+        nodes = session.exec(select(Node).where(Node.node_id.is_not(None))).all()
+        used = {node.node_id for node in nodes}
         for candidate in range(1, 0x10000):
             if candidate not in used:
                 return candidate
-        raise RuntimeError("no free CAN node IDs")
+        raise RuntimeError("no free node Ids")
 
     @staticmethod
     def _touch_node(node: Node, now_ms: int) -> bool:

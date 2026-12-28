@@ -23,15 +23,15 @@ class TelemetryRouter:
 
     def route_environment_telemetry(
         self,
-        can_node_id: int,
+        node_id: int,
         decoded: tuple[int, int, int, int, int],
     ) -> None:
         temperature_centi, humidity_centi, gas_kohm, flags, seq = decoded
-        node = self._registry.record_telemetry_node(can_node_id)
+        node = self._registry.record_telemetry_node(node_id)
         if node is None:
-            if can_node_id not in self._unknown_telemetry_logged:
-                self._unknown_telemetry_logged.add(can_node_id)
-                logger.info("Ignoring telemetry from unknown CAN node %d", can_node_id)
+            if node_id not in self._unknown_telemetry_logged:
+                self._unknown_telemetry_logged.add(node_id)
+                logger.info("Ignoring telemetry from unknown CAN node %d", node_id)
             return
 
         if node.node_type != "environment":
@@ -45,13 +45,13 @@ class TelemetryRouter:
                 logger.info(
                     "CAN node %d (%s) is not linked to an environment; "
                     "telemetry is only logged",
-                    can_node_id,
+                    node_id,
                     node.hardware_uid,
                 )
             logger.debug(
                 "Unlinked telemetry from node %d: temp=%.2fC humidity=%.2f%% "
                 "gas=%dkOhm flags=0x%02X seq=%d",
-                can_node_id,
+                node_id,
                 temperature_centi / 100.0,
                 humidity_centi / 100.0,
                 gas_kohm,
@@ -64,7 +64,7 @@ class TelemetryRouter:
             self._unlinked_telemetry_logged.remove(node.id)
             logger.info(
                 "CAN node %d is now linked to environment %d",
-                can_node_id,
+                node_id,
                 environment_id,
             )
 

@@ -123,7 +123,7 @@ async function deleteNode(): Promise<void> {
           <p class="text-xs text-gray-500 dark:text-gray-400">
             <span v-if="node.name">UID: {{ node.hardware_uid }}</span>
             <span v-if="node.name">·</span>
-            <span>CAN ID: {{ node.can_node_id ?? '—' }}</span>
+            <span>Node Id: {{ node.node_id ?? '—' }}</span>
             <span>
               · Last seen:
               {{ node.last_seen_at != null ? formatDateTime(node.last_seen_at) : 'Never' }}

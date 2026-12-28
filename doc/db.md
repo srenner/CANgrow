@@ -22,7 +22,7 @@ erDiagram
         int id PK
         string hardware_uid
         string node_type
-        int can_node_id
+        int node_id
         string status
         int last_seen_at
         int created_at
