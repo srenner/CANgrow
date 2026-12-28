@@ -81,6 +81,7 @@
     ]"
   >
     <button
+      v-if="!embedded"
       type="button"
       :aria-label="`View details for ${env.name}`"
       class="inline-flex size-24 shrink-0 cursor-pointer items-center justify-center rounded-md bg-gradient-to-br from-emerald-50 to-lime-100 text-emerald-700 ring-1 ring-emerald-200/70 ring-inset transition hover:from-emerald-100 hover:to-lime-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:from-emerald-950/60 dark:to-lime-900/30 dark:text-emerald-300 dark:ring-emerald-900/60 dark:hover:from-emerald-900/70 dark:hover:to-lime-900/50 dark:focus-visible:ring-offset-gray-900 sm:size-20"

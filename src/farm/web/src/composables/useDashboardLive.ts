@@ -49,7 +49,7 @@ export type LiveTransportMode = 'idle' | 'socket' | 'polling';
 export const DASHBOARD_WS_URL = 'ws://localhost:8000/live/ws/dashboard';
 const RECONNECT_DELAY_MS = 2000;
 const FALLBACK_POLL_INTERVAL_MS = 3000;
-const DATA_RATE_WINDOW_MS = 1000;
+const DATA_RATE_WINDOW_MS = 5000;
 const DATA_RATE_UPDATE_INTERVAL_MS = 250;
 const SCHEDULE_PREFIX = 'schedule:';
 const encoder = new TextEncoder();
@@ -88,6 +88,8 @@ const isConnected = computed(
 
 const rateSamples: { at: number; bytes: number }[] = [];
 let rateTimer: number | null = null;
+let rateWarmup = false;
+let lastRateByteAt = 0;
 
 function pruneRateSamples(now: number): void {
   while (
@@ -98,26 +100,63 @@ function pruneRateSamples(now: number): void {
   }
 }
 
+function rateFromSamples(): number {
+  const count = rateSamples.length;
+  if (count < 2) return 0;
+
+  const t0 = rateSamples[0]!.at;
+  let cumulative = 0;
+  let sumT = 0;
+  let sumBytes = 0;
+  let sumTT = 0;
+  let sumTB = 0;
+
+  for (const sample of rateSamples) {
+    cumulative += sample.bytes;
+    const t = (sample.at - t0) / 1000;
+    sumT += t;
+    sumBytes += cumulative;
+    sumTT += t * t;
+    sumTB += t * cumulative;
+  }
+
+  const denominator = count * sumTT - sumT * sumT;
+  if (denominator <= 0) return 0;
+  return Math.max(0, (count * sumTB - sumT * sumBytes) / denominator);
+}
+
 function updateDataRate(): void {
   const now = performance.now();
+  if (rateWarmup) {
+    rateWarmup = false;
+    return;
+  }
   pruneRateSamples(now);
-  if (rateSamples.length === 0) {
+  if (rateSamples.length < 2) {
     dataRateBytesPerSecond.value = 0;
-    if (rateTimer !== null) {
+    if (
+      now - lastRateByteAt >= DATA_RATE_WINDOW_MS &&
+      rateTimer !== null
+    ) {
       window.clearInterval(rateTimer);
       rateTimer = null;
     }
     return;
   }
-  const bytes = rateSamples.reduce((sum, sample) => sum + sample.bytes, 0);
-  dataRateBytesPerSecond.value = bytes / (DATA_RATE_WINDOW_MS / 1000);
+  dataRateBytesPerSecond.value = rateFromSamples();
 }
 
 function recordDataBytes(bytes: number): void {
   if (bytes <= 0) return;
-  rateSamples.push({ at: performance.now(), bytes });
+  const now = performance.now();
+  lastRateByteAt = now;
   if (rateTimer === null && typeof window !== 'undefined') {
+    rateSamples.length = 0;
+    rateWarmup = true;
     rateTimer = window.setInterval(updateDataRate, DATA_RATE_UPDATE_INTERVAL_MS);
+  }
+  if (!rateWarmup) {
+    rateSamples.push({ at: now, bytes });
   }
 }
 

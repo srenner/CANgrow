@@ -160,7 +160,7 @@ function onDrop(event: DragEvent, targetId: string): void {
     <div class="flex items-center justify-end">
       <span
         class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-gray-500 shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
-        title="Dashboard data received over the last second"
+        title="Dashboard data received over the last 5 seconds"
       >
         Dashboard data {{ formattedDataRate }}
       </span>
@@ -174,6 +174,7 @@ function onDrop(event: DragEvent, targetId: string): void {
         v-for="widget in orderedWidgets"
         :key="widget.id"
         :widget-id="widget.id"
+        :kind="widget.kind"
         :title="widget.title"
         :state="widgetState(widget)"
         :dragging="draggingId === widget.id"
@@ -181,7 +182,7 @@ function onDrop(event: DragEvent, targetId: string): void {
         @expand="setState(widget.id, 'full')"
         @minimize="setState(widget.id, 'status')"
         @dismiss="dismiss(widget.id, widget.defaultState)"
-        @restore="restore(widget.id, widget.defaultState)"
+        @restore="restore(widget.id)"
         @drag-start="startDrag(widget.id)"
         @drag-end="endDrag"
         @dragover="onDragOver($event, widget.id)"

@@ -85,11 +85,8 @@ export function useDashboardLayout() {
     setState(id, 'dismissed');
   }
 
-  function restore(id: string, defaultState: WidgetState): void {
-    const previous =
-      layout.value.restoreStates[id] ??
-      (defaultState === 'dismissed' ? 'status' : defaultState);
-    setState(id, previous);
+  function restore(id: string): void {
+    setState(id, 'status');
   }
 
   function orderedIds(defaultOrder: string[]): string[] {

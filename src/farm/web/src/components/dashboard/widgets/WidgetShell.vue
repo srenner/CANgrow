@@ -7,11 +7,14 @@ import {
   XMarkIcon,
 } from '@heroicons/vue/24/outline';
 import type { WidgetState } from '@/composables/useDashboardLayout';
+import type { WidgetKind } from './registry';
+import WidgetIcon from './WidgetIcon.vue';
 
 defineOptions({ name: 'WidgetShell' });
 
 const props = defineProps<{
   widgetId: string;
+  kind: WidgetKind;
   title: string;
   state: WidgetState;
   dragging?: boolean;
@@ -70,7 +73,10 @@ function onHandleDragStart(event: DragEvent): void {
       >
         <Bars3Icon class="size-4" />
       </span>
-      <span class="truncate self-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ title }}</span>
+      <span class="inline-flex min-w-0 items-center gap-2 self-center text-sm font-medium text-gray-500 dark:text-gray-400">
+        <WidgetIcon :kind="kind" />
+        <span class="truncate">{{ title }}</span>
+      </span>
       <button
         type="button"
         class="btn btn-ghost btn-sm btn-square my-auto ml-auto text-gray-500 dark:text-gray-400"
@@ -107,7 +113,10 @@ function onHandleDragStart(event: DragEvent): void {
           :aria-label="state === 'full' ? `Minimize ${title}` : `Expand ${title}`"
           @click="state === 'full' ? emit('minimize') : emit('expand')"
         >
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ title }}</h3>
+          <h3 class="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+            <WidgetIcon :kind="kind" />
+            <span class="truncate">{{ title }}</span>
+          </h3>
         </button>
         <button
           type="button"
