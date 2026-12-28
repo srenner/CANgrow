@@ -1,9 +1,10 @@
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type {
   CropPublic,
   CropStageHistoryPublic,
   CropTypePublic,
   EnvironmentPublic,
+  EnvironmentStageSchedulePublic,
   NodePublic,
   PlantPublic,
 } from '@/api/types.gen';
@@ -27,6 +28,7 @@ export function useDashboardData() {
   const crops = ref<CropPublic[]>([]);
   const cropTypes = ref<CropTypePublic[]>([]);
   const cropStageHistories = ref<Record<number, CropStageHistoryPublic[]>>({});
+  const environmentSchedules = ref<Map<number, EnvironmentStageSchedulePublic | null>>(new Map());
   const plants = ref<PlantPublic[]>([]);
   const environmentError = ref<string | null>(null);
   const actionBusy = ref(false);
@@ -43,13 +45,13 @@ export function useDashboardData() {
     buildEnvironmentContents(environments.value, crops.value, plants.value),
   );
 
-  function hasContents(env: EnvironmentPublic): boolean {
+  function hasGrowingPlants(env: EnvironmentPublic): boolean {
     const contents = environmentContents.value.get(env.id);
-    return contents !== undefined && (contents.crops.length > 0 || contents.plants.length > 0);
+    return contents !== undefined && contents.plants.length > 0;
   }
 
   const activeEnvironments = computed(() =>
-    environments.value.filter((env) => env.is_active && hasContents(env)),
+    environments.value.filter((env) => env.is_active && hasGrowingPlants(env)),
   );
 
   async function loadCropStageHistories(): Promise<void> {
@@ -60,6 +62,19 @@ export function useDashboardData() {
       }),
     );
     cropStageHistories.value = Object.fromEntries(entries);
+  }
+
+  async function loadEnvironmentSchedules(): Promise<void> {
+    const entries = await Promise.all(
+      environments.value.map(async (environment) => {
+        if (environment.primary_crop_id == null) return [environment.id, null] as const;
+        const result = await EnvironmentService.getEnvironmentActiveSchedule({
+          path: { id: environment.id },
+        });
+        return [environment.id, result.error ? null : result.data ?? null] as const;
+      }),
+    );
+    environmentSchedules.value = new Map(entries);
   }
 
   async function loadData(): Promise<void> {
@@ -79,7 +94,7 @@ export function useDashboardData() {
       crops.value = cropsResult.data ?? [];
       cropTypes.value = cropTypesResult.data ?? [];
       plants.value = plantsResult.data ?? [];
-      await loadCropStageHistories();
+      await Promise.all([loadCropStageHistories(), loadEnvironmentSchedules()]);
     } catch (err) {
       environmentError.value = apiErrorMessage(err, 'Unable to load environments.');
     }
@@ -145,8 +160,17 @@ export function useDashboardData() {
     }
   }
 
+  let scheduleTimer: number | undefined;
+
   onMounted(() => {
     void loadData();
+    scheduleTimer = window.setInterval(() => {
+      void loadEnvironmentSchedules();
+    }, 60_000);
+  });
+
+  onBeforeUnmount(() => {
+    if (scheduleTimer !== undefined) window.clearInterval(scheduleTimer);
   });
 
   return {
@@ -154,6 +178,7 @@ export function useDashboardData() {
     crops,
     cropTypes,
     cropStageHistories,
+    environmentSchedules,
     plants,
     snapshots,
     nodes,

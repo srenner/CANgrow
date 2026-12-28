@@ -3,8 +3,16 @@
   import { useRouter } from 'vue-router';
   import { ChevronRightIcon } from '@heroicons/vue/24/outline';
   import greenhouseIcon from '@/assets/ai/placeholder-greenhouse.svg?raw';
-  import type { CropPublic, EnvironmentPublic, EnvironmentSnapshot, NodePublic, PlantPublic } from '@/api/types.gen';
+  import type {
+    CropPublic,
+    EnvironmentPublic,
+    EnvironmentSnapshot,
+    EnvironmentStageSchedulePublic,
+    NodePublic,
+    PlantPublic,
+  } from '@/api/types.gen';
   import CanNodeIcon from '@/components/CanNodeIcon.vue';
+  import LightScheduleBar from '@/components/LightScheduleBar.vue';
 
   const props = withDefaults(defineProps<{
     env: EnvironmentPublic;
@@ -13,6 +21,7 @@
     node?: NodePublic | null;
     crops?: CropPublic[];
     plants?: PlantPublic[];
+    schedule?: EnvironmentStageSchedulePublic | null;
   }>(), {
     crops: () => [],
     plants: () => [],
@@ -34,6 +43,13 @@
   });
 
   const hasContents = computed(() => groupedCrops.value.length > 0 || ungroupedPlants.value.length > 0);
+
+  const todayLightBands = computed(() => {
+    const schedule = props.schedule;
+    const day = schedule?.active?.day;
+    if (!schedule || day == null) return [];
+    return (schedule.bands ?? []).filter((band) => band.kind === 'light' && band.day === day);
+  });
 
   function goToEnvironment() {
     router.push('/environment/' + props.env.id);
@@ -71,9 +87,6 @@
         <h2 class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">
           {{ env.name }}
         </h2>
-        <span v-if="cropLabel" class="truncate text-sm text-gray-500 dark:text-gray-400">
-          {{ cropLabel }}
-        </span>
       </div>
 
       <p v-if="env.descr" class="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-gray-400">
@@ -118,6 +131,16 @@
             </span>
           </div>
         </div>
+      </div>
+
+      <div v-if="todayLightBands.length" class="mt-3">
+        <LightScheduleBar
+          :bands="todayLightBands"
+          :now-minute="schedule?.active?.minute ?? null"
+          :label="`${env.name} 24-hour light schedule`"
+          show-axis
+          compact
+        />
       </div>
 
       <dl class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm">

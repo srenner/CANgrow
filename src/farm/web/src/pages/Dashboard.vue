@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { CropPublic, CropStageHistoryPublic } from '@/api/types.gen';
-import CropCard from '@/components/CropCard.vue';
+import type { EnvironmentPublic } from '@/api/types.gen';
+import EnvironmentCard from '@/components/EnvironmentCard.vue';
 import NodeDiagram from '@/components/dashboard/NodeDiagram.vue';
 import { useDashboardData } from '@/composables/useDashboardData';
 import { useServiceStatus } from '@/composables/useServiceStatus';
@@ -13,11 +12,12 @@ const { status: serviceStatus, error: serviceStatusError } = useServiceStatus();
 const {
   environments,
   crops,
-  cropTypes,
-  cropStageHistories,
   plants,
+  snapshots,
   nodes,
   environmentContents,
+  environmentSchedules,
+  activeEnvironments,
   environmentError,
   liveError,
   actionBusy,
@@ -26,35 +26,19 @@ const {
   createEnvironment,
 } = useDashboardData();
 
-const activeCrops = computed(() => crops.value.filter((crop) => crop.is_active));
-const environmentNames = computed(
-  () => new Map(environments.value.map((environment) => [environment.id, environment.name])),
-);
-const cropTypeNames = computed(
-  () => new Map(cropTypes.value.map((cropType) => [cropType.id, cropType.name])),
-);
-const plantCountByCrop = computed(() => {
-  const counts = new Map<number, number>();
-  for (const plant of plants.value) {
-    if (!plant.is_active || plant.crop_id == null) continue;
-    counts.set(plant.crop_id, (counts.get(plant.crop_id) ?? 0) + 1);
-  }
-  return counts;
-});
-
-function cropTypeName(crop: CropPublic): string {
-  if (crop.crop_type_id == null) return 'No type';
-  return cropTypeNames.value.get(crop.crop_type_id) ?? 'Unknown type';
+function nodeFor(env: EnvironmentPublic) {
+  if (env.node_id == null) return null;
+  return nodes.value.find((node) => node.id === env.node_id) ?? null;
 }
 
-function currentStageFor(cropId: number): CropStageHistoryPublic | null {
-  const entries = cropStageHistories.value[cropId] ?? [];
-  return [...entries].reverse().find((entry) => entry.left_at == null) ?? null;
+function contentsFor(env: EnvironmentPublic) {
+  return environmentContents.value.get(env.id);
 }
 
-function environmentName(crop: CropPublic): string | null {
-  if (crop.environment_id == null) return null;
-  return environmentNames.value.get(crop.environment_id) ?? null;
+function cropLabel(env: EnvironmentPublic): string | undefined {
+  if (env.primary_crop_id == null) return undefined;
+  const crop = crops.value.find((item) => item.id === env.primary_crop_id);
+  return crop?.name ?? `Crop ${env.primary_crop_id}`;
 }
 </script>
 
@@ -68,27 +52,27 @@ function environmentName(crop: CropPublic): string | null {
     </p>
 
     <section
-      v-if="activeCrops.length"
-      aria-labelledby="active-crops-heading"
+      v-if="activeEnvironments.length"
+      aria-labelledby="active-environments-heading"
       class="space-y-3"
     >
       <h2
-        id="active-crops-heading"
+        id="active-environments-heading"
         class="text-sm font-semibold tracking-wide text-gray-600 uppercase dark:text-gray-300"
       >
-        Active crops
+        Environments
       </h2>
-      <div class="space-y-3">
-        <CropCard
-          v-for="crop in activeCrops"
-          :key="crop.id"
-          :crop="crop"
-          :type-name="cropTypeName(crop)"
-          :environment-name="environmentName(crop)"
-          :current-stage-name="currentStageFor(crop.id)?.stage_name"
-          :plant-count="plantCountByCrop.get(crop.id) ?? 0"
-        />
-      </div>
+      <EnvironmentCard
+        v-for="env in activeEnvironments"
+        :key="env.id"
+        :env="env"
+        :snapshot="snapshots.get(env.id)"
+        :crop-label="cropLabel(env)"
+        :node="nodeFor(env)"
+        :crops="contentsFor(env)?.crops ?? []"
+        :plants="contentsFor(env)?.plants ?? []"
+        :schedule="environmentSchedules.get(env.id) ?? null"
+      />
     </section>
 
     <NodeDiagram

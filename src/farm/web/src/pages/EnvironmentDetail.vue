@@ -8,6 +8,7 @@
                 Live as LiveService } from '@/api/sdk.gen';
     import CanNodeIcon from '@/components/CanNodeIcon.vue';
     import EnvironmentHistorySnapshot from '@/components/EnvironmentHistorySnapshot.vue';
+    import LightScheduleBar from '@/components/LightScheduleBar.vue';
     import LiveChart, { type LiveChartSeries } from '@/components/LiveChart.vue';
     import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
     import PrimaryCropDialog from '@/components/PrimaryCropDialog.vue';
@@ -310,8 +311,6 @@
         (activeSchedule.value?.bands ?? []).filter((band) => band.kind === 'light'),
     );
 
-    const MINUTES_PER_DAY = 24 * 60;
-
     const showAllLightDays = ref(false);
 
     const lightBandsByDay = computed(() =>
@@ -326,23 +325,10 @@
         return lightBandsByDay.value.filter((row) => row.day === activeTargets.value?.day);
     });
 
-    function bandStyle(band: { start_minute: number; end_minute: number }): Record<string, string> {
-        return {
-            left: `${(band.start_minute / MINUTES_PER_DAY) * 100}%`,
-            width: `${((band.end_minute - band.start_minute) / MINUTES_PER_DAY) * 100}%`,
-        };
-    }
-
     const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     function dayLabel(day: number): string {
         return dayLabels[day] ?? `Day ${day}`;
-    }
-
-    function minutesToTime(minutes: number): string {
-        const hours = Math.floor(minutes / 60);
-        const mins = minutes % 60;
-        return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
     }
 
     async function loadHistoryCacheFromServer() {
@@ -409,54 +395,15 @@
                     No light bands scheduled.
                 </p>
                 <div v-else class="mt-3 space-y-1.5">
-                    <div class="flex items-center gap-2 text-[10px] text-gray-500 dark:text-gray-400 tabular-nums">
-                        <span class="w-9 shrink-0"></span>
-                        <div class="relative h-3 min-w-0 flex-1">
-                            <span
-                                v-for="hour in [0, 6, 12, 18, 24]"
-                                :key="hour"
-                                class="absolute whitespace-nowrap"
-                                :style="{
-                                    left: `${(hour / 24) * 100}%`,
-                                    transform:
-                                        hour === 0
-                                            ? 'translateX(0)'
-                                            : hour === 24
-                                                ? 'translateX(-100%)'
-                                                : 'translateX(-50%)',
-                                }"
-                            >
-                                {{ String(hour).padStart(2, '0') }}:00
-                            </span>
-                        </div>
-                    </div>
-                    <div
-                        v-for="row in visibleLightBandsByDay"
+                    <LightScheduleBar
+                        v-for="(row, index) in visibleLightBandsByDay"
                         :key="row.day"
-                        class="flex items-center gap-2"
-                    >
-                        <span class="w-9 shrink-0 text-xs font-medium text-gray-900 dark:text-gray-100">
-                            {{ dayLabel(row.day) }}
-                        </span>
-                        <div
-                            class="relative h-4 min-w-0 flex-1 overflow-hidden rounded bg-gray-100 dark:bg-gray-800"
-                            :aria-label="`${dayLabels[row.day]} light schedule`"
-                        >
-                            <span
-                                v-for="band in row.bands"
-                                :key="band.id"
-                                class="absolute inset-y-0 rounded-sm border-l border-r border-amber-500 bg-amber-400/80"
-                                :style="bandStyle(band)"
-                                :title="`${minutesToTime(band.start_minute)}–${minutesToTime(band.end_minute)}`"
-                            ></span>
-                            <span
-                                v-if="activeTargets && activeTargets.day === row.day"
-                                class="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-rose-500"
-                                :style="{ left: `${(activeTargets.minute / MINUTES_PER_DAY) * 100}%` }"
-                                :title="`Now ${minutesToTime(activeTargets.minute)}`"
-                            ></span>
-                        </div>
-                    </div>
+                        :day-label="dayLabel(row.day)"
+                        :bands="row.bands"
+                        :now-minute="activeTargets?.day === row.day ? activeTargets.minute : null"
+                        :show-axis="index === 0"
+                        :label="`${dayLabels[row.day]} light schedule`"
+                    />
                     <button
                         type="button"
                         class="flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
