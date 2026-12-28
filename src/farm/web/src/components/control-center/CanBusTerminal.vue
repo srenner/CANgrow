@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { PauseIcon, PlayIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import { ClipboardIcon, PauseIcon, PlayIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import type { CanBusFrame } from '@/composables/useCanBusStream';
 import {
   useDashboardLive,
@@ -106,6 +106,26 @@ function formatData(data: string): string {
 function dataLength(frame: CanBusFrame): number {
   return Math.floor(frame.data.length / 2);
 }
+
+function formatFrame(frame: CanBusFrame): string {
+  return [
+    formatTimestamp(frame.timestamp),
+    frame.direction.toUpperCase(),
+    formatCanId(frame.can_id),
+    `[${dataLength(frame)}]`,
+    formatData(frame.data),
+    frame.label,
+  ].join(' ');
+}
+
+async function copyFrames(): Promise<void> {
+  const text = frames.value.map(formatFrame).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Clipboard can be unavailable in insecure or restricted contexts.
+  }
+}
 </script>
 
 <template>
@@ -157,6 +177,16 @@ function dataLength(frame: CanBusFrame): number {
       </div>
 
       <div class="mt-1.5 flex items-center justify-end gap-1">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square text-gray-600 dark:text-gray-300"
+          title="Copy to clipboard"
+          aria-label="Copy to clipboard"
+          :disabled="!frames.length"
+          @click="copyFrames"
+        >
+          <ClipboardIcon class="size-4" />
+        </button>
         <button
           type="button"
           class="btn btn-ghost btn-sm btn-square text-gray-600 dark:text-gray-300"
