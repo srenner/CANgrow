@@ -21,6 +21,23 @@ Also copy the libraries into `CIRCUITPY/lib/`:
 
 `countio` is built into CircuitPython on the RP2040.
 
+### Packaged release
+
+From the repo root, build a user-ready zip with pinned libraries and an
+installer:
+
+```bash
+python3 src/nodes/tools/build_release.py --node plant
+# output: dist/cangrow-plnt-v1.zip
+```
+
+The first build downloads the pinned Adafruit CircuitPython bundle into
+`~/.cache/cangrow-firmware/`; later builds reuse it, or pass `--bundle-zip` for
+offline builds. The zip contains `firmware/` (copy into `CIRCUITPY/`), `install.py`,
+and a `manifest.json` with checksums. Run the installer from the extracted
+archive with `python3 install.py` (or `py install.py` on Windows); it preserves
+an existing `config.py` unless `--reset-config` is passed.
+
 ## Files
 
 | File | Layer | Host-importable? | Responsibility |

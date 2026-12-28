@@ -43,6 +43,29 @@ NODE_SPECS = {
             "adafruit_mcp2515/__init__.py",
             "adafruit_bus_device/__init__.py",
         ),
+        "hardware_note": "BME688 sensor and CAN adapter for an environment node",
+        "disabled_note": (
+            "Relay outputs are disabled by default until relay pins and polarity "
+            "are configured in config.py."
+        ),
+    },
+    "plant": {
+        "name": "cangrow-plnt",
+        "node_type": "plant",
+        "source_dir": "plant",
+        "common_files": ("protocol.py", "identity.py", "can_link.py"),
+        "libraries": ("adafruit_seesaw", "adafruit_mcp2515", "adafruit_bus_device"),
+        "required_libraries": (
+            "adafruit_seesaw/__init__.py",
+            "adafruit_seesaw/seesaw.py",
+            "adafruit_mcp2515/__init__.py",
+            "adafruit_bus_device/__init__.py",
+        ),
+        "hardware_note": "STEMMA soil sensor and CAN adapter for a plant node",
+        "disabled_note": (
+            "The water valve and flow meter are disabled by default until their "
+            "pins and polarity are configured in config.py."
+        ),
     },
 }
 
@@ -164,7 +187,7 @@ def _readme(spec: dict, version: int) -> str:
 
 Requirements
 - Adafruit Feather RP2040 CAN Bus with CircuitPython installed
-- Hardware wired for this node (BME688 and CAN adapter for an environment node)
+- Hardware wired for this node ({spec["hardware_note"]})
 - A USB cable that supports data, not only power
 
 Install
@@ -182,11 +205,10 @@ update. Pass --reset-config to replace it with the release defaults. It never
 deletes other files on the drive.
 
 Manual install: copy the contents of firmware/ into the root of CIRCUITPY/,
-including lib/. If you want to keep your relay or pin settings, back up
-config.py first.
+including lib/. If you want to keep your pin settings, back up config.py
+first.
 
-Relay outputs are disabled by default until relay pins and polarity are
-configured in config.py.
+{spec["disabled_note"]}
 """
 
 
