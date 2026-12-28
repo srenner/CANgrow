@@ -306,7 +306,32 @@
         expectedRange(activeTargets.value?.target_humidity, activeTargets.value?.humidity_tolerance),
     );
 
-    const activeBands = computed(() => activeSchedule.value?.bands ?? []);
+    const lightBands = computed(() =>
+        (activeSchedule.value?.bands ?? []).filter((band) => band.kind === 'light'),
+    );
+
+    const MINUTES_PER_DAY = 24 * 60;
+
+    const showAllLightDays = ref(false);
+
+    const lightBandsByDay = computed(() =>
+        dayLabels.map((_, day) => ({
+            day,
+            bands: lightBands.value.filter((band) => band.day === day),
+        })),
+    );
+
+    const visibleLightBandsByDay = computed(() => {
+        if (showAllLightDays.value || !activeTargets.value) return lightBandsByDay.value;
+        return lightBandsByDay.value.filter((row) => row.day === activeTargets.value?.day);
+    });
+
+    function bandStyle(band: { start_minute: number; end_minute: number }): Record<string, string> {
+        return {
+            left: `${(band.start_minute / MINUTES_PER_DAY) * 100}%`,
+            width: `${((band.end_minute - band.start_minute) / MINUTES_PER_DAY) * 100}%`,
+        };
+    }
 
     const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -318,12 +343,6 @@
         const hours = Math.floor(minutes / 60);
         const mins = minutes % 60;
         return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
-    }
-
-    function bandValueLabel(kind: string, value: number): string {
-        if (kind === 'temperature') return `${value} °C`;
-        if (kind === 'humidity') return `${value} %`;
-        return value > 0 ? 'On' : 'Off';
     }
 
     async function loadHistoryCacheFromServer() {
@@ -382,41 +401,76 @@
                 class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900"
             >
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 class="text-sm font-semibold tracking-wide text-gray-600 uppercase dark:text-gray-300">
-                        Active stage schedule
+                    <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                        {{ activeSchedule.stage_name }}
                     </h2>
-                    <span class="text-xs text-gray-500 dark:text-gray-400">Read-only</span>
                 </div>
-                <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">
-                    {{ activeSchedule.stage_name }}
-                    <template v-if="activeSchedule.targets?.target_temperature != null">
-                        · {{ activeSchedule.targets.target_temperature }} °C
-                        <template v-if="activeSchedule.targets.temperature_tolerance != null">
-                            ± {{ activeSchedule.targets.temperature_tolerance }}
-                        </template>
-                    </template>
-                    <template v-if="activeSchedule.targets?.target_humidity != null">
-                        · {{ activeSchedule.targets.target_humidity }} %
-                        <template v-if="activeSchedule.targets.humidity_tolerance != null">
-                            ± {{ activeSchedule.targets.humidity_tolerance }}
-                        </template>
-                    </template>
+                <p v-if="!lightBands.length" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    No light bands scheduled.
                 </p>
-                <p v-if="!activeBands.length" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                    These targets apply all week.
-                </p>
-                <ul v-else class="mt-3 space-y-1 text-xs text-gray-600 dark:text-gray-400">
-                    <li
-                        v-for="band in activeBands"
-                        :key="band.id"
-                        class="flex flex-wrap items-baseline gap-x-2 tabular-nums"
+                <div v-else class="mt-3 space-y-1.5">
+                    <div class="flex items-center gap-2 text-[10px] text-gray-500 dark:text-gray-400 tabular-nums">
+                        <span class="w-9 shrink-0"></span>
+                        <div class="relative h-3 min-w-0 flex-1">
+                            <span
+                                v-for="hour in [0, 6, 12, 18, 24]"
+                                :key="hour"
+                                class="absolute whitespace-nowrap"
+                                :style="{
+                                    left: `${(hour / 24) * 100}%`,
+                                    transform:
+                                        hour === 0
+                                            ? 'translateX(0)'
+                                            : hour === 24
+                                                ? 'translateX(-100%)'
+                                                : 'translateX(-50%)',
+                                }"
+                            >
+                                {{ String(hour).padStart(2, '0') }}:00
+                            </span>
+                        </div>
+                    </div>
+                    <div
+                        v-for="row in visibleLightBandsByDay"
+                        :key="row.day"
+                        class="flex items-center gap-2"
                     >
-                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ dayLabel(band.day) }}</span>
-                        <span>{{ minutesToTime(band.start_minute) }}–{{ minutesToTime(band.end_minute) }}</span>
-                        <span>{{ band.kind }}: {{ bandValueLabel(band.kind, band.value) }}</span>
-                        <span v-if="band.tolerance != null">± {{ band.tolerance }}</span>
-                    </li>
-                </ul>
+                        <span class="w-9 shrink-0 text-xs font-medium text-gray-900 dark:text-gray-100">
+                            {{ dayLabel(row.day) }}
+                        </span>
+                        <div
+                            class="relative h-4 min-w-0 flex-1 overflow-hidden rounded bg-gray-100 dark:bg-gray-800"
+                            :aria-label="`${dayLabels[row.day]} light schedule`"
+                        >
+                            <span
+                                v-for="band in row.bands"
+                                :key="band.id"
+                                class="absolute inset-y-0 rounded-sm border-l border-r border-amber-500 bg-amber-400/80"
+                                :style="bandStyle(band)"
+                                :title="`${minutesToTime(band.start_minute)}–${minutesToTime(band.end_minute)}`"
+                            ></span>
+                            <span
+                                v-if="activeTargets && activeTargets.day === row.day"
+                                class="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-rose-500"
+                                :style="{ left: `${(activeTargets.minute / MINUTES_PER_DAY) * 100}%` }"
+                                :title="`Now ${minutesToTime(activeTargets.minute)}`"
+                            ></span>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                        :aria-expanded="showAllLightDays"
+                        @click="showAllLightDays = !showAllLightDays"
+                    >
+                        <span
+                            class="inline-block transition-transform"
+                            :class="showAllLightDays ? 'rotate-90' : ''"
+                            aria-hidden="true"
+                        >▸</span>
+                        {{ showAllLightDays ? 'Show today only' : 'Show all days' }}
+                    </button>
+                </div>
             </section>
             <div>
                 <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands" :x-range="xRange"></LiveChart>
