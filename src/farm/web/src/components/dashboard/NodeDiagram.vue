@@ -16,6 +16,7 @@ import {
   nodeTypeLabel,
   type NodeConnectivityValue,
 } from '@/util/nodes';
+import { getServiceStatusBadge, type ServiceStatusTone } from '@/util/serviceStatus';
 
 const router = useRouter();
 
@@ -103,37 +104,15 @@ const newPlantNodes = computed(() =>
 const dragging = ref<{ id: number; nodeType: string } | null>(null);
 const dropTarget = ref<string | null>(null);
 
-type ServiceStatusTone = 'online' | 'offline' | 'checking';
-
 const SERVICE_STATUS_CLASS: Record<ServiceStatusTone, string> = {
   online: 'fill-emerald-700 dark:fill-emerald-400',
   offline: 'fill-red-600 dark:fill-red-400',
   checking: 'fill-gray-500 dark:fill-gray-400',
 };
 
-const serviceBadge = computed<{ label: string; tone: ServiceStatusTone }>(() => {
-  if (props.serviceStatusError) {
-    return { label: 'Offline', tone: 'offline' };
-  }
-  const status = props.serviceStatus;
-  if (!status) {
-    return { label: 'Checking…', tone: 'checking' };
-  }
-  const mode = status.mode === 'mqtt' ? 'MQTT' : status.mode === 'http' ? 'HTTP' : '';
-  if (status.online) {
-    return {
-      label: mode ? `Online · ${mode}` : 'Online',
-      tone: 'online',
-    };
-  }
-  if (status.can_connected === false) {
-    return { label: 'Offline · CAN', tone: 'offline' };
-  }
-  return {
-    label: mode ? `Offline · ${mode}` : 'Offline',
-    tone: 'offline',
-  };
-});
+const serviceBadge = computed(() =>
+  getServiceStatusBadge(props.serviceStatus, props.serviceStatusError),
+);
 
 const serviceStatusClass = computed(() => SERVICE_STATUS_CLASS[serviceBadge.value.tone]);
 
@@ -365,16 +344,7 @@ const layout = computed(() => {
 </script>
 
 <template>
-  <section aria-labelledby="node-diagram-heading">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3
-        id="node-diagram-heading"
-        class="text-sm font-semibold tracking-wide text-gray-600 uppercase dark:text-gray-300"
-      >
-        Node map
-      </h3>
-    </div>
-
+  <div>
     <p
       v-if="actionError"
       class="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
@@ -656,7 +626,7 @@ const layout = computed(() => {
         </ul>
       </section>
     </div>
-  </section>
+  </div>
 </template>
 
 <style scoped></style>

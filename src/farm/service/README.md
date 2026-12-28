@@ -46,8 +46,10 @@ uv run python canctl.py factory-reset 1
 In real CAN mode the service taps every RX/TX frame in the CAN worker and
 batches it to `POST /live/can-frames` on the API. The tap is best effort: if
 the API is slow or down, queued frames are dropped rather than blocking the
-CAN loop. The dashboard's Control center opens `/live/ws/can-bus` only while
-its CAN bus expando is open and replays the API's last 400 frames on connect.
+CAN loop. The dashboard's CAN bus widget opens `/live/ws/can-bus` only in its
+full view (replaying the API's last 400 frames on connect), polls
+`/live/can-bus/summary` from its status view, and makes no requests when
+dismissed.
 
 ## Service liveness
 

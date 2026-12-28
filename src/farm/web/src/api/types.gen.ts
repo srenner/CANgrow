@@ -41,6 +41,25 @@ export type ActiveTargets = {
 };
 
 /**
+ * CanBusSummary
+ */
+export type CanBusSummary = {
+    /**
+     * Buffered Frames
+     */
+    buffered_frames: number;
+    /**
+     * Frames Per Second
+     */
+    frames_per_second: number;
+    last_frame?: CanFrameMessage | null;
+    /**
+     * Last Frame Age Ms
+     */
+    last_frame_age_ms?: number | null;
+};
+
+/**
  * CanFrameMessage
  */
 export type CanFrameMessage = {
@@ -2388,6 +2407,22 @@ export type PostLiveCanFramesResponses = {
 };
 
 export type PostLiveCanFramesResponse = PostLiveCanFramesResponses[keyof PostLiveCanFramesResponses];
+
+export type GetLiveCanBusSummaryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/live/can-bus/summary';
+};
+
+export type GetLiveCanBusSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: CanBusSummary;
+};
+
+export type GetLiveCanBusSummaryResponse = GetLiveCanBusSummaryResponses[keyof GetLiveCanBusSummaryResponses];
 
 export type GetSystemStatusData = {
     body?: never;

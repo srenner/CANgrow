@@ -22,9 +22,11 @@
     crops?: CropPublic[];
     plants?: PlantPublic[];
     schedule?: EnvironmentStageSchedulePublic | null;
+    embedded?: boolean;
   }>(), {
     crops: () => [],
     plants: () => [],
+    embedded: false,
   });
   const router = useRouter();
 
@@ -71,7 +73,12 @@
 
 <template>
   <article
-    class="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700 sm:flex-row sm:items-center"
+    :class="[
+      'flex flex-col gap-4 sm:flex-row sm:items-center',
+      embedded
+        ? ''
+        : 'rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700',
+    ]"
   >
     <button
       type="button"
@@ -84,7 +91,7 @@
 
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <h2 v-if="!embedded" class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">
           {{ env.name }}
         </h2>
       </div>
