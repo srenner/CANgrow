@@ -1,19 +1,7 @@
-"""Identity token and non-volatile record shared by CANgrow nodes.
+"""Manage a node's hardware token and node Id.
 
-The token is 5 random bytes rendered as eight Crockford base32 characters. The
-assigned node ID is stored next to it in a two-slot record inside
-``microcontroller.nvm``.
-
-This module is node-type agnostic: ``load_identity()`` takes the node type code
-and name prefix so an environment and a plant image can share it. A record is
-only reused when its node-type byte matches, so reflashing a board with a
-different firmware image generates a fresh token instead of inheriting the old
-identity.
-
-RP2040 caveat: CircuitPython implements an NVM write by erasing and rewriting a
-whole flash sector, so both slots share one failure window. They protect against
-a corrupt record, not against a power loss mid-write. If both slots fail
-validation, the identity is regenerated and the node re-enters discovery.
+The hardware token is 5 random bytes represented as 8 base32 chars.
+The node Id is the sequential number assigned by the farm (1–65535).
 """
 
 import os
@@ -42,7 +30,7 @@ def crc8(data):
 
 
 def token_to_string(token):
-    """Render a 5-byte token as eight Crockford base32 characters."""
+    """Render a 5-byte token as eight characters."""
     if len(token) != TOKEN_SIZE:
         raise ValueError("token must be 5 bytes")
     value = 0
@@ -100,7 +88,7 @@ def _decode_record(raw):
 
 
 class Identity:
-    """Token plus assigned node ID, with optional persistence."""
+    """Hardware token plus node Id, with optional persistence."""
 
     def __init__(self, token, assigned_id=0, seq=0, node_type=0, name_prefix=""):
         self.token = bytes(token)
