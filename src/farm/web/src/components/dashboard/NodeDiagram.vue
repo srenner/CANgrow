@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import type {
   EnvironmentPublic,
   NodePublic,
@@ -11,6 +12,8 @@ import NewNodeCard from '@/components/nodes/NewNodeCard.vue';
 import type { EnvironmentContents } from '@/util/environmentContents';
 import { formatDateTime } from '@/util/dates';
 import { nodeConnectivity, nodeTypeLabel } from '@/util/nodes';
+
+const router = useRouter();
 
 const props = defineProps<{
   nodes: NodePublic[];
@@ -216,6 +219,18 @@ function statusIconClass(node: NodePublic): string {
 
 function statusLabel(node: NodePublic): string {
   return busStatus(node) === 'online' ? 'Online' : 'Offline';
+}
+
+function isEnvironmentCard(item: DiagramItem): boolean {
+  return item.node.node_type === 'environment';
+}
+
+function onCardClick(item: DiagramItem, environmentId: number): void {
+  if (isEnvironmentCard(item)) openEnvironment(environmentId);
+}
+
+function openEnvironment(environmentId: number): void {
+  void router.push(`/environment/${environmentId}`);
 }
 
 function truncate(text: string, max: number): string {
@@ -512,7 +527,17 @@ const layout = computed(() => {
             {{ truncate(group.title, 28) }}
           </text>
 
-          <g v-for="card in group.cards" :key="card.item.node.id">
+          <g
+            v-for="card in group.cards"
+            :key="card.item.node.id"
+            :class="isEnvironmentCard(card.item) ? 'cursor-pointer' : ''"
+            :role="isEnvironmentCard(card.item) ? 'link' : undefined"
+            :tabindex="isEnvironmentCard(card.item) ? 0 : undefined"
+            :aria-label="isEnvironmentCard(card.item) ? `Open environment ${group.title}` : undefined"
+            @click="onCardClick(card.item, group.environmentId)"
+            @keydown.enter.prevent="onCardClick(card.item, group.environmentId)"
+            @keydown.space.prevent="onCardClick(card.item, group.environmentId)"
+          >
             <title>{{ cardTooltip(card.item) }}</title>
             <rect
               :x="card.x"
