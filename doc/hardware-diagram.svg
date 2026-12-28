@@ -145,13 +145,8 @@
     1 per environment
   </text>
 
-  <rect class="box" x="64" y="338" width="280" height="80" rx="8" />
-  <text x="204" y="383" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
-    CircuitPython
-  </text>
-
-  <rect class="box" x="64" y="432" width="280" height="80" rx="8" />
-  <text x="204" y="477" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+  <rect class="box" x="64" y="388" width="280" height="80" rx="8" />
+  <text x="204" y="433" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
     Sensors &amp; Controls
   </text>
 
@@ -162,13 +157,8 @@
   </text>
   <text x="696" y="322" text-anchor="end" class="muted" font-size="10.5">1 per plant</text>
 
-  <rect class="box" x="416" y="338" width="280" height="80" rx="8" />
-  <text x="556" y="383" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
-    CircuitPython
-  </text>
-
-  <rect class="box" x="416" y="432" width="280" height="80" rx="8" />
-  <text x="556" y="477" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
+  <rect class="box" x="416" y="388" width="280" height="80" rx="8" />
+  <text x="556" y="433" text-anchor="middle" class="fg" font-size="13.5" font-weight="600">
     Sensors &amp; Controls
   </text>
 </svg>
