@@ -11,7 +11,11 @@ import CanChipGlyph from '@/components/CanChipGlyph.vue';
 import NewNodeCard from '@/components/nodes/NewNodeCard.vue';
 import type { EnvironmentContents } from '@/util/environmentContents';
 import { formatDateTime } from '@/util/dates';
-import { nodeConnectivity, nodeTypeLabel } from '@/util/nodes';
+import {
+  nodeConnectivity,
+  nodeTypeLabel,
+  type NodeConnectivityValue,
+} from '@/util/nodes';
 
 const router = useRouter();
 
@@ -48,7 +52,7 @@ interface LaidOutGroup extends DiagramGroup {
   y: number;
   width: number;
   height: number;
-  centerX: number;
+  centerY: number;
   cards: { item: DiagramItem; x: number; y: number }[];
 }
 
@@ -61,19 +65,22 @@ const GROUP_GAP = 20;
 const MARGIN = 12;
 /** Gap between the "Node map" header and the diagram, in CSS pixels. */
 const DIAGRAM_GAP_PX = 16;
-/** Empty environment-sized slots kept to the right of the bus for new environments. */
+/** Empty environment-sized rows kept below the bus for new environments. */
 const EXTRA_ENVIRONMENT_SLOTS = 1;
 const FARM_W = 160;
 const FARM_H = 76;
 const FARM_GAP = 36;
-const BUS_Y = 140;
-const GROUP_TOP = 180;
 
-type BusStatus = 'online' | 'offline';
-
-const STATUS_ICON_CLASS: Record<BusStatus, string> = {
+const STATUS_ICON_CLASS: Record<NodeConnectivityValue, string> = {
   online: 'text-emerald-600 dark:text-emerald-400',
-  offline: 'text-gray-400 dark:text-gray-500',
+  offline: 'text-red-600 dark:text-red-400',
+  unknown: 'text-gray-400 dark:text-gray-500',
+};
+
+const STATUS_LABEL: Record<NodeConnectivityValue, string> = {
+  online: 'Online',
+  offline: 'Offline',
+  unknown: 'Unknown',
 };
 const CAN_ICON_SCALE = 14 / 24;
 
@@ -209,16 +216,12 @@ function onBusDrop(event: DragEvent): void {
   if (node) emit('create-environment', node);
 }
 
-function busStatus(node: NodePublic): BusStatus {
-  return nodeConnectivity(node.last_seen_at) === 'online' ? 'online' : 'offline';
-}
-
 function statusIconClass(node: NodePublic): string {
-  return STATUS_ICON_CLASS[busStatus(node)];
+  return STATUS_ICON_CLASS[nodeConnectivity(node.last_seen_at)];
 }
 
 function statusLabel(node: NodePublic): string {
-  return busStatus(node) === 'online' ? 'Online' : 'Offline';
+  return STATUS_LABEL[nodeConnectivity(node.last_seen_at)];
 }
 
 function isEnvironmentCard(item: DiagramItem): boolean {
@@ -299,51 +302,49 @@ const groups = computed<DiagramGroup[]>(() => {
 });
 
 const layout = computed(() => {
-  const groupWidth = CARD_W + GROUP_PAD * 2;
-  const count = groups.value.length;
-  const totalGroupsWidth =
-    count > 0 ? count * groupWidth + (count - 1) * GROUP_GAP : 0;
+  const rowHeight = GROUP_HEADER + CARD_H + GROUP_PAD;
   const farmX = MARGIN;
-  const farmY = BUS_Y - FARM_H / 2;
-  const busStartX = farmX + FARM_W;
-  const groupsMinX = busStartX + FARM_GAP;
-  const reservedWidth = EXTRA_ENVIRONMENT_SLOTS * (groupWidth + GROUP_GAP);
-  const width = Math.max(
-    720,
-    groupsMinX + totalGroupsWidth + reservedWidth + MARGIN,
-  );
-  const startX = groupsMinX;
+  const farmY = MARGIN;
+  const busX = farmX + FARM_W / 2;
+  const busStartY = farmY + FARM_H;
+  const groupsX = busX + FARM_GAP;
+  const groupsStartY = farmY + FARM_H + GROUP_GAP;
 
-  let cursorX = startX;
+  let cursorY = groupsStartY;
   const laidOutGroups: LaidOutGroup[] = groups.value.map((group) => {
-    const x = cursorX;
-    cursorX += groupWidth + GROUP_GAP;
-    const height =
-      GROUP_HEADER +
-      group.items.length * CARD_H +
-      (group.items.length - 1) * CARD_GAP +
-      GROUP_PAD;
+    const y = cursorY;
+    cursorY += rowHeight + GROUP_GAP;
+    const width =
+      GROUP_PAD * 2 +
+      group.items.length * CARD_W +
+      (group.items.length - 1) * CARD_GAP;
     return {
       ...group,
-      x,
-      y: GROUP_TOP,
-      width: groupWidth,
-      height,
-      centerX: x + groupWidth / 2,
+      x: groupsX,
+      y,
+      width,
+      height: rowHeight,
+      centerY: y + rowHeight / 2,
       cards: group.items.map((item, index) => ({
         item,
-        x: x + GROUP_PAD,
-        y: GROUP_TOP + GROUP_HEADER + index * (CARD_H + CARD_GAP),
+        x: groupsX + GROUP_PAD + index * (CARD_W + CARD_GAP),
+        y: y + GROUP_HEADER,
       })),
     };
   });
 
-  const maxGroupHeight = laidOutGroups.reduce(
-    (max, group) => Math.max(max, group.height),
-    0,
+  const maxGroupRight = laidOutGroups.reduce(
+    (max, group) => Math.max(max, group.x + group.width),
+    groupsX,
+  );
+  const width = Math.max(720, maxGroupRight + MARGIN);
+  const reservedHeight = EXTRA_ENVIRONMENT_SLOTS * (rowHeight + GROUP_GAP);
+  const lastGroupBottom = laidOutGroups.reduce(
+    (bottom, group) => Math.max(bottom, group.y + rowHeight),
+    groupsStartY - GROUP_GAP,
   );
   const contentBottom = Math.max(
-    laidOutGroups.length ? GROUP_TOP + maxGroupHeight : 0,
+    lastGroupBottom + reservedHeight,
     farmY + FARM_H,
   );
   const height = contentBottom + MARGIN;
@@ -351,14 +352,14 @@ const layout = computed(() => {
   return {
     width,
     height,
-    viewBox: `0 ${farmY} ${width} ${height - farmY}`,
+    viewBox: `0 0 ${width} ${height}`,
     groups: laidOutGroups,
     farmX,
     farmY,
     farmCenterX: farmX + FARM_W / 2,
-    busY: BUS_Y,
-    busStartX,
-    busEndX: width - MARGIN,
+    busX,
+    busStartY,
+    busEndY: contentBottom,
   };
 });
 </script>
@@ -403,32 +404,31 @@ const layout = computed(() => {
           {{ serviceBadge.label }}.
         </desc>
 
-        <!-- CAN bus: farm terminates the left end -->
+        <!-- CAN bus: farm terminates the top end -->
         <path
-          :d="`M ${layout.busStartX} ${layout.busY} H ${layout.busEndX}`"
+          :d="`M ${layout.busX} ${layout.busStartY} V ${layout.busEndY}`"
           class="fill-none"
           :class="
             dropTarget === 'bus'
               ? 'stroke-amber-500 dark:stroke-amber-400'
-              : 'stroke-emerald-600 dark:stroke-emerald-400'
+              : 'stroke-gray-400 dark:stroke-gray-500'
           "
           stroke-width="3"
           stroke-linecap="round"
         />
         <text
-          :x="layout.busEndX"
-          :y="layout.busY - 8"
-          text-anchor="end"
+          :x="layout.busX + 12"
+          :y="layout.busEndY - 6"
           class="fill-gray-500 dark:fill-gray-400"
           font-size="11"
         >
           {{ dropTarget === 'bus' ? 'Drop to create environment' : 'CAN bus' }}
         </text>
         <rect
-          :x="layout.busStartX"
-          :y="layout.busY - 18"
-          :width="Math.max(1, layout.busEndX - layout.busStartX)"
-          :height="36"
+          :x="layout.busX - 18"
+          :y="layout.busStartY"
+          :width="36"
+          :height="Math.max(1, layout.busEndY - layout.busStartY)"
           fill="transparent"
           pointer-events="all"
           @dragover="onBusDragOver"
@@ -450,7 +450,7 @@ const layout = computed(() => {
           :x="layout.farmCenterX"
           :y="layout.farmY + 30"
           text-anchor="middle"
-          class="fill-emerald-700 dark:fill-emerald-400"
+          class="fill-gray-600 dark:fill-gray-300"
           font-size="12"
           font-weight="700"
           letter-spacing="1.1"
@@ -490,16 +490,16 @@ const layout = computed(() => {
             pointer-events="all"
           />
           <path
-            :d="`M ${group.centerX} ${layout.busY} V ${group.y}`"
-            class="fill-none stroke-emerald-600 dark:stroke-emerald-400"
+            :d="`M ${layout.busX} ${group.centerY} H ${group.x}`"
+            class="fill-none stroke-gray-400 dark:stroke-gray-500"
             stroke-width="3"
             stroke-linecap="round"
           />
           <circle
-            :cx="group.centerX"
-            :cy="layout.busY"
+            :cx="layout.busX"
+            :cy="group.centerY"
             r="5"
-            class="fill-emerald-600 dark:fill-emerald-400"
+            class="fill-gray-400 dark:fill-gray-500"
           />
           <rect
             :x="group.x"
@@ -584,7 +584,7 @@ const layout = computed(() => {
             <text
               :x="card.x + 12"
               :y="card.y + 59"
-              class="fill-emerald-700 dark:fill-emerald-400"
+              class="fill-gray-600 dark:fill-gray-300"
               font-size="10"
               font-weight="600"
             >

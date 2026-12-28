@@ -14,7 +14,7 @@
 
     const STATUS_CONFIG: Record<NodeConnectivityValue, { label: string; colorClass: string }> = {
         online: { label: 'Online', colorClass: 'text-emerald-600 dark:text-emerald-400' },
-        offline: { label: 'Offline', colorClass: 'text-gray-400 dark:text-gray-500' },
+        offline: { label: 'Offline', colorClass: 'text-red-600 dark:text-red-400' },
         unknown: { label: 'Unknown', colorClass: 'text-amber-500 dark:text-amber-400' },
     };
 
