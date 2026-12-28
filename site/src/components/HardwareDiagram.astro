@@ -11,12 +11,12 @@
     >
       <title id="hardware-diagram-title">CANgrow hardware overview</title>
       <desc id="hardware-diagram-desc">
-        A Raspberry Pi 5 with a PiCAN hat forms the farm node and connects to a CAN bus.
-        Environment nodes and plant nodes share the bus, and plant nodes live inside the
-        environment boundary. Each node uses an RP2040 microcontroller with an MCP2515 CAN
-        controller. Environment nodes read a BME688 sensor and switch relays for light,
-        heat, and humidity. Plant nodes read soil moisture and temperature, switch a water
-        valve relay, and measure water flow.
+        A Raspberry Pi 5 with a PiCAN hat forms the farm node and connects to a CAN + 12 V
+        bus. Environment nodes and plant nodes share the bus, and plant nodes live inside
+        the environment boundary. Each node uses an RP2040 microcontroller with an MCP2515
+        CAN controller. Environment nodes read a BME688 sensor and switch relays for light,
+        heat, and humidity. Plant nodes read soil moisture and temperature, switch a
+        motorized water valve, and measure water flow.
       </desc>
 
       <!-- CAN bus -->
@@ -65,7 +65,7 @@
           <circle cx="556" cy="212" r="5" />
         </g>
         <text x="420" y="240" text-anchor="middle" fill="var(--muted)" font-size="12">
-          CAN bus · 500 kbit/s
+          CAN bus · 12v · 500 kbit/s
         </text>
         <path
           class="bus-hit"
@@ -396,7 +396,7 @@
           stroke="var(--rule)"
         />
         <text x="432" y="461" fill="var(--fg)" font-size="12">
-          Water valve · relay output
+          Water valve · MOSFET-switched
         </text>
       </g>
 
@@ -458,8 +458,8 @@
       body: 'The PiCAN board adds a CAN controller and transceiver to the Raspberry Pi, connecting the farm node to the wired CAN bus.',
     },
     'can-bus': {
-      title: 'CAN bus',
-      body: 'All nodes share a wired CAN bus. It carries sensor readings, node status, and commands between the farm and the nodes.',
+      title: 'CAN + 12 V bus',
+      body: 'All nodes share a wired CAN bus with 12 V power, daisy-chained over CAT6. It carries sensor readings, node status, and commands between the farm and the nodes. A 120 ohm terminator at each physical end closes the bus.',
     },
     'environment-node': {
       title: 'Environment node',
@@ -483,7 +483,7 @@
     },
     'water-valve': {
       title: 'Water valve',
-      body: 'A relay switches the 12 V solenoid valve to start and stop watering.',
+      body: 'A low-side MOSFET driver switches a ZAOJIAO CWX-15N motorized ball valve. The valve is normally closed and returns closed on power loss; it is powered while open.',
     },
     'flow-meter': {
       title: 'Flow meter',
