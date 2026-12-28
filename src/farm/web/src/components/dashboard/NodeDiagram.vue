@@ -6,10 +6,11 @@ import type {
   PlantPublic,
   SystemStatusPublic,
 } from '@/api/types.gen';
+import CanChipGlyph from '@/components/CanChipGlyph.vue';
 import NewNodeCard from '@/components/nodes/NewNodeCard.vue';
 import type { EnvironmentContents } from '@/util/environmentContents';
 import { formatDateTime } from '@/util/dates';
-import { nodeStatusMeta, nodeTypeLabel } from '@/util/nodes';
+import { nodeConnectivity, nodeTypeLabel } from '@/util/nodes';
 
 const props = defineProps<{
   nodes: NodePublic[];
@@ -65,13 +66,13 @@ const FARM_GAP = 36;
 const BUS_Y = 140;
 const GROUP_TOP = 180;
 
-const STATUS_DOT_CLASS: Record<string, string> = {
-  online: 'fill-emerald-500',
-  assigned: 'fill-sky-500',
-  discovered: 'fill-amber-500',
-  offline: 'fill-gray-400 dark:fill-gray-500',
-  faulted: 'fill-red-500',
+type BusStatus = 'online' | 'offline';
+
+const STATUS_ICON_CLASS: Record<BusStatus, string> = {
+  online: 'text-emerald-600 dark:text-emerald-400',
+  offline: 'text-gray-400 dark:text-gray-500',
 };
+const CAN_ICON_SCALE = 14 / 24;
 
 const activeNodes = computed(() => props.nodes.filter((node) => node.is_active));
 const newNodes = computed(() =>
@@ -205,8 +206,16 @@ function onBusDrop(event: DragEvent): void {
   if (node) emit('create-environment', node);
 }
 
-function statusDotClass(status: string): string {
-  return STATUS_DOT_CLASS[status] ?? 'fill-gray-400 dark:fill-gray-500';
+function busStatus(node: NodePublic): BusStatus {
+  return nodeConnectivity(node.last_seen_at) === 'online' ? 'online' : 'offline';
+}
+
+function statusIconClass(node: NodePublic): string {
+  return STATUS_ICON_CLASS[busStatus(node)];
+}
+
+function statusLabel(node: NodePublic): string {
+  return busStatus(node) === 'online' ? 'Online' : 'Offline';
 }
 
 function truncate(text: string, max: number): string {
@@ -226,7 +235,7 @@ function cardTooltip(item: DiagramItem): string {
     nodeTitle(item.node),
     item.node.hardware_uid,
     nodeTypeLabel(item.node.node_type),
-    `Status: ${nodeStatusMeta(item.node.status).label}`,
+    `Status: ${statusLabel(item.node)}`,
   ];
   if (item.node.node_id != null) parts.push(`Node Id: ${item.node.node_id}`);
   if (item.node.last_seen_at != null) parts.push(`Last seen: ${formatDateTime(item.node.last_seen_at)}`);
@@ -514,19 +523,20 @@ const layout = computed(() => {
               stroke-width="1.5"
               class="fill-white stroke-gray-200 dark:fill-gray-900 dark:stroke-gray-700"
             />
-            <circle
-              :cx="card.x + 14"
-              :cy="card.y + 18"
-              r="4"
-              :class="statusDotClass(card.item.node.status)"
-            />
+            <g
+              :transform="`translate(${card.x + 6} ${card.y + 11}) scale(${CAN_ICON_SCALE})`"
+              :class="statusIconClass(card.item.node)"
+              aria-hidden="true"
+            >
+              <CanChipGlyph />
+            </g>
             <text
               :x="card.x + 24"
               :y="card.y + 22"
               class="fill-gray-600 dark:fill-gray-300"
               font-size="10"
             >
-              {{ nodeStatusMeta(card.item.node.status).label }}
+              {{ statusLabel(card.item.node) }}
             </text>
             <text
               :x="card.x + CARD_W - 12"

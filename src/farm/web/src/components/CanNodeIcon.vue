@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { computed } from 'vue';
-    import { CpuChipIcon } from '@heroicons/vue/24/outline';
+    import CanChipGlyph from '@/components/CanChipGlyph.vue';
     import { nodeConnectivity, type NodeConnectivityValue } from '@/util/nodes';
     import { useDateFormatter } from '@/composables/useDateFormatter';
 
@@ -44,6 +44,16 @@
         :aria-label="ariaLabel"
         :title="title"
     >
-        <CpuChipIcon :class="[sizeClass, config.colorClass]" aria-hidden="true" />
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            :class="[sizeClass, config.colorClass]"
+            aria-hidden="true"
+        >
+            <CanChipGlyph />
+        </svg>
     </span>
 </template>
