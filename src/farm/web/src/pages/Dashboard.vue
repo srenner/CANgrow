@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EnvironmentPublic } from '@/api/types.gen';
+import ControlCenter from '@/components/control-center/ControlCenter.vue';
 import EnvironmentCard from '@/components/EnvironmentCard.vue';
-import NodeDiagram from '@/components/dashboard/NodeDiagram.vue';
 import { useDashboardData } from '@/composables/useDashboardData';
 import { useServiceStatus } from '@/composables/useServiceStatus';
 
@@ -75,7 +75,7 @@ function cropLabel(env: EnvironmentPublic): string | undefined {
       />
     </section>
 
-    <NodeDiagram
+    <ControlCenter
       :nodes="nodes"
       :environments="environments"
       :plants="plants"

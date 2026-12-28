@@ -365,17 +365,14 @@ const layout = computed(() => {
 </script>
 
 <template>
-  <section
-    aria-labelledby="node-diagram-heading"
-    class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900"
-  >
+  <section aria-labelledby="node-diagram-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2
+      <h3
         id="node-diagram-heading"
         class="text-sm font-semibold tracking-wide text-gray-600 uppercase dark:text-gray-300"
       >
-        Control center
-      </h2>
+        Node map
+      </h3>
     </div>
 
     <p

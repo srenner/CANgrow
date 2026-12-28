@@ -4,9 +4,12 @@ import logging
 import threading
 from typing import Any
 
+from shared.models.can_frame import CanFrameDirection
+
 from cangrow_service.can import protocol
 from cangrow_service.can.registry import NodeRegistry
 from cangrow_service.can.router import TelemetryRouter
+from cangrow_service.can.tap import CanFrameTap
 from cangrow_service.can.transport import CanTransport
 
 logger = logging.getLogger(__name__)
@@ -26,10 +29,12 @@ class CanWorker:
         transport: CanTransport,
         registry: NodeRegistry,
         router: TelemetryRouter,
+        tap: CanFrameTap | None = None,
     ) -> None:
         self._transport = transport
         self._registry = registry
         self._router = router
+        self._tap = tap
         self._tx_lock = threading.Lock()
         self._sequence = 0
 
@@ -44,6 +49,7 @@ class CanWorker:
                 continue
             if frame is None:
                 continue
+            self._publish_frame("rx", *frame)
             try:
                 self._handle_frame(*frame)
             except Exception:
@@ -87,6 +93,7 @@ class CanWorker:
 
         if not sent:
             raise RuntimeError("CAN send failed")
+        self._publish_frame("tx", can_id, data, f"COMMAND {command}")
         logger.info(
             "Sent command %s to CAN node %d (arg=%d, seq=%d)",
             command,
@@ -157,3 +164,19 @@ class CanWorker:
                 "Failed to send ASSIGN for node Id %d; node will retry HELLO",
                 assigned_id,
             )
+            return
+        self._publish_frame("tx", can_id, payload, "ASSIGN")
+
+    def _publish_frame(
+        self,
+        direction: CanFrameDirection,
+        can_id: int,
+        data: bytes,
+        label: str | None = None,
+    ) -> None:
+        if self._tap is None:
+            return
+        try:
+            self._tap.publish(direction, can_id, data, label)
+        except Exception:
+            logger.exception("Failed to publish CAN frame to tap")

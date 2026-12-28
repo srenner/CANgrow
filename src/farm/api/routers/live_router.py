@@ -1,10 +1,12 @@
 import asyncio
 import logging
+from collections import deque
 from typing import List
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from database import get_session  # noqa: F401  shared session dependency for future persistence
 from shared.live_cache import LiveCache
+from shared.models.can_frame import CanFrameMessage
 from shared.models.environment_history import (
     EnvironmentHistory,
     EnvironmentHistoryCreate,
@@ -24,6 +26,11 @@ latest_environment_snapshots: dict[int, EnvironmentSnapshot] = {}
 
 ws_connections: dict[int, set[WebSocket]] = {}
 _environment_broadcast_locks: dict[int, asyncio.Lock] = {}
+
+CAN_FRAME_BUFFER_SIZE = 400
+can_frame_buffer: deque[CanFrameMessage] = deque(maxlen=CAN_FRAME_BUFFER_SIZE)
+ws_can_connections: set[WebSocket] = set()
+_can_broadcast_lock = asyncio.Lock()
 
 
 def _get_environment_broadcast_lock(environment_id: int) -> asyncio.Lock:
@@ -121,3 +128,41 @@ async def _ingest_entry(validated_environment_history: EnvironmentHistory) -> No
 async def post_live_environment_history(*, environment_history: EnvironmentHistoryCreate):
     await _ingest_entry(EnvironmentHistory.model_validate(environment_history))
     return len(environment_history_cache.items)
+
+
+@router.post("/can-frames", response_model=int, operation_id="postLiveCanFrames")
+async def post_live_can_frames(*, frames: List[CanFrameMessage]) -> int:
+    if not frames:
+        return len(can_frame_buffer)
+    can_frame_buffer.extend(frames)
+    payload = [frame.model_dump() for frame in frames]
+    async with _can_broadcast_lock:
+        stale: list[WebSocket] = []
+        for connection in list(ws_can_connections):
+            try:
+                await connection.send_json(payload)
+            except Exception:
+                stale.append(connection)
+        for connection in stale:
+            ws_can_connections.discard(connection)
+            logger.info("Dropped CAN bus socket (%d open)", len(ws_can_connections))
+    return len(can_frame_buffer)
+
+
+@router.websocket("/ws/can-bus")
+async def can_bus_ws(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        async with _can_broadcast_lock:
+            backlog = [frame.model_dump() for frame in can_frame_buffer]
+            if backlog:
+                await websocket.send_json(backlog)
+            ws_can_connections.add(websocket)
+        logger.info("CAN bus socket connected (%d open)", len(ws_can_connections))
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        ws_can_connections.discard(websocket)
+        logger.info("CAN bus socket closed (%d open)", len(ws_can_connections))

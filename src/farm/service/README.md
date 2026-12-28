@@ -41,6 +41,14 @@ uv run python canctl.py factory-reset 1
 - `--api-url`, `--seed`, `--light-cycle`, `--heat-cycle`
 - `--can-channel`, `--can-interface` (`socketcan`), `--control-socket` (`/tmp/cangrow-control.sock`)
 
+## Live CAN bus frames
+
+In real CAN mode the service taps every RX/TX frame in the CAN worker and
+batches it to `POST /live/can-frames` on the API. The tap is best effort: if
+the API is slow or down, queued frames are dropped rather than blocking the
+CAN loop. The dashboard's Control center opens `/live/ws/can-bus` only while
+its CAN bus expando is open and replays the API's last 400 frames on connect.
+
 ## Service liveness
 
 The service posts `POST /system/heartbeat` every 5 s with its active sink mode,
