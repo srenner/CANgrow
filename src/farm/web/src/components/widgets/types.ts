@@ -5,4 +5,6 @@ export interface BoardWidget {
   kind: string;
   title: string;
   defaultState: WidgetState;
+  /** Whether this widget's content responds to the board feed-rate slider. */
+  usesFeedRate?: boolean;
 }

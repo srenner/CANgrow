@@ -3,7 +3,6 @@ import { computed, nextTick, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import CanNodeIcon from '@/components/CanNodeIcon.vue';
-import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
 import LiveMoistureStatus from '@/components/plant/widgets/LiveMoistureStatus.vue';
 import LiveMoistureWidget from '@/components/plant/widgets/LiveMoistureWidget.vue';
 import LiveTemperatureStatus from '@/components/plant/widgets/LiveTemperatureStatus.vue';
@@ -15,21 +14,14 @@ import PlantSummaryWidget from '@/components/plant/widgets/PlantSummaryWidget.vu
 import PlantWidgetIcon from '@/components/plant/widgets/PlantWidgetIcon.vue';
 import ReadingsByStageStatus from '@/components/plant/widgets/ReadingsByStageStatus.vue';
 import ReadingsByStageWidget from '@/components/plant/widgets/ReadingsByStageWidget.vue';
-import {
-  LIVE_MOISTURE_WIDGET_ID,
-  LIVE_TEMPERATURE_WIDGET_ID,
-  PLANT_WIDGETS,
-} from '@/components/plant/widgets/registry';
+import { PLANT_WIDGETS } from '@/components/plant/widgets/registry';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
-import type { WidgetState } from '@/composables/useWidgetLayout';
-import { useDateFormatter } from '@/composables/useDateFormatter';
 import { useEnvironmentSchedule } from '@/composables/useEnvironmentSchedule';
 import { usePlantHistoryData } from '@/composables/usePlantHistoryData';
 import { usePlantLiveCharts } from '@/composables/usePlantLiveCharts';
 import { usePlantPage } from '@/composables/usePlantPage';
 import { apiErrorMessage } from '@/util/apiError';
-import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
 
 const API_BASE = 'http://localhost:8000';
 
@@ -81,11 +73,6 @@ const nameInput = ref('');
 const savingName = ref(false);
 const renameError = ref<string | null>(null);
 const nameInputEl = ref<HTMLInputElement | null>(null);
-const { formatDate } = useDateFormatter();
-
-const connectivity = computed(() =>
-  connectivityMeta(nodeConnectivity(node.value?.last_seen_at ?? null)),
-);
 
 function startRename(): void {
   if (!plant.value) return;
@@ -129,29 +116,11 @@ async function saveRename(): Promise<void> {
   }
 }
 
-function widgetVisible(
-  widgetId: string,
-  stateFor: (id: string, defaultState: WidgetState) => WidgetState,
-): boolean {
-  return stateFor(widgetId, 'full') !== 'dismissed';
-}
-
-function showDensitySlider(
-  stateFor: (id: string, defaultState: WidgetState) => WidgetState,
-): boolean {
-  return (
-    widgetVisible(LIVE_TEMPERATURE_WIDGET_ID, stateFor) ||
-    widgetVisible(LIVE_MOISTURE_WIDGET_ID, stateFor)
-  );
-}
 </script>
 
 <template>
   <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
-    <div class="flex items-center justify-end">
-      <DataRateBadge />
-    </div>
-    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <h1 class="flex min-w-0 flex-wrap items-center gap-x-2">
         <CanNodeIcon
           v-if="node"
@@ -211,25 +180,15 @@ function showDensitySlider(
           {{ plant.species }}
         </span>
       </h1>
-      <div v-if="plant" class="flex flex-wrap items-center gap-2 text-sm">
+      <div class="flex flex-wrap items-center gap-3 text-sm">
         <RouterLink
-          v-if="environment"
-          :to="`/environment/${environment.id}`"
-          class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-        >
-          {{ environment.name }}
-        </RouterLink>
-        <RouterLink
-          v-else-if="crop"
+          v-if="!environment && crop"
           :to="`/crop/${crop.id}`"
           class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
         >
           {{ crop.name ?? `Crop ${crop.id}` }}
         </RouterLink>
-        <span v-if="node" class="text-xs text-gray-500 dark:text-gray-400">
-          {{ connectivity.label }} · Last seen
-          {{ node.last_seen_at != null ? formatDate(node.last_seen_at) : 'never' }}
-        </span>
+        <DataRateBadge />
       </div>
     </div>
 
@@ -249,6 +208,7 @@ function showDensitySlider(
           <PlantSummaryStatus
             v-if="widget.kind === 'plant-summary'"
             :reading="latestReading"
+            :environment="environment"
             :environment-temperature="charts.latestEnvironmentTemperature.value"
             :environment-humidity="charts.latestEnvironmentHumidity.value"
           />
@@ -276,6 +236,8 @@ function showDensitySlider(
           <PlantSummaryWidget
             v-if="widget.kind === 'plant-summary'"
             :reading="latestReading"
+            :environment="environment"
+            :node="node"
             :environment-temperature="charts.latestEnvironmentTemperature.value"
             :environment-humidity="charts.latestEnvironmentHumidity.value"
           />
@@ -306,17 +268,6 @@ function showDensitySlider(
           <PlantHistoryWidget
             v-else
             :records="history.recordsNewestFirst.value"
-          />
-        </template>
-
-        <template #footer="{ stateFor }">
-          <ChartDensitySlider
-            v-if="showDensitySlider(stateFor)"
-            v-model="charts.plotDetail.value"
-            :min="charts.bucketMin"
-            :max="charts.bucketMax"
-            :step="charts.bucketStep"
-            :label="charts.bucketLabel.value"
           />
         </template>
       </WidgetBoard>

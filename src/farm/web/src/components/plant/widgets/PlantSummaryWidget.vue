@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import { RouterLink } from 'vue-router';
 import {
   BeakerIcon,
   CloudIcon,
@@ -6,16 +8,26 @@ import {
   FireIcon,
   SunIcon,
 } from '@heroicons/vue/24/outline';
+import type { EnvironmentPublic, NodePublic } from '@/api/types.gen';
+import CanNodeIcon from '@/components/CanNodeIcon.vue';
 import AppTooltip from '@/components/ui/AppTooltip.vue';
 import { formatSoilMoisture, type PlantLiveReading } from '@/util/plantReadings';
+import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
 
 defineOptions({ name: 'PlantSummaryWidget' });
 
-defineProps<{
+const props = defineProps<{
   reading: PlantLiveReading | null;
+  environment: EnvironmentPublic | null;
+  node: NodePublic | null;
   environmentTemperature: number | null;
   environmentHumidity: number | null;
 }>();
+
+const connectivity = computed(() =>
+  nodeConnectivity(props.node?.last_seen_at ?? null),
+);
+const connectivityLabel = computed(() => connectivityMeta(connectivity.value).label);
 
 function formatMeasurement(value: number | null | undefined, digits = 1): string {
   return value == null ? '—' : value.toFixed(digits);
@@ -24,7 +36,29 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
 
 <template>
   <div class="pt-4">
+    <p v-if="environment" class="mb-2 text-sm text-gray-600 dark:text-gray-400">
+      Environment:
+      <RouterLink
+        :to="`/environment/${environment.id}`"
+        class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+      >
+        {{ environment.name }}
+      </RouterLink>
+    </p>
     <div class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="node"
+        class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-sm dark:border-gray-700 dark:bg-gray-800/60"
+      >
+        <CanNodeIcon :status="node.status" :last-seen-at="node.last_seen_at" />
+        <span class="text-[10px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+          CAN
+        </span>
+        <span class="font-semibold text-gray-900 dark:text-gray-100">
+          {{ connectivityLabel }}
+        </span>
+      </div>
+
       <div class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-sm dark:border-gray-700 dark:bg-gray-800/60">
         <BeakerIcon class="size-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
         <span class="text-[10px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">

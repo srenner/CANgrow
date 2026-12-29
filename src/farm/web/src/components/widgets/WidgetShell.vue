@@ -27,6 +27,40 @@ const emit = defineEmits<{
   'drag-end': [];
 }>();
 
+const BODY_TRANSITION_MS = 140;
+
+function onBodyEnter(el: Element): void {
+  const node = el as HTMLElement;
+  const height = node.scrollHeight;
+  node.style.height = '0px';
+  node.style.opacity = '0';
+  void node.offsetHeight;
+  node.style.height = `${height}px`;
+  node.style.opacity = '1';
+}
+
+function onBodyAfterEnter(el: Element): void {
+  const node = el as HTMLElement;
+  node.style.height = '';
+  node.style.opacity = '';
+}
+
+function onBodyLeave(el: Element): void {
+  const node = el as HTMLElement;
+  const height = node.getBoundingClientRect().height || node.scrollHeight;
+  node.style.height = `${height}px`;
+  node.style.opacity = '1';
+  void node.offsetHeight;
+  node.style.height = '0px';
+  node.style.opacity = '0';
+}
+
+function onBodyAfterLeave(el: Element): void {
+  const node = el as HTMLElement;
+  node.style.height = '';
+  node.style.opacity = '';
+}
+
 function onHandleDragStart(event: DragEvent): void {
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
@@ -135,9 +169,23 @@ function onHandleDragStart(event: DragEvent): void {
           <XMarkIcon class="size-5" />
         </button>
       </div>
-      <div v-if="state === 'full'" class="px-4 pb-4">
-        <slot />
-      </div>
+      <Transition
+        name="widget-body"
+        @enter="onBodyEnter"
+        @after-enter="onBodyAfterEnter"
+        @leave="onBodyLeave"
+        @after-leave="onBodyAfterLeave"
+      >
+        <div
+          v-if="state === 'full'"
+          class="widget-body overflow-hidden"
+          :style="{ transitionDuration: `${BODY_TRANSITION_MS}ms` }"
+        >
+          <div class="px-4 pb-4">
+            <slot />
+          </div>
+        </div>
+      </Transition>
       <div
         class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-lg border-t border-gray-200 bg-gray-50 px-4 py-2.5 dark:border-gray-800 dark:bg-gray-800/60"
       >
@@ -146,3 +194,10 @@ function onHandleDragStart(event: DragEvent): void {
     </template>
   </section>
 </template>
+
+<style scoped>
+.widget-body {
+  transition-property: height, opacity;
+  transition-timing-function: ease;
+}
+</style>

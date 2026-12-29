@@ -4,16 +4,11 @@ import type { LiveChartSeries } from '@/components/LiveChart.vue';
 import type { ValueBand } from '@/components/charts/valueBandsPlugin';
 import { useDarkMode } from '@/composables/useDarkMode';
 import { useEnvironmentLiveFeed } from '@/composables/useEnvironmentLiveFeed';
+import { useFeedRate } from '@/composables/useFeedRate';
 import { useLiveChartData } from '@/composables/useLiveChartData';
 import { usePlantLiveFeed } from '@/composables/usePlantLiveFeed';
 import { lineBandColor } from '@/util/chartColors';
 import { buildRelayBands } from '@/util/relayBands';
-import {
-  ALL_POINTS_BUCKET_MS,
-  DEFAULT_BUCKET_MS,
-  MAX_BUCKET_MS,
-  MIN_BUCKET_MS,
-} from '@/util/downsample';
 import type { PlantLiveReading } from '@/util/plantReadings';
 import type { AlignedData } from 'uplot';
 
@@ -170,25 +165,14 @@ export function usePlantLiveCharts(
       : [],
   );
 
-  const {
-    plotDetail,
-    bucketLabel,
-    chartData,
-    xRange,
-    bucketMin,
-    bucketMax,
-    bucketStep,
-  } = useLiveChartData<PlantChartPoint>({
+  const { bucketMs } = useFeedRate();
+
+  const { chartData, xRange } = useLiveChartData<PlantChartPoint>({
     records: chartRecords,
     getTime: (record) => record.datetime,
     toAlignedData: toChartData,
     downsample: downsamplePlantReadings,
-    density: {
-      min: ALL_POINTS_BUCKET_MS,
-      max: MAX_BUCKET_MS,
-      step: MIN_BUCKET_MS,
-      default: DEFAULT_BUCKET_MS,
-    },
+    bucketMs,
   });
 
   const temperatureChartData = computed<AlignedData>(() => {
@@ -214,11 +198,6 @@ export function usePlantLiveCharts(
     moistureChartData,
     moistureChartSeries,
     moistureValueBands,
-    plotDetail,
-    bucketLabel,
     xRange,
-    bucketMin,
-    bucketMax,
-    bucketStep,
   };
 }

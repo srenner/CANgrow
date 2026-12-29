@@ -4,16 +4,11 @@ import type { LiveChartSeries } from '@/components/LiveChart.vue';
 import type { ValueBand } from '@/components/charts/valueBandsPlugin';
 import { useDarkMode } from '@/composables/useDarkMode';
 import { useEnvironmentLiveFeed } from '@/composables/useEnvironmentLiveFeed';
+import { useFeedRate } from '@/composables/useFeedRate';
 import { useLiveChartData } from '@/composables/useLiveChartData';
 import { lineBandColor } from '@/util/chartColors';
 import { buildRelayBands } from '@/util/relayBands';
-import {
-  ALL_POINTS_BUCKET_MS,
-  DEFAULT_BUCKET_MS,
-  MAX_BUCKET_MS,
-  MIN_BUCKET_MS,
-  downsampleSeries,
-} from '@/util/downsample';
+import { downsampleSeries } from '@/util/downsample';
 import type { AlignedData } from 'uplot';
 
 function expectedRange(
@@ -48,25 +43,14 @@ export function useEnvironmentLiveCharts(
     { label: 'Humidity', unit: '%', colorVar: '--chart-line-2', axis: 'left' },
   ];
 
-  const {
-    plotDetail,
-    bucketLabel,
-    chartData,
-    xRange,
-    bucketMin,
-    bucketMax,
-    bucketStep,
-  } = useLiveChartData<EnvironmentHistoryPublic>({
+  const { bucketMs } = useFeedRate();
+
+  const { chartData, xRange } = useLiveChartData<EnvironmentHistoryPublic>({
     records: live.items,
     getTime: (record) => record.datetime,
     toAlignedData: toChartData,
     downsample: downsampleSeries,
-    density: {
-      min: ALL_POINTS_BUCKET_MS,
-      max: MAX_BUCKET_MS,
-      step: MIN_BUCKET_MS,
-      default: DEFAULT_BUCKET_MS,
-    },
+    bucketMs,
   });
 
   const temperatureChartData = computed<AlignedData>(() => {
@@ -128,11 +112,6 @@ export function useEnvironmentLiveCharts(
     humidityChartData,
     humidityChartSeries,
     humidityValueBands,
-    plotDetail,
-    bucketLabel,
     xRange,
-    bucketMin,
-    bucketMax,
-    bucketStep,
   };
 }

@@ -43,14 +43,21 @@ const environmentPlants = computed(() => contents.value?.plants ?? []);
 
 const schedule = computed(() => schedules.value.get(props.environment.id) ?? null);
 
-const todayLightBands = computed(() => {
+const todayDay = computed(() => schedule.value?.active?.day ?? null);
+const tomorrowDay = computed(() =>
+  todayDay.value == null ? null : (todayDay.value + 1) % 7,
+);
+
+function lightBandsForDay(day: number | null) {
   const activeSchedule = schedule.value;
-  const day = activeSchedule?.active?.day;
   if (!activeSchedule || day == null) return [];
   return (activeSchedule.bands ?? []).filter(
     (band) => band.kind === 'light' && band.day === day,
   );
-});
+}
+
+const todayLightBands = computed(() => lightBandsForDay(todayDay.value));
+const tomorrowLightBands = computed(() => lightBandsForDay(tomorrowDay.value));
 
 const fullError = computed(
   () =>
@@ -126,12 +133,19 @@ function formatTemperature(plant: PlantPublic): string {
     <p v-if="fullError" class="mb-2 text-xs text-amber-700 dark:text-amber-400">
       {{ fullError }}
     </p>
-    <div v-if="todayLightBands.length" class="mb-3 w-full">
+    <div v-if="todayDay != null" class="mb-3 w-full space-y-1.5">
       <LightScheduleBar
         :bands="todayLightBands"
         :now-minute="schedule?.active?.minute ?? null"
-        :label="`${environment.name} 24-hour light schedule`"
+        :label="`${environment.name} today light schedule`"
+        day-label="Today"
         show-axis
+        compact
+      />
+      <LightScheduleBar
+        :bands="tomorrowLightBands"
+        :label="`${environment.name} tomorrow light schedule`"
+        day-label="Tomorrow"
         compact
       />
     </div>

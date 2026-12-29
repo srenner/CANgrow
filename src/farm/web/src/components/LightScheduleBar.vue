@@ -49,7 +49,7 @@ function minutesToTime(minutes: number): string {
       v-if="showAxis"
       class="flex items-center gap-2 text-[10px] tabular-nums text-gray-500 dark:text-gray-400"
     >
-      <span v-if="hasDayLabel" class="w-9 shrink-0"></span>
+      <span v-if="hasDayLabel" class="w-16 shrink-0"></span>
       <div class="relative h-3 min-w-0 flex-1">
         <span
           v-for="hour in AXIS_HOURS"
@@ -73,7 +73,7 @@ function minutesToTime(minutes: number): string {
     <div class="flex items-center gap-2">
       <span
         v-if="hasDayLabel"
-        class="w-9 shrink-0 text-xs font-medium text-gray-900 dark:text-gray-100"
+        class="w-16 shrink-0 text-xs font-medium text-gray-900 dark:text-gray-100"
       >
         {{ dayLabel }}
       </span>

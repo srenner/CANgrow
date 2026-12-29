@@ -12,8 +12,13 @@ defineOptions({ name: 'EnvironmentSummaryWidget' });
 
 defineProps<{
   record: EnvironmentHistoryPublic | null;
+  cropLabel: string;
   temperatureRange?: { min: number; max: number } | null;
   humidityRange?: { min: number; max: number } | null;
+}>();
+
+const emit = defineEmits<{
+  'change-crop': [];
 }>();
 
 function statusLabel(value: boolean | null | undefined): string {
@@ -32,6 +37,16 @@ function formatValue(value: number | null | undefined): string {
 
 <template>
   <div class="pt-4">
+    <div class="mb-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+      <span>{{ cropLabel }}</span>
+      <button
+        type="button"
+        class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+        @click="emit('change-crop')"
+      >
+        Change
+      </button>
+    </div>
     <div v-if="record" class="flex flex-wrap items-center gap-2">
       <div class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-sm dark:border-gray-700 dark:bg-gray-800/60">
         <LightBulbIcon class="size-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />

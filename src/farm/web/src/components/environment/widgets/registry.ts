@@ -31,11 +31,13 @@ export const ENVIRONMENT_WIDGETS: readonly EnvironmentWidget[] = [
     kind: 'live-temperature',
     title: 'Live Temperature',
     defaultState: 'full',
+    usesFeedRate: true,
   },
   {
     id: LIVE_HUMIDITY_WIDGET_ID,
     kind: 'live-humidity',
     title: 'Live Humidity',
     defaultState: 'full',
+    usesFeedRate: true,
   },
 ];

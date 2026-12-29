@@ -26,12 +26,14 @@ export const PLANT_WIDGETS: readonly PlantWidget[] = [
     kind: 'live-temperature',
     title: 'Live Temperature',
     defaultState: 'full',
+    usesFeedRate: true,
   },
   {
     id: LIVE_MOISTURE_WIDGET_ID,
     kind: 'live-moisture',
     title: 'Live Moisture',
     defaultState: 'full',
+    usesFeedRate: true,
   },
   {
     id: 'readings-by-stage',

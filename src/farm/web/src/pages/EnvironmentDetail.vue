@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { Environment as EnvironmentService } from '@/api/sdk.gen';
 import CanNodeIcon from '@/components/CanNodeIcon.vue';
-import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
 import EnvironmentLiveChartWidget from '@/components/environment/widgets/EnvironmentLiveChartWidget.vue';
 import EnvironmentLiveValueStatus from '@/components/environment/widgets/EnvironmentLiveValueStatus.vue';
 import EnvironmentSummaryStatus from '@/components/environment/widgets/EnvironmentSummaryStatus.vue';
@@ -12,15 +11,10 @@ import EnvironmentSummaryWidget from '@/components/environment/widgets/Environme
 import EnvironmentWidgetIcon from '@/components/environment/widgets/EnvironmentWidgetIcon.vue';
 import StageScheduleStatus from '@/components/environment/widgets/StageScheduleStatus.vue';
 import StageScheduleWidget from '@/components/environment/widgets/StageScheduleWidget.vue';
-import {
-  ENVIRONMENT_WIDGETS,
-  LIVE_HUMIDITY_WIDGET_ID,
-  LIVE_TEMPERATURE_WIDGET_ID,
-} from '@/components/environment/widgets/registry';
+import { ENVIRONMENT_WIDGETS } from '@/components/environment/widgets/registry';
 import PrimaryCropDialog from '@/components/PrimaryCropDialog.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
-import type { WidgetState } from '@/composables/useWidgetLayout';
 import { useEnvironmentLiveCharts } from '@/composables/useEnvironmentLiveCharts';
 import { useEnvironmentPage } from '@/composables/useEnvironmentPage';
 import { useEnvironmentSchedule } from '@/composables/useEnvironmentSchedule';
@@ -138,29 +132,11 @@ async function saveRename(): Promise<void> {
   }
 }
 
-function widgetVisible(
-  widgetId: string,
-  stateFor: (id: string, defaultState: WidgetState) => WidgetState,
-): boolean {
-  return stateFor(widgetId, 'full') !== 'dismissed';
-}
-
-function showDensitySlider(
-  stateFor: (id: string, defaultState: WidgetState) => WidgetState,
-): boolean {
-  return (
-    widgetVisible(LIVE_TEMPERATURE_WIDGET_ID, stateFor) ||
-    widgetVisible(LIVE_HUMIDITY_WIDGET_ID, stateFor)
-  );
-}
 </script>
 
 <template>
   <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
-    <div class="flex items-center justify-end">
-      <DataRateBadge />
-    </div>
-    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <h1 class="flex min-w-0 flex-wrap items-center gap-x-2">
         <CanNodeIcon :status="nodeStatus" :last-seen-at="node?.last_seen_at" />
         <form
@@ -214,16 +190,7 @@ function showDensitySlider(
           — {{ environment.descr }}
         </span>
       </h1>
-      <div class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-        <span>{{ currentCropLabel }}</span>
-        <button
-          type="button"
-          class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-          @click="openAssignment"
-        >
-          Change
-        </button>
-      </div>
+      <DataRateBadge />
     </div>
     <p v-if="renameError" class="text-sm text-red-700 dark:text-red-300">{{ renameError }}</p>
     <div v-if="loading">Loading...</div>
@@ -266,8 +233,10 @@ function showDensitySlider(
           <EnvironmentSummaryWidget
             v-if="widget.kind === 'environment-summary'"
             :record="charts.latestReading.value"
+            :crop-label="currentCropLabel"
             :temperature-range="charts.temperatureRange.value"
             :humidity-range="charts.humidityRange.value"
+            @change-crop="openAssignment"
           />
           <StageScheduleWidget
             v-else-if="widget.kind === 'stage-schedule'"
@@ -288,17 +257,6 @@ function showDensitySlider(
             :series="charts.humidityChartSeries"
             :value-bands="charts.humidityValueBands.value"
             :x-range="charts.xRange.value"
-          />
-        </template>
-
-        <template #footer="{ stateFor }">
-          <ChartDensitySlider
-            v-if="showDensitySlider(stateFor)"
-            v-model="charts.plotDetail.value"
-            :min="charts.bucketMin"
-            :max="charts.bucketMax"
-            :step="charts.bucketStep"
-            :label="charts.bucketLabel.value"
           />
         </template>
       </WidgetBoard>
