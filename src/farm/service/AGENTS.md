@@ -5,8 +5,9 @@ Inherits `../../AGENTS.md`.
 ## Scope
 
 The service simulates environment readings by default and can bridge real
-SocketCAN environment nodes with `--can-channel`. Both publish to MQTT (or HTTP
-with `--sink http`) and persist minute-level history.
+SocketCAN environment and plant nodes with `--can-channel`. Both publish to MQTT
+(or HTTP with `--sink http`) and persist minute-level history; linked plant nodes
+also persist soil readings to `PlantHistory`.
 
 ## Layout
 

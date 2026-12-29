@@ -92,7 +92,7 @@ function minutesToTime(minutes: number): string {
         ></span>
         <span
           v-if="nowMinute != null"
-          class="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-rose-500"
+          class="pointer-events-none absolute -top-1 -bottom-1 z-10 w-1.5 -translate-x-1/2 rounded-full border border-black bg-red-600 dark:bg-red-500"
           :style="nowStyle(nowMinute)"
           :title="`Now ${minutesToTime(nowMinute)}`"
         ></span>

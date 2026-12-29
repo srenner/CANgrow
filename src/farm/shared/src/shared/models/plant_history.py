@@ -4,6 +4,9 @@ from sqlmodel import Field, SQLModel
 class PlantHistory(SQLModel, table=True):
     """
     Represents a status of a Plant at the specified [datetime].
+
+    ``soil_moisture`` is the raw capacitive reading; API responses derive
+    ``soil_moisture_percent`` from the shared lookup table.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -25,5 +28,17 @@ class PlantHistoryPublic(SQLModel):
     id: int | None
     plant_id: int
     soil_moisture: float | None
+    soil_moisture_percent: float | None = None
     soil_temperature: float | None
+    datetime: int
+
+
+class PlantLiveReading(SQLModel):
+    """Recent live soil reading for one plant, including sensor health."""
+
+    plant_id: int
+    soil_moisture: float | None
+    soil_moisture_percent: float | None = None
+    soil_temperature: float | None
+    sensor_fault: bool = False
     datetime: int

@@ -14,7 +14,7 @@ from cangrow_service.can.worker import CanWorker
 from cangrow_service.config import CAN_FRAMES_PATH, ServiceConfig
 from cangrow_service.heartbeat import build_service_heartbeat
 from cangrow_service.runner import install_signal_handlers, wait_for_shutdown
-from cangrow_service.sinks.factory import build_sinks
+from cangrow_service.sinks.factory import build_plant_sinks, build_sinks
 from cangrow_service.stages import StageAdvancer
 
 logger = logging.getLogger(__name__)
@@ -47,9 +47,11 @@ def run_can_mode(config: ServiceConfig, engine, settings: Settings) -> int:
         return 1
 
     sinks, destination = build_sinks(config, engine, settings)
-    heartbeat = build_service_heartbeat(config, sinks, transport.is_connected)
+    plant_sinks = build_plant_sinks(config, engine, settings)
+    all_sinks = [*sinks, *plant_sinks]
+    heartbeat = build_service_heartbeat(config, all_sinks, transport.is_connected)
     registry = NodeRegistry(engine)
-    router = TelemetryRouter(registry, sinks)
+    router = TelemetryRouter(registry, sinks, plant_sinks)
     frame_tap = CanFrameTap(f"{config.api_url.rstrip('/')}{CAN_FRAMES_PATH}")
     worker = CanWorker(transport, registry, router, tap=frame_tap)
     stop_event = threading.Event()
@@ -65,7 +67,7 @@ def run_can_mode(config: ServiceConfig, engine, settings: Settings) -> int:
 
     try:
         stage_advancer.start()
-        for sink in sinks:
+        for sink in all_sinks:
             sink.start()
             started_sinks.append(sink)
         heartbeat.start()
@@ -87,7 +89,7 @@ def run_can_mode(config: ServiceConfig, engine, settings: Settings) -> int:
         )
         wait_for_shutdown(
             [worker_thread, control_server.thread],
-            sinks,
+            all_sinks,
             stop_event,
         )
         shutdown_complete = True

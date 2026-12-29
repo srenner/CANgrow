@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import type {
   EnvironmentPublic,
@@ -104,6 +104,21 @@ const newPlantNodes = computed(() =>
 
 const dragging = ref<{ id: number; nodeType: string } | null>(null);
 const dropTarget = ref<string | null>(null);
+const nowMs = ref(Date.now());
+let nowTimer: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  nowTimer = setInterval(() => {
+    nowMs.value = Date.now();
+  }, 1000);
+});
+
+onBeforeUnmount(() => {
+  if (nowTimer !== null) {
+    clearInterval(nowTimer);
+    nowTimer = null;
+  }
+});
 
 const SERVICE_STATUS_CLASS: Record<ServiceStatusTone, string> = {
   online: 'fill-emerald-700 dark:fill-emerald-400',
@@ -200,23 +215,38 @@ function onBusDrop(event: DragEvent): void {
 }
 
 function statusIconClass(node: NodePublic): string {
-  return STATUS_ICON_CLASS[nodeConnectivity(node.last_seen_at)];
+  return STATUS_ICON_CLASS[nodeConnectivity(node.last_seen_at, nowMs.value)];
 }
 
 function statusLabel(node: NodePublic): string {
-  return STATUS_LABEL[nodeConnectivity(node.last_seen_at)];
+  return STATUS_LABEL[nodeConnectivity(node.last_seen_at, nowMs.value)];
 }
 
 function isEnvironmentCard(item: DiagramItem): boolean {
   return item.node.node_type === 'environment';
 }
 
+function isClickableCard(item: DiagramItem): boolean {
+  return isEnvironmentCard(item) || item.plant != null;
+}
+
+function cardAriaLabel(item: DiagramItem, groupTitle: string): string | undefined {
+  if (isEnvironmentCard(item)) return `Open environment ${groupTitle}`;
+  if (item.plant) return `Open plant ${item.plant.name}`;
+  return undefined;
+}
+
 function onCardClick(item: DiagramItem, environmentId: number): void {
   if (isEnvironmentCard(item)) openEnvironment(environmentId);
+  else if (item.plant) openPlant(item.plant.id);
 }
 
 function openEnvironment(environmentId: number): void {
   void router.push(`/environment/${environmentId}`);
+}
+
+function openPlant(plantId: number): void {
+  void router.push(`/plant/${plantId}`);
 }
 
 function truncate(text: string, max: number): string {
@@ -501,10 +531,10 @@ const layout = computed(() => {
           <g
             v-for="card in group.cards"
             :key="card.item.node.id"
-            :class="isEnvironmentCard(card.item) ? 'cursor-pointer' : ''"
-            :role="isEnvironmentCard(card.item) ? 'link' : undefined"
-            :tabindex="isEnvironmentCard(card.item) ? 0 : undefined"
-            :aria-label="isEnvironmentCard(card.item) ? `Open environment ${group.title}` : undefined"
+            :class="isClickableCard(card.item) ? 'cursor-pointer' : ''"
+            :role="isClickableCard(card.item) ? 'link' : undefined"
+            :tabindex="isClickableCard(card.item) ? 0 : undefined"
+            :aria-label="cardAriaLabel(card.item, group.title)"
             @click="onCardClick(card.item, group.environmentId)"
             @keydown.enter.prevent="onCardClick(card.item, group.environmentId)"
             @keydown.space.prevent="onCardClick(card.item, group.environmentId)"

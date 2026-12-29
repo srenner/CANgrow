@@ -41,8 +41,8 @@ from code are not implemented. Verify before extending.
   `EnvironmentHistory` row per environment per minute. Readings reach the API
   over local MQTT by default; `--sink http` keeps the old POST path, and
   `CANGROW_MQTT_ENABLED=false` makes that the default on nodes without a broker.
-  `--can-channel` switches the service to real SocketCAN nodes (environment
-  provisioning and telemetry; unknown heartbeats ignored).
+  `--can-channel` switches the service to real SocketCAN nodes (environment and
+  plant provisioning and telemetry; unknown heartbeats ignored).
 - Simulated samples run at a fixed 250 ms interval.
 - Live history still comes from an in-memory cache; the API does not create
   tables.

@@ -15,7 +15,9 @@ from shared.models.environment_history import (
     EnvironmentHistoryPublic,
     EnvironmentSnapshot,
 )
-from shared.models.reading import ReadingMessage
+from shared.models.plant_history import PlantLiveReading
+from shared.models.reading import PlantReadingMessage, ReadingMessage
+from shared.soil_moisture import moisture_percent
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +28,17 @@ environment_history_cache = LiveCache[EnvironmentHistory](
 
 latest_environment_snapshots: dict[int, EnvironmentSnapshot] = {}
 
+plant_history_cache = LiveCache[PlantLiveReading](
+    timestamp_attr="datetime",
+    group_id_attr="plant_id",
+    time_window_minutes=15,
+)
+latest_plant_snapshots: dict[int, PlantLiveReading] = {}
+
 ws_connections: dict[int, set[WebSocket]] = {}
 _environment_broadcast_locks: dict[int, asyncio.Lock] = {}
+plant_ws_connections: dict[int, set[WebSocket]] = {}
+_plant_broadcast_locks: dict[int, asyncio.Lock] = {}
 
 CAN_FRAME_BUFFER_SIZE = 400
 CAN_RATE_WINDOW_SECONDS = 5.0
@@ -43,6 +54,11 @@ def _get_environment_broadcast_lock(environment_id: int) -> asyncio.Lock:
     """Gets the lock used to send broadcasts to one environment at a time."""
     return _environment_broadcast_locks.setdefault(environment_id, asyncio.Lock())
 
+
+def _get_plant_broadcast_lock(plant_id: int) -> asyncio.Lock:
+    """Gets the lock used to send broadcasts to one plant at a time."""
+    return _plant_broadcast_locks.setdefault(plant_id, asyncio.Lock())
+
 router = APIRouter(
     prefix="/live",
     tags=["live"]
@@ -55,6 +71,15 @@ def get_live_environment_history():
 @router.get("/environment-snapshots", response_model=List[EnvironmentSnapshot], operation_id="getLiveEnvironmentSnapshots")
 def get_live_environment_snapshots():
     return [latest_environment_snapshots[key] for key in sorted(latest_environment_snapshots)]
+
+
+@router.get(
+    "/plant-snapshots",
+    response_model=List[PlantLiveReading],
+    operation_id="getLivePlantSnapshots",
+)
+def get_live_plant_snapshots():
+    return [latest_plant_snapshots[key] for key in sorted(latest_plant_snapshots)]
 
 @router.get("/environment-history/{environmentId}", response_model=List[EnvironmentHistoryPublic])
 def get_live_environment_history_by_group(environmentId: int):
@@ -81,6 +106,79 @@ async def environment_history_ws(websocket: WebSocket, environmentId: int):
             ws_connections.pop(environmentId, None)
             _environment_broadcast_locks.pop(environmentId, None)
         logger.info("Live socket closed for environment %s (%d open)", environmentId, len(connections))
+
+
+@router.get(
+    "/plant-history/{plantId}",
+    response_model=List[PlantLiveReading],
+    operation_id="getLivePlantHistoryByPlant",
+)
+def get_live_plant_history_by_plant(plantId: int):
+    return jsonable_encoder(plant_history_cache.get_group(plantId))
+
+
+@router.websocket("/ws/plant-history/{plantId}")
+async def plant_history_ws(websocket: WebSocket, plantId: int):
+    await websocket.accept()
+    connections = plant_ws_connections.setdefault(plantId, set())
+    connections.add(websocket)
+    logger.info("Live socket connected for plant %s (%d open)", plantId, len(connections))
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        connections.discard(websocket)
+        if not connections:
+            plant_ws_connections.pop(plantId, None)
+            _plant_broadcast_locks.pop(plantId, None)
+        logger.info("Live socket closed for plant %s (%d open)", plantId, len(connections))
+
+
+async def ingest_plant(reading: PlantReadingMessage) -> None:
+    """Feed one plant soil reading from MQTT through the live path."""
+    await _ingest_plant_entry(
+        PlantLiveReading(
+            plant_id=reading.plant_id,
+            soil_moisture=reading.soil_moisture,
+            soil_moisture_percent=moisture_percent(reading.soil_moisture),
+            soil_temperature=reading.soil_temperature,
+            sensor_fault=reading.sensor_fault,
+            datetime=reading.at,
+        )
+    )
+
+
+async def _ingest_plant_entry(reading: PlantLiveReading) -> None:
+    plant_history_cache.add(reading)
+    latest_plant_snapshots[reading.plant_id] = reading
+    payload = reading.model_dump()
+    plant_id = reading.plant_id
+    connections = plant_ws_connections.get(plant_id)
+    if connections:
+        stale: list[WebSocket] = []
+        async with _get_plant_broadcast_lock(plant_id):
+            for connection in list(connections):
+                try:
+                    await connection.send_json(payload)
+                except Exception:
+                    logger.warning(
+                        "Dropping live plant socket for plant %s", plant_id, exc_info=True
+                    )
+                    stale.append(connection)
+            for connection in stale:
+                connections.discard(connection)
+            if not connections:
+                plant_ws_connections.pop(plant_id, None)
+                _plant_broadcast_locks.pop(plant_id, None)
+    await dashboard_live.publish_plant_snapshots()
+
+
+@router.post("/plant-history", response_model=int, operation_id="createLivePlantHistory")
+async def post_live_plant_history(*, plant_reading: PlantReadingMessage):
+    await ingest_plant(plant_reading)
+    return len(plant_history_cache.items)
 
 async def ingest(reading: ReadingMessage) -> None:
     """Feed one MQTT reading through the same path as the HTTP endpoint."""

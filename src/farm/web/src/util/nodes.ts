@@ -14,7 +14,7 @@ export interface NodeConnectivityMeta {
 
 export const NODE_TYPES: NodeTypeValue[] = ['environment', 'plant'];
 export const NODE_STATUSES: NodeStatusValue[] = ['discovered', 'assigned'];
-export const NODE_OFFLINE_AFTER_MS = 90_000;
+export const NODE_OFFLINE_AFTER_MS = 5_000;
 
 const STATUS_META: Record<NodeStatusValue, NodeStatusMeta> = {
   discovered: {

@@ -11,6 +11,7 @@ from cangrow_service.can import protocol
 from shared.db import open_session
 from shared.models.environment import Environment
 from shared.models.node import Node
+from shared.models.plant import Plant
 
 logger = logging.getLogger(__name__)
 
@@ -194,6 +195,16 @@ class NodeRegistry:
                 )
             ).first()
             return environment.id if environment is not None else None
+
+    def find_plant_id_for_node(self, node_id: int) -> int | None:
+        with open_session(self._engine) as session:
+            plant = session.exec(
+                select(Plant).where(
+                    Plant.node_id == node_id,
+                    Plant.is_active == True,  # noqa: E712
+                )
+            ).first()
+            return plant.id if plant is not None else None
 
     def has_active_node(self, node_id: int) -> bool:
         with open_session(self._engine) as session:

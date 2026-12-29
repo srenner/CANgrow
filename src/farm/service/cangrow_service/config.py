@@ -7,6 +7,7 @@ a plain value object; it does not read environment variables.
 from dataclasses import dataclass
 
 API_PATH = "/live/environment-history"
+PLANT_API_PATH = "/live/plant-history"
 CAN_FRAMES_PATH = "/live/can-frames"
 DEFAULT_API_URL = "http://localhost:8000"
 DEFAULT_SINK = "mqtt"

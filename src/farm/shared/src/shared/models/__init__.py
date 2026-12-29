@@ -33,10 +33,10 @@ from .environment_target import (
     ScheduleTargets,
 )
 from .node import Node, NodeCreate, NodePatch, NodePublic, NodeStatus, NodeType
-from .plant import Plant, PlantCreate, PlantPublic
-from .plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic
+from .plant import Plant, PlantCreate, PlantPatch, PlantPublic
+from .plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic, PlantLiveReading
 from .plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
-from .reading import ReadingMessage
+from .reading import PlantReadingMessage, ReadingMessage
 from .system_defaults import SystemDefaultsPublic
 from .system_status import ServiceHeartbeat, SystemStatusPublic
 from .system_time import SystemTimePublic

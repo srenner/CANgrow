@@ -144,10 +144,7 @@ class CanWorker:
         self._send_assign(token, adoption.node_id)
 
     def _handle_telemetry(self, node_id: int, data: bytes) -> None:
-        decoded = protocol.decode_telemetry(data)
-        if decoded is None:
-            return
-        self._router.route_environment_telemetry(node_id, decoded)
+        self._router.route_telemetry(node_id, data)
 
     def _send_assign(self, token: bytes, assigned_id: int) -> None:
         can_id = protocol.build_id(

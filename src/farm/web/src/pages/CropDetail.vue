@@ -551,7 +551,12 @@ onMounted(() => {
               class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-800/60"
             >
               <div>
-                <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ plant.name }}</p>
+                <RouterLink
+                  :to="`/plant/${plant.id}`"
+                  class="text-sm font-semibold text-gray-900 hover:underline dark:text-gray-100"
+                >
+                  {{ plant.name }}
+                </RouterLink>
                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ plant.species }}</p>
               </div>
               <button
@@ -586,7 +591,12 @@ onMounted(() => {
               @dragend="onDragEnd"
             >
               <div>
-                <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ plant.name }}</p>
+                <RouterLink
+                  :to="`/plant/${plant.id}`"
+                  class="text-sm font-semibold text-gray-900 hover:underline dark:text-gray-100"
+                >
+                  {{ plant.name }}
+                </RouterLink>
                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ plant.species }}</p>
               </div>
               <span class="text-xs text-gray-500 dark:text-gray-400">{{ plantLocation(plant) }}</span>

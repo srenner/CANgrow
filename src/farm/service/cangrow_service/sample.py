@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from shared.models.reading import ReadingMessage
+from shared.models.reading import PlantReadingMessage, ReadingMessage
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,5 +42,28 @@ class Sample:
             temperature=self.temperature,
             humidity=self.humidity,
             gas=self.gas,
+            at=int(self.captured_at.timestamp() * 1000),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class PlantSample:
+    """One soil reading for one plant, captured at a single instant."""
+
+    plant_id: int
+    soil_moisture: float | None
+    soil_temperature: float | None
+    sensor_fault: bool
+    captured_at: datetime
+
+    def to_payload(self) -> dict[str, object]:
+        return self.to_reading().model_dump()
+
+    def to_reading(self) -> PlantReadingMessage:
+        return PlantReadingMessage(
+            plant_id=self.plant_id,
+            soil_moisture=self.soil_moisture,
+            soil_temperature=self.soil_temperature,
+            sensor_fault=self.sensor_fault,
             at=int(self.captured_at.timestamp() * 1000),
         )

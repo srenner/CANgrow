@@ -1,10 +1,20 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlmodel import Session
 import dashboard_live
 from database import get_session
-from shared import Crop, Environment, Plant, PlantCreate, PlantPublic
+from shared import (
+    Crop,
+    Environment,
+    Plant,
+    PlantCreate,
+    PlantHistory,
+    PlantHistoryPublic,
+    PlantPatch,
+    PlantPublic,
+)
+from shared.soil_moisture import moisture_percent
 
 router = APIRouter(
     prefix="/plant",
@@ -16,6 +26,76 @@ def read_plants(*, session: Session = Depends(get_session)):
     plants = session.exec(select(Plant)
                           .where(Plant.is_active == True)).scalars().all()
     return plants
+
+
+@router.get("/{id}", response_model=PlantPublic, operation_id="getPlant")
+def get_plant(*, session: Session = Depends(get_session), id: int):
+    plant = session.get(Plant, id)
+    if plant is None or not plant.is_active:
+        raise HTTPException(status_code=404, detail="Plant not found")
+    return plant
+
+
+@router.patch("/{id}", response_model=PlantPublic, operation_id="updatePlant")
+def update_plant(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    plant: PlantPatch,
+):
+    db_plant = session.get(Plant, id)
+    if db_plant is None or not db_plant.is_active:
+        raise HTTPException(status_code=404, detail="Plant not found")
+
+    updates = plant.model_dump(exclude_unset=True)
+    if "name" in updates:
+        if updates["name"] is None:
+            raise HTTPException(status_code=422, detail="Plant name cannot be null")
+        name = updates["name"].strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="Plant name cannot be blank")
+        updates["name"] = name
+
+    for field, value in updates.items():
+        setattr(db_plant, field, value)
+    session.add(db_plant)
+    session.commit()
+    session.refresh(db_plant)
+    dashboard_live.notify_topics_changed({"plants"})
+    return db_plant
+
+
+@router.get(
+    "/{id}/history",
+    response_model=List[PlantHistoryPublic],
+    operation_id="listPlantHistory",
+)
+def list_plant_history(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    limit: int = Query(default=500, ge=1, le=5000),
+):
+    plant = session.get(Plant, id)
+    if plant is None or not plant.is_active:
+        raise HTTPException(status_code=404, detail="Plant not found")
+    rows = session.exec(
+        select(PlantHistory)
+        .where(PlantHistory.plant_id == id)
+        .order_by(PlantHistory.datetime.desc())
+        .limit(limit)
+    ).all()
+    return [
+        PlantHistoryPublic(
+            id=row.id,
+            plant_id=row.plant_id,
+            soil_moisture=row.soil_moisture,
+            soil_moisture_percent=moisture_percent(row.soil_moisture),
+            soil_temperature=row.soil_temperature,
+            datetime=row.datetime,
+        )
+        for row in reversed(rows)
+    ]
 
 @router.post("", response_model=PlantPublic, operation_id="createPlant")
 def create_plant(*, session: Session = Depends(get_session), plant: PlantCreate):

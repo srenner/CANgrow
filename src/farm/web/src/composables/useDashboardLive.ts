@@ -31,6 +31,7 @@ import {
   type CanBusFrame,
 } from '@/composables/useCanBusStream';
 import { apiErrorMessage } from '@/util/apiError';
+import type { PlantLiveReading } from '@/util/plantReadings';
 
 export type DashboardStaticTopic =
   | 'environments'
@@ -38,6 +39,7 @@ export type DashboardStaticTopic =
   | 'crops'
   | 'nodes'
   | 'snapshots'
+  | 'plant-snapshots'
   | 'system-status'
   | 'can-summary'
   | 'can-frames';
@@ -60,6 +62,7 @@ const STATIC_TOPICS: DashboardStaticTopic[] = [
   'crops',
   'nodes',
   'snapshots',
+  'plant-snapshots',
   'system-status',
   'can-summary',
   'can-frames',
@@ -70,6 +73,7 @@ const plants = ref<PlantPublic[] | null>(null);
 const crops = ref<CropPublic[] | null>(null);
 const nodes = ref<NodePublic[] | null>(null);
 const snapshots = ref<Map<number, EnvironmentSnapshot>>(new Map());
+const plantSnapshots = ref<Map<number, PlantLiveReading>>(new Map());
 const systemStatus = ref<SystemStatusPublic | null>(null);
 const canSummary = ref<CanBusSummary | null>(null);
 const canFrames = ref<CanBusFrame[]>([]);
@@ -261,6 +265,9 @@ function applyTopicData(topic: DashboardTopic, data: unknown, initial: boolean):
   } else if (topic === 'snapshots') {
     const list = Array.isArray(data) ? (data as EnvironmentSnapshot[]) : [];
     snapshots.value = new Map(list.map((snapshot) => [snapshot.environment_id, snapshot]));
+  } else if (topic === 'plant-snapshots') {
+    const list = Array.isArray(data) ? (data as PlantLiveReading[]) : [];
+    plantSnapshots.value = new Map(list.map((snapshot) => [snapshot.plant_id, snapshot]));
   } else if (topic === 'system-status') {
     systemStatus.value = isRecord(data) ? (data as unknown as SystemStatusPublic) : null;
   } else if (topic === 'can-summary') {
@@ -320,6 +327,10 @@ async function fetchTopic(topic: DashboardTopic): Promise<void> {
     const { data, error } = await LiveService.getLiveEnvironmentSnapshots();
     if (error) throw error;
     applyFetchedTopic(topic, data ?? []);
+  } else if (topic === 'plant-snapshots') {
+    const response = await fetch('http://localhost:8000/live/plant-snapshots');
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    applyFetchedTopic(topic, await response.json());
   } else if (topic === 'system-status') {
     const { data, error } = await SystemService.getSystemStatus();
     if (error) throw error;
@@ -350,6 +361,7 @@ function fallbackError(topic: DashboardTopic): string {
   if (topic === 'can-summary') return 'CAN bus summary unavailable';
   if (topic === 'system-status') return 'Failed to load farm service status';
   if (topic === 'snapshots') return 'Failed to load live readings';
+  if (topic === 'plant-snapshots') return 'Failed to load plant readings';
   if (topic === 'nodes') return 'Failed to load nodes';
   if (topic === 'environments') return 'Unable to load environments.';
   return 'Live data unavailable';
@@ -640,6 +652,7 @@ function sharedState() {
     crops,
     nodes,
     snapshots,
+    plantSnapshots,
     systemStatus,
     canSummary,
     canFrames,

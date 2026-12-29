@@ -29,7 +29,9 @@ async def lifespan(app: FastAPI):
     settings = Settings()
     mqtt_task: asyncio.Task[None] | None = None
     if settings.MQTT_ENABLED:
-        mqtt_task = asyncio.create_task(mqtt_bridge.run(live_routes.ingest))
+        mqtt_task = asyncio.create_task(
+            mqtt_bridge.run(live_routes.ingest, live_routes.ingest_plant)
+        )
     else:
         logger.info("MQTT is disabled; live readings must arrive over HTTP POST")
     try:

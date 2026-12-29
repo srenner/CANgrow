@@ -981,6 +981,62 @@ export type PlantCreate = {
 };
 
 /**
+ * PlantHistoryPublic
+ *
+ * Schema for GET response
+ */
+export type PlantHistoryPublic = {
+    /**
+     * Id
+     */
+    id: number | null;
+    /**
+     * Plant Id
+     */
+    plant_id: number;
+    /**
+     * Soil Moisture
+     */
+    soil_moisture: number | null;
+    /**
+     * Soil Temperature
+     */
+    soil_temperature: number | null;
+    /**
+     * Datetime
+     */
+    datetime: number;
+};
+
+/**
+ * PlantLiveReading
+ *
+ * Recent live soil reading for one plant, including sensor health.
+ */
+export type PlantLiveReading = {
+    /**
+     * Plant Id
+     */
+    plant_id: number;
+    /**
+     * Soil Moisture
+     */
+    soil_moisture: number | null;
+    /**
+     * Soil Temperature
+     */
+    soil_temperature: number | null;
+    /**
+     * Sensor Fault
+     */
+    sensor_fault?: boolean;
+    /**
+     * Datetime
+     */
+    datetime: number;
+};
+
+/**
  * PlantMove
  *
  * A plant that was reassigned from another crop or environment.
@@ -1054,6 +1110,34 @@ export type PlantPublic = {
      * Sort Order
      */
     sort_order: number;
+};
+
+/**
+ * PlantReadingMessage
+ *
+ * One plant soil reading as published on MQTT or posted over HTTP.
+ */
+export type PlantReadingMessage = {
+    /**
+     * Plant Id
+     */
+    plant_id: number;
+    /**
+     * Soil Moisture
+     */
+    soil_moisture: number | null;
+    /**
+     * Soil Temperature
+     */
+    soil_temperature: number | null;
+    /**
+     * Sensor Fault
+     */
+    sensor_fault?: boolean;
+    /**
+     * At
+     */
+    at: number;
 };
 
 /**
@@ -2283,6 +2367,73 @@ export type CreatePlantResponses = {
 
 export type CreatePlantResponse = CreatePlantResponses[keyof CreatePlantResponses];
 
+export type GetPlantData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/plant/{id}';
+};
+
+export type GetPlantErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlantError = GetPlantErrors[keyof GetPlantErrors];
+
+export type GetPlantResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlantPublic;
+};
+
+export type GetPlantResponse = GetPlantResponses[keyof GetPlantResponses];
+
+export type ListPlantHistoryData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/plant/{id}/history';
+};
+
+export type ListPlantHistoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListPlantHistoryError = ListPlantHistoryErrors[keyof ListPlantHistoryErrors];
+
+export type ListPlantHistoryResponses = {
+    /**
+     * Response Listplanthistory
+     *
+     * Successful Response
+     */
+    200: Array<PlantHistoryPublic>;
+};
+
+export type ListPlantHistoryResponse = ListPlantHistoryResponses[keyof ListPlantHistoryResponses];
+
 export type GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetData = {
     body?: never;
     path?: never;
@@ -2377,6 +2528,65 @@ export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdG
 };
 
 export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponse = GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses[keyof GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses];
+
+export type GetLivePlantHistoryByPlantData = {
+    body?: never;
+    path: {
+        /**
+         * Plantid
+         */
+        plantId: number;
+    };
+    query?: never;
+    url: '/live/plant-history/{plantId}';
+};
+
+export type GetLivePlantHistoryByPlantErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetLivePlantHistoryByPlantError = GetLivePlantHistoryByPlantErrors[keyof GetLivePlantHistoryByPlantErrors];
+
+export type GetLivePlantHistoryByPlantResponses = {
+    /**
+     * Response Getliveplanthistorybyplant
+     *
+     * Successful Response
+     */
+    200: Array<PlantLiveReading>;
+};
+
+export type GetLivePlantHistoryByPlantResponse = GetLivePlantHistoryByPlantResponses[keyof GetLivePlantHistoryByPlantResponses];
+
+export type CreateLivePlantHistoryData = {
+    body: PlantReadingMessage;
+    path?: never;
+    query?: never;
+    url: '/live/plant-history';
+};
+
+export type CreateLivePlantHistoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateLivePlantHistoryError = CreateLivePlantHistoryErrors[keyof CreateLivePlantHistoryErrors];
+
+export type CreateLivePlantHistoryResponses = {
+    /**
+     * Response Createliveplanthistory
+     *
+     * Successful Response
+     */
+    200: number;
+};
+
+export type CreateLivePlantHistoryResponse = CreateLivePlantHistoryResponses[keyof CreateLivePlantHistoryResponses];
 
 export type PostLiveCanFramesData = {
     /**

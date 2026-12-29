@@ -41,6 +41,7 @@ STATIC_TOPICS = {
     "crops",
     "nodes",
     "snapshots",
+    "plant-snapshots",
     "system-status",
     "can-summary",
     "can-frames",
@@ -103,6 +104,13 @@ def _load_topic_sync(topic: str) -> Any:
         return [
             live_router.latest_environment_snapshots[key].model_dump()
             for key in sorted(live_router.latest_environment_snapshots)
+        ]
+    if topic == "plant-snapshots":
+        from routers import live_router
+
+        return [
+            live_router.latest_plant_snapshots[key].model_dump()
+            for key in sorted(live_router.latest_plant_snapshots)
         ]
     if topic == "system-status":
         from routers import system_router
@@ -217,6 +225,16 @@ async def publish_snapshots() -> None:
         await _broadcast("snapshots", data)
     except Exception:
         logger.warning("Failed to publish dashboard snapshots", exc_info=True)
+
+
+async def publish_plant_snapshots() -> None:
+    if not _has_topic_subscriber("plant-snapshots"):
+        return
+    try:
+        data = await asyncio.to_thread(_load_topic_sync, "plant-snapshots")
+        await _broadcast("plant-snapshots", data)
+    except Exception:
+        logger.warning("Failed to publish dashboard plant snapshots", exc_info=True)
 
 
 async def publish_can_frames(frames: list[dict[str, Any]]) -> None:
