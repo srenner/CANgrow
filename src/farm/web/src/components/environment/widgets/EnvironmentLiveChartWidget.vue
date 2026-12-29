@@ -21,7 +21,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="pt-4">
+  <div>
     <LiveChart
       :data="chartData"
       :series="series"

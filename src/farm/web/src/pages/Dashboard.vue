@@ -13,6 +13,8 @@ import {
   environmentWidget,
   type DashboardWidget,
 } from '@/components/dashboard/widgets/registry';
+import EntityIcon from '@/components/ui/EntityIcon.vue';
+import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
 import { useDashboardInventory } from '@/composables/useDashboardLive';
@@ -53,9 +55,14 @@ const widgets = computed<DashboardWidget[]>(() => [
 
 <template>
   <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
-    <div class="flex items-center justify-end">
-      <DataRateBadge />
-    </div>
+    <PageTitle title="Dashboard">
+      <template #leading>
+        <EntityIcon kind="dashboard" />
+      </template>
+      <template #actions>
+        <DataRateBadge />
+      </template>
+    </PageTitle>
     <p v-if="inventoryError" class="text-xs text-red-700 dark:text-red-300">
       {{ inventoryError }}
     </p>

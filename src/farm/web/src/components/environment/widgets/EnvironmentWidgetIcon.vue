@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import {
   CalendarDaysIcon,
-  CloudIcon,
-  FireIcon,
   HomeModernIcon,
+  SignalIcon,
 } from '@heroicons/vue/24/outline';
 import type { EnvironmentWidgetKind } from './registry';
 
@@ -21,7 +20,6 @@ defineProps<{
   >
     <HomeModernIcon v-if="kind === 'environment-summary'" class="size-4" />
     <CalendarDaysIcon v-else-if="kind === 'stage-schedule'" class="size-4" />
-    <FireIcon v-else-if="kind === 'live-temperature'" class="size-4" />
-    <CloudIcon v-else class="size-4" />
+    <SignalIcon v-else class="size-4" />
   </span>
 </template>

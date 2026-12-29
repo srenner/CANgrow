@@ -3,15 +3,13 @@ import type { BoardWidget } from '@/components/widgets/types';
 export type EnvironmentWidgetKind =
   | 'environment-summary'
   | 'stage-schedule'
-  | 'live-temperature'
-  | 'live-humidity';
+  | 'live-sensors';
 
 export interface EnvironmentWidget extends BoardWidget {
   kind: EnvironmentWidgetKind;
 }
 
-export const LIVE_TEMPERATURE_WIDGET_ID = 'live-temperature';
-export const LIVE_HUMIDITY_WIDGET_ID = 'live-humidity';
+export const LIVE_SENSORS_WIDGET_ID = 'live-sensors';
 
 export const ENVIRONMENT_WIDGETS: readonly EnvironmentWidget[] = [
   {
@@ -27,17 +25,9 @@ export const ENVIRONMENT_WIDGETS: readonly EnvironmentWidget[] = [
     defaultState: 'full',
   },
   {
-    id: LIVE_TEMPERATURE_WIDGET_ID,
-    kind: 'live-temperature',
-    title: 'Live Temperature',
+    id: LIVE_SENSORS_WIDGET_ID,
+    kind: 'live-sensors',
+    title: 'Live Sensors',
     defaultState: 'full',
-    usesFeedRate: true,
-  },
-  {
-    id: LIVE_HUMIDITY_WIDGET_ID,
-    kind: 'live-humidity',
-    title: 'Live Humidity',
-    defaultState: 'full',
-    usesFeedRate: true,
   },
 ];

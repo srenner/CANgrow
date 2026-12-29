@@ -3,9 +3,8 @@ import { computed, nextTick, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { Environment as EnvironmentService } from '@/api/sdk.gen';
-import CanNodeIcon from '@/components/CanNodeIcon.vue';
-import EnvironmentLiveChartWidget from '@/components/environment/widgets/EnvironmentLiveChartWidget.vue';
-import EnvironmentLiveValueStatus from '@/components/environment/widgets/EnvironmentLiveValueStatus.vue';
+import EnvironmentLiveSensorsStatus from '@/components/environment/widgets/EnvironmentLiveSensorsStatus.vue';
+import EnvironmentLiveSensorsWidget from '@/components/environment/widgets/EnvironmentLiveSensorsWidget.vue';
 import EnvironmentSummaryStatus from '@/components/environment/widgets/EnvironmentSummaryStatus.vue';
 import EnvironmentSummaryWidget from '@/components/environment/widgets/EnvironmentSummaryWidget.vue';
 import EnvironmentWidgetIcon from '@/components/environment/widgets/EnvironmentWidgetIcon.vue';
@@ -13,6 +12,8 @@ import StageScheduleStatus from '@/components/environment/widgets/StageScheduleS
 import StageScheduleWidget from '@/components/environment/widgets/StageScheduleWidget.vue';
 import { ENVIRONMENT_WIDGETS } from '@/components/environment/widgets/registry';
 import PrimaryCropDialog from '@/components/PrimaryCropDialog.vue';
+import EntityIcon from '@/components/ui/EntityIcon.vue';
+import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
 import { useEnvironmentLiveCharts } from '@/composables/useEnvironmentLiveCharts';
@@ -44,11 +45,6 @@ const nameInput = ref('');
 const savingName = ref(false);
 const renameError = ref<string | null>(null);
 const nameInputEl = ref<HTMLInputElement | null>(null);
-
-const nodeStatus = computed(() => {
-  if (environment.value?.node_id == null) return null;
-  return node.value?.status;
-});
 
 const currentCropLabel = computed(() => {
   if (!environment.value) return '';
@@ -136,9 +132,11 @@ async function saveRename(): Promise<void> {
 
 <template>
   <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h1 class="flex min-w-0 flex-wrap items-center gap-x-2">
-        <CanNodeIcon :status="nodeStatus" :last-seen-at="node?.last_seen_at" />
+    <PageTitle>
+      <template #leading>
+        <EntityIcon kind="environment" />
+      </template>
+      <template #default>
         <form
           v-if="editingName"
           class="flex min-w-0 items-center gap-1"
@@ -174,7 +172,7 @@ async function saveRename(): Promise<void> {
           </button>
         </form>
         <template v-else>
-          <span class="text-xl font-semibold">{{ environment?.name }}</span>
+          <span>{{ environment?.name }}</span>
           <button
             v-if="environment"
             type="button"
@@ -186,12 +184,16 @@ async function saveRename(): Promise<void> {
             <PencilIcon class="size-4" />
           </button>
         </template>
+      </template>
+      <template #meta>
         <span v-if="environment?.descr" class="text-sm font-normal text-gray-500 dark:text-gray-400">
           — {{ environment.descr }}
         </span>
-      </h1>
-      <DataRateBadge />
-    </div>
+      </template>
+      <template #actions>
+        <DataRateBadge />
+      </template>
+    </PageTitle>
     <p v-if="renameError" class="text-sm text-red-700 dark:text-red-300">{{ renameError }}</p>
     <div v-if="loading">Loading...</div>
     <div v-else-if="error">{{ error }}</div>
@@ -215,17 +217,10 @@ async function saveRename(): Promise<void> {
             v-else-if="widget.kind === 'stage-schedule'"
             :stage-name="schedule.activeSchedule.value?.stage_name ?? null"
           />
-          <EnvironmentLiveValueStatus
-            v-else-if="widget.kind === 'live-temperature'"
-            label="Temp"
-            :value="charts.latestReading.value?.temperature ?? null"
-            unit="°C"
-          />
-          <EnvironmentLiveValueStatus
-            v-else
-            label="Humidity"
-            :value="charts.latestReading.value?.humidity ?? null"
-            unit="%"
+          <EnvironmentLiveSensorsStatus
+            v-else-if="widget.kind === 'live-sensors'"
+            :temperature="charts.latestReading.value?.temperature ?? null"
+            :humidity="charts.latestReading.value?.humidity ?? null"
           />
         </template>
 
@@ -243,19 +238,15 @@ async function saveRename(): Promise<void> {
             :schedule="schedule.activeSchedule.value"
             :active-targets="schedule.activeTargets.value"
           />
-          <EnvironmentLiveChartWidget
-            v-else-if="widget.kind === 'live-temperature'"
-            :chart-data="charts.temperatureChartData.value"
-            :series="charts.temperatureChartSeries"
-            :bands="charts.relayBands.value"
-            :value-bands="charts.temperatureValueBands.value"
-            :x-range="charts.xRange.value"
-          />
-          <EnvironmentLiveChartWidget
-            v-else
-            :chart-data="charts.humidityChartData.value"
-            :series="charts.humidityChartSeries"
-            :value-bands="charts.humidityValueBands.value"
+          <EnvironmentLiveSensorsWidget
+            v-else-if="widget.kind === 'live-sensors'"
+            :temperature-chart-data="charts.temperatureChartData.value"
+            :temperature-series="charts.temperatureChartSeries"
+            :temperature-bands="charts.relayBands.value"
+            :temperature-value-bands="charts.temperatureValueBands.value"
+            :humidity-chart-data="charts.humidityChartData.value"
+            :humidity-series="charts.humidityChartSeries"
+            :humidity-value-bands="charts.humidityValueBands.value"
             :x-range="charts.xRange.value"
           />
         </template>

@@ -118,12 +118,12 @@ export function usePlantLiveCharts(
   }
 
   const temperatureChartSeries: LiveChartSeries[] = [
-    { label: 'Environment temperature', unit: '°C', colorVar: '--chart-line-3', axis: 'left' },
+    { label: 'Environment temperature', axisLabel: 'Temperature', unit: '°C', colorVar: '--chart-line-3', axis: 'left' },
     { label: 'Soil temperature', unit: '°C', colorVar: '--chart-line', axis: 'left' },
   ];
 
   const moistureChartSeries: LiveChartSeries[] = [
-    { label: 'Environment humidity', unit: '%', colorVar: '--chart-line-3', axis: 'left' },
+    { label: 'Humidity', unit: '%', colorVar: '--chart-line-3', axis: 'left' },
     { label: 'Soil moisture', colorVar: '--chart-line-2', axis: 'right' },
   ];
 

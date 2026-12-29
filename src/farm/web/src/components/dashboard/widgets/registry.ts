@@ -1,4 +1,5 @@
 import type { EnvironmentPublic } from '@/api/types.gen';
+import type { BoardWidget } from '@/components/widgets/types';
 import type { WidgetState } from '@/composables/useWidgetLayout';
 
 export type WidgetKind = 'environment' | 'node-map' | 'can-bus';
@@ -14,26 +15,19 @@ export const WIDGET_KINDS: Record<WidgetKind, WidgetKindDefinition> = {
   'can-bus': { defaultState: 'dismissed' },
 };
 
-export interface EnvironmentWidget {
-  id: string;
+export interface EnvironmentWidget extends BoardWidget {
   kind: 'environment';
-  title: string;
-  defaultState: WidgetState;
   environment: EnvironmentPublic;
 }
 
-export interface NodeMapWidget {
+export interface NodeMapWidget extends BoardWidget {
   id: 'node-map';
   kind: 'node-map';
-  title: string;
-  defaultState: WidgetState;
 }
 
-export interface CanBusWidget {
+export interface CanBusWidget extends BoardWidget {
   id: 'can-bus';
   kind: 'can-bus';
-  title: string;
-  defaultState: WidgetState;
 }
 
 export type DashboardWidget = EnvironmentWidget | NodeMapWidget | CanBusWidget;
@@ -44,6 +38,10 @@ export function environmentWidget(environment: EnvironmentPublic): EnvironmentWi
     kind: 'environment',
     title: environment.name,
     defaultState: WIDGET_KINDS.environment.defaultState,
+    primaryLink: {
+      to: `/environment/${environment.id}`,
+      ariaLabel: `View details for ${environment.name}`,
+    },
     environment,
   };
 }

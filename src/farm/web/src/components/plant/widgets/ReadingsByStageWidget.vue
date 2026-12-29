@@ -17,7 +17,7 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
 </script>
 
 <template>
-  <div class="overflow-auto pt-4">
+  <div class="overflow-auto">
     <p v-if="!stages.length" class="text-xs text-gray-500 dark:text-gray-400">
       No stage history yet.
     </p>

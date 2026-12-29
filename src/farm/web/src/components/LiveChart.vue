@@ -1,6 +1,8 @@
 <script lang="ts">
     export type LiveChartSeries = {
         label: string;
+        /** Override the Y-axis label; defaults to the legend label. */
+        axisLabel?: string;
         unit?: string;
         colorVar?: string;
         axis?: 'left' | 'right';
@@ -54,7 +56,9 @@
 
     function axisLabel(axis: 'left' | 'right'): string {
         const series = props.series.find((item) => (item.axis ?? 'left') === axis);
-        return series ? seriesLabel(series) : '';
+        if (!series) return '';
+        if (!series.axisLabel) return seriesLabel(series);
+        return series.unit ? `${series.axisLabel} (${series.unit})` : series.axisLabel;
     }
 
     const chart = ref<HTMLDivElement | null>(null);

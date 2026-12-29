@@ -2,19 +2,16 @@
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
-import CanNodeIcon from '@/components/CanNodeIcon.vue';
-import LiveMoistureStatus from '@/components/plant/widgets/LiveMoistureStatus.vue';
-import LiveMoistureWidget from '@/components/plant/widgets/LiveMoistureWidget.vue';
-import LiveTemperatureStatus from '@/components/plant/widgets/LiveTemperatureStatus.vue';
-import LiveTemperatureWidget from '@/components/plant/widgets/LiveTemperatureWidget.vue';
+import LiveSensorsStatus from '@/components/plant/widgets/LiveSensorsStatus.vue';
+import LiveSensorsWidget from '@/components/plant/widgets/LiveSensorsWidget.vue';
 import PlantHistoryStatus from '@/components/plant/widgets/PlantHistoryStatus.vue';
 import PlantHistoryWidget from '@/components/plant/widgets/PlantHistoryWidget.vue';
 import PlantSummaryStatus from '@/components/plant/widgets/PlantSummaryStatus.vue';
 import PlantSummaryWidget from '@/components/plant/widgets/PlantSummaryWidget.vue';
 import PlantWidgetIcon from '@/components/plant/widgets/PlantWidgetIcon.vue';
-import ReadingsByStageStatus from '@/components/plant/widgets/ReadingsByStageStatus.vue';
-import ReadingsByStageWidget from '@/components/plant/widgets/ReadingsByStageWidget.vue';
 import { PLANT_WIDGETS } from '@/components/plant/widgets/registry';
+import EntityIcon from '@/components/ui/EntityIcon.vue';
+import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
 import { useEnvironmentSchedule } from '@/composables/useEnvironmentSchedule';
@@ -120,13 +117,11 @@ async function saveRename(): Promise<void> {
 
 <template>
   <div class="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h1 class="flex min-w-0 flex-wrap items-center gap-x-2">
-        <CanNodeIcon
-          v-if="node"
-          :status="node.status"
-          :last-seen-at="node.last_seen_at"
-        />
+    <PageTitle>
+      <template #leading>
+        <EntityIcon kind="plant" />
+      </template>
+      <template #default>
         <form
           v-if="editingName"
           class="flex min-w-0 items-center gap-1"
@@ -162,9 +157,7 @@ async function saveRename(): Promise<void> {
           </button>
         </form>
         <template v-else>
-          <span class="text-xl font-semibold text-gray-900 dark:text-gray-100">
-            {{ plant?.name ?? 'Plant' }}
-          </span>
+          <span>{{ plant?.name ?? 'Plant' }}</span>
           <button
             v-if="plant"
             type="button"
@@ -176,11 +169,13 @@ async function saveRename(): Promise<void> {
             <PencilIcon class="size-4" />
           </button>
         </template>
-        <span v-if="plant?.species" class="text-sm text-gray-500 dark:text-gray-400">
+      </template>
+      <template #meta>
+        <span v-if="plant?.species" class="text-sm font-normal text-gray-500 dark:text-gray-400">
           {{ plant.species }}
         </span>
-      </h1>
-      <div class="flex flex-wrap items-center gap-3 text-sm">
+      </template>
+      <template #actions>
         <RouterLink
           v-if="!environment && crop"
           :to="`/crop/${crop.id}`"
@@ -189,8 +184,8 @@ async function saveRename(): Promise<void> {
           {{ crop.name ?? `Crop ${crop.id}` }}
         </RouterLink>
         <DataRateBadge />
-      </div>
-    </div>
+      </template>
+    </PageTitle>
 
     <p v-if="renameError" class="text-sm text-red-700 dark:text-red-300">{{ renameError }}</p>
     <div v-if="loading">Loading...</div>
@@ -212,23 +207,17 @@ async function saveRename(): Promise<void> {
             :environment-temperature="charts.latestEnvironmentTemperature.value"
             :environment-humidity="charts.latestEnvironmentHumidity.value"
           />
-          <LiveTemperatureStatus
-            v-else-if="widget.kind === 'live-temperature'"
+          <LiveSensorsStatus
+            v-else-if="widget.kind === 'live-sensors'"
             :latest-environment-temperature="charts.latestEnvironmentTemperature.value"
             :latest-soil-temperature="latestReading?.soil_temperature ?? null"
-          />
-          <LiveMoistureStatus
-            v-else-if="widget.kind === 'live-moisture'"
             :latest-environment-humidity="charts.latestEnvironmentHumidity.value"
             :latest-soil-moisture="latestReading?.soil_moisture ?? null"
-          />
-          <ReadingsByStageStatus
-            v-else-if="widget.kind === 'readings-by-stage'"
-            :stage-count="history.stageSummaries.value.length"
           />
           <PlantHistoryStatus
             v-else
             :count="history.records.value.length"
+            :stage-count="history.stageSummaries.value.length"
           />
         </template>
 
@@ -241,33 +230,22 @@ async function saveRename(): Promise<void> {
             :environment-temperature="charts.latestEnvironmentTemperature.value"
             :environment-humidity="charts.latestEnvironmentHumidity.value"
           />
-          <LiveTemperatureWidget
-            v-else-if="widget.kind === 'live-temperature'"
-            :chart-data="charts.temperatureChartData.value"
-            :series="charts.temperatureChartSeries"
-            :bands="charts.temperatureRelayBands.value"
-            :value-bands="charts.temperatureValueBands.value"
+          <LiveSensorsWidget
+            v-else-if="widget.kind === 'live-sensors'"
+            :temperature-chart-data="charts.temperatureChartData.value"
+            :temperature-series="charts.temperatureChartSeries"
+            :temperature-bands="charts.temperatureRelayBands.value"
+            :temperature-value-bands="charts.temperatureValueBands.value"
+            :moisture-chart-data="charts.moistureChartData.value"
+            :moisture-series="charts.moistureChartSeries"
+            :moisture-value-bands="charts.moistureValueBands.value"
+            :moisture-axis-ranges="{ right: moistureAxisRange }"
             :x-range="charts.xRange.value"
-            :latest-environment-temperature="charts.latestEnvironmentTemperature.value"
-            :latest-soil-temperature="latestReading?.soil_temperature ?? null"
-          />
-          <LiveMoistureWidget
-            v-else-if="widget.kind === 'live-moisture'"
-            :chart-data="charts.moistureChartData.value"
-            :series="charts.moistureChartSeries"
-            :value-bands="charts.moistureValueBands.value"
-            :axis-ranges="{ right: moistureAxisRange }"
-            :x-range="charts.xRange.value"
-            :latest-environment-humidity="charts.latestEnvironmentHumidity.value"
-            :latest-soil-moisture="latestReading?.soil_moisture ?? null"
-          />
-          <ReadingsByStageWidget
-            v-else-if="widget.kind === 'readings-by-stage'"
-            :stages="history.stageSummaries.value"
           />
           <PlantHistoryWidget
             v-else
             :records="history.recordsNewestFirst.value"
+            :stages="history.stageSummaries.value"
           />
         </template>
       </WidgetBoard>

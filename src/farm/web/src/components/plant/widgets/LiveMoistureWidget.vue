@@ -12,19 +12,18 @@ defineProps<{
   valueBands: ValueBand[];
   axisRanges?: LiveChartAxisRanges;
   xRange: [number, number] | null;
-  latestEnvironmentHumidity: number | null;
-  latestSoilMoisture: number | null;
 }>();
 </script>
 
 <template>
-  <div class="pt-4">
+  <div>
     <LiveChart
       :data="chartData"
       :series="series"
       :value-bands="valueBands"
       :axis-ranges="axisRanges"
       :x-range="xRange"
+      :max-height="200"
     />
   </div>
 </template>

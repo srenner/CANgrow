@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Dashboard frame -->
+  <rect x="10" y="12" width="44" height="40" rx="3" fill="none" />
+
+  <!-- Header bar -->
+  <path fill="none" d="M10 21h44" />
+  <path fill="none" d="M15 16.5h5" />
+
+  <!-- Sidebar -->
+  <path fill="none" d="M24 21v31" />
+  <path fill="none" d="M15 29h4M15 36h4M15 43h4" />
+
+  <!-- Tiles -->
+  <rect x="31" y="27" width="8" height="8" rx="1.5" fill="none" />
+  <rect x="43" y="27" width="8" height="8" rx="1.5" fill="none" />
+  <rect x="31" y="39" width="20" height="8" rx="1.5" fill="none" />
+</svg>

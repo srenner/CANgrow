@@ -1,9 +1,7 @@
 <script setup lang="ts" generic="T extends BoardWidget">
 import { computed, ref, watch } from 'vue';
-import RateSlider from '@/components/ui/RateSlider.vue';
 import WidgetShell from '@/components/widgets/WidgetShell.vue';
 import type { BoardWidget } from '@/components/widgets/types';
-import { useFeedRate } from '@/composables/useFeedRate';
 import { useWidgetLayout, type WidgetState } from '@/composables/useWidgetLayout';
 
 defineOptions({ name: 'WidgetBoard' });
@@ -47,20 +45,6 @@ const orderedWidgets = computed<T[]>(() => {
 function widgetState(widget: T): WidgetState {
   return stateFor(widget.id, widget.defaultState);
 }
-
-const {
-  feedRate,
-  label: feedRateLabel,
-  min: feedRateMin,
-  max: feedRateMax,
-  step: feedRateStep,
-} = useFeedRate();
-
-const showFeedRate = computed(() =>
-  orderedWidgets.value.some(
-    (widget) => widget.usesFeedRate && widgetState(widget) === 'full',
-  ),
-);
 
 const draggingId = ref<string | null>(null);
 const dropTarget = ref<{ id: string; position: 'before' | 'after' } | null>(null);
@@ -131,6 +115,7 @@ function onDrop(event: DragEvent, targetId: string): void {
       :key="widget.id"
       :widget-id="widget.id"
       :title="widget.title"
+      :primary-link="widget.primaryLink"
       :state="widgetState(widget)"
       :dragging="draggingId === widget.id"
       :drop-position="dropPositionFor(widget.id)"
@@ -153,12 +138,4 @@ function onDrop(event: DragEvent, targetId: string): void {
       <slot :widget="widget" />
     </WidgetShell>
   </section>
-  <RateSlider
-    v-if="showFeedRate"
-    v-model="feedRate"
-    :min="feedRateMin"
-    :max="feedRateMax"
-    :step="feedRateStep"
-    :label="feedRateLabel"
-  />
 </template>

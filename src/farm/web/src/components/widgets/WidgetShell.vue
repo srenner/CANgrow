@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router';
 import {
   ArrowPathIcon,
+  ArrowTopRightOnSquareIcon,
   Bars3Icon,
   ChevronDownIcon,
   ChevronUpIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline';
+import type { WidgetPrimaryLink } from '@/components/widgets/types';
 import type { WidgetState } from '@/composables/useWidgetLayout';
 
 defineOptions({ name: 'WidgetShell' });
@@ -14,6 +17,7 @@ const props = defineProps<{
   widgetId: string;
   title: string;
   state: WidgetState;
+  primaryLink?: WidgetPrimaryLink;
   dragging?: boolean;
   dropPosition?: 'before' | 'after' | null;
 }>();
@@ -108,15 +112,30 @@ function onHandleDragStart(event: DragEvent): void {
         <slot name="icon" />
         <span class="truncate">{{ title }}</span>
       </span>
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm btn-square my-auto ml-auto text-gray-500 dark:text-gray-400"
-        :title="`Restore ${title}`"
-        :aria-label="`Restore ${title}`"
-        @click="emit('restore')"
-      >
-        <ArrowPathIcon class="size-5" />
-      </button>
+      <span class="ml-auto flex items-center gap-1">
+        <RouterLink
+          v-if="primaryLink"
+          :to="primaryLink.to"
+          :title="primaryLink.ariaLabel ?? primaryLink.label ?? title"
+          :aria-label="primaryLink.ariaLabel ?? primaryLink.label ?? `Open ${title}`"
+          :class="[
+            'btn btn-ghost btn-sm my-auto shrink-0 text-gray-600 dark:text-gray-300',
+            primaryLink.label ? 'gap-1 px-2' : 'btn-square',
+          ]"
+        >
+          <span v-if="primaryLink.label">{{ primaryLink.label }}</span>
+          <ArrowTopRightOnSquareIcon class="size-5" aria-hidden="true" />
+        </RouterLink>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square my-auto text-gray-500 dark:text-gray-400"
+          :title="`Restore ${title}`"
+          :aria-label="`Restore ${title}`"
+          @click="emit('restore')"
+        >
+          <ArrowPathIcon class="size-5" />
+        </button>
+      </span>
     </div>
 
     <template v-else>
@@ -149,6 +168,19 @@ function onHandleDragStart(event: DragEvent): void {
             <span class="truncate">{{ title }}</span>
           </h3>
         </button>
+        <RouterLink
+          v-if="primaryLink"
+          :to="primaryLink.to"
+          :title="primaryLink.ariaLabel ?? primaryLink.label ?? title"
+          :aria-label="primaryLink.ariaLabel ?? primaryLink.label ?? `Open ${title}`"
+          :class="[
+            'btn btn-ghost btn-sm my-auto shrink-0 text-gray-600 dark:text-gray-300',
+            primaryLink.label ? 'gap-1 px-2' : 'btn-square',
+          ]"
+        >
+          <span v-if="primaryLink.label">{{ primaryLink.label }}</span>
+          <ArrowTopRightOnSquareIcon class="size-5" aria-hidden="true" />
+        </RouterLink>
         <button
           type="button"
           class="btn btn-ghost btn-sm btn-square my-auto shrink-0"

@@ -14,7 +14,7 @@ const props = defineProps<{
 }>();
 
 const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const showAllLightDays = ref(false);
+const showAllLightDays = ref(true);
 
 const lightBands = computed(() =>
   (props.schedule?.bands ?? []).filter((band) => band.kind === 'light'),

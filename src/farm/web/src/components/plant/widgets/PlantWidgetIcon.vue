@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import {
-  BeakerIcon,
-  ChartBarIcon,
   ClockIcon,
-  FireIcon,
   InformationCircleIcon,
+  SignalIcon,
 } from '@heroicons/vue/24/outline';
 import type { PlantWidgetKind } from './registry';
 
@@ -21,9 +19,7 @@ defineProps<{
     aria-hidden="true"
   >
     <InformationCircleIcon v-if="kind === 'plant-summary'" class="size-4" />
-    <FireIcon v-else-if="kind === 'live-temperature'" class="size-4" />
-    <BeakerIcon v-else-if="kind === 'live-moisture'" class="size-4" />
-    <ChartBarIcon v-else-if="kind === 'readings-by-stage'" class="size-4" />
+    <SignalIcon v-else-if="kind === 'live-sensors'" class="size-4" />
     <ClockIcon v-else class="size-4" />
   </span>
 </template>

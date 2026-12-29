@@ -13,19 +13,18 @@ defineProps<{
   bands: TimeRegion[];
   valueBands: ValueBand[];
   xRange: [number, number] | null;
-  latestEnvironmentTemperature: number | null;
-  latestSoilTemperature: number | null;
 }>();
 </script>
 
 <template>
-  <div class="pt-4">
+  <div>
     <LiveChart
       :data="chartData"
       :series="series"
       :bands="bands"
       :value-bands="valueBands"
       :x-range="xRange"
+      :max-height="200"
     />
   </div>
 </template>
