@@ -27,8 +27,11 @@ Nodes are auto-adopted from `HELLO` as `discovered`; link them from the Nodes
 UI to start routing telemetry. Environment nodes feed environment live/history;
 plant nodes feed soil live readings and one `PlantHistory` row per plant per
 minute. Raw soil capacitance is stored in history; the API derives moisture
-percent from the shared calibration table. Faulted plant sensor readings are
-stored with null soil values. Unknown heartbeats are ignored.
+percent from the shared calibration table. The service also tracks each plant's
+observed soil-moisture and soil-temperature lows and highs and persists them to
+the plant's min/max columns when a new extreme is reached. Faulted plant sensor
+readings are stored with null soil values and ignored for range tracking.
+Unknown heartbeats are ignored.
 
 Commands go through the service's local control socket:
 

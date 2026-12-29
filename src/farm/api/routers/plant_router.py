@@ -46,6 +46,16 @@ def _validate_moisture_range(
         )
 
 
+def _validate_temperature_range(
+    minimum: float | None, maximum: float | None
+) -> None:
+    if minimum is not None and maximum is not None and maximum <= minimum:
+        raise HTTPException(
+            status_code=422,
+            detail="soil_temperature_max must be greater than soil_temperature_min",
+        )
+
+
 @router.patch("/{id}", response_model=PlantPublic, operation_id="updatePlant")
 def update_plant(
     *,
@@ -69,6 +79,10 @@ def update_plant(
     _validate_moisture_range(
         updates.get("soil_moisture_min", db_plant.soil_moisture_min),
         updates.get("soil_moisture_max", db_plant.soil_moisture_max),
+    )
+    _validate_temperature_range(
+        updates.get("soil_temperature_min", db_plant.soil_temperature_min),
+        updates.get("soil_temperature_max", db_plant.soil_temperature_max),
     )
 
     for field, value in updates.items():
@@ -130,6 +144,7 @@ def create_plant(*, session: Session = Depends(get_session), plant: PlantCreate)
             raise HTTPException(status_code=404, detail="Environment not found")
 
     _validate_moisture_range(plant.soil_moisture_min, plant.soil_moisture_max)
+    _validate_temperature_range(plant.soil_temperature_min, plant.soil_temperature_max)
     db_plant = Plant.model_validate(plant)
     session.add(db_plant)
     session.commit()

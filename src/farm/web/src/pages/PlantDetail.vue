@@ -48,6 +48,27 @@ const history = usePlantHistoryData(
 
 const schedule = useEnvironmentSchedule(environmentId);
 
+function expectedRange(
+  target: number | null | undefined,
+  tolerance: number | null | undefined,
+): { min: number; max: number } | null {
+  if (target == null || tolerance == null) return null;
+  return { min: target - tolerance, max: target + tolerance };
+}
+
+const environmentTemperatureRange = computed(() =>
+  expectedRange(
+    schedule.activeTargets.value?.target_temperature,
+    schedule.activeTargets.value?.temperature_tolerance,
+  ),
+);
+const environmentHumidityRange = computed(() =>
+  expectedRange(
+    schedule.activeTargets.value?.target_humidity,
+    schedule.activeTargets.value?.humidity_tolerance,
+  ),
+);
+
 const charts = usePlantLiveCharts(id, environmentId, schedule.activeTargets);
 
 const liveTopics = computed<DashboardTopic[]>(() =>
@@ -266,11 +287,14 @@ async function saveRename(): Promise<void> {
         <template #default="{ widget }">
           <PlantSummaryWidget
             v-if="widget.kind === 'plant-summary'"
+            :plant="plant"
             :reading="latestReading"
             :environment="environment"
             :node="node"
             :environment-temperature="charts.latestEnvironmentTemperature.value"
             :environment-humidity="charts.latestEnvironmentHumidity.value"
+            :environment-temperature-range="environmentTemperatureRange"
+            :environment-humidity-range="environmentHumidityRange"
           />
           <LiveSensorsWidget
             v-else-if="widget.kind === 'live-sensors'"

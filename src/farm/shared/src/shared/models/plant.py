@@ -17,6 +17,8 @@ class Plant(BaseTable, table=True):
     sort_order: int = Field(default=0)
     soil_moisture_min: float | None = Field(default=None)
     soil_moisture_max: float | None = Field(default=None)
+    soil_temperature_min: float | None = Field(default=None)
+    soil_temperature_max: float | None = Field(default=None)
 
 class PlantCreate(SQLModel):
     """Schema for POST requests"""
@@ -30,6 +32,8 @@ class PlantCreate(SQLModel):
     sort_order: int
     soil_moisture_min: float | None = Field(default=None)
     soil_moisture_max: float | None = Field(default=None)
+    soil_temperature_min: float | None = Field(default=None)
+    soil_temperature_max: float | None = Field(default=None)
 
 class PlantPatch(SQLModel):
     """Schema for PATCH requests"""
@@ -37,6 +41,8 @@ class PlantPatch(SQLModel):
     name: str | None = Field(default=None)
     soil_moisture_min: float | None = Field(default=None)
     soil_moisture_max: float | None = Field(default=None)
+    soil_temperature_min: float | None = Field(default=None)
+    soil_temperature_max: float | None = Field(default=None)
 
 class PlantPublic(SQLModel):
     """Schema for GET response"""
@@ -54,3 +60,5 @@ class PlantPublic(SQLModel):
     sort_order: int
     soil_moisture_min: float | None = Field(default=None)
     soil_moisture_max: float | None = Field(default=None)
+    soil_temperature_min: float | None = Field(default=None)
+    soil_temperature_max: float | None = Field(default=None)

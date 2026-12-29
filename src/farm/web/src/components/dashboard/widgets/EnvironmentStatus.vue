@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { EnvironmentPublic } from '@/api/types.gen';
-import RangeBar from '@/components/RangeBar.vue';
 import { useDashboardLive, type DashboardTopic } from '@/composables/useDashboardLive';
 import { buildEnvironmentContents } from '@/util/environmentContents';
 import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
@@ -17,10 +16,9 @@ const topics = computed<DashboardTopic[]>(() => [
   'nodes',
   'crops',
   'plants',
-  `schedule:${props.environment.id}`,
 ]);
 
-const { snapshots, nodes, crops, plants, schedules, errors } =
+const { snapshots, nodes, crops, plants, errors } =
   useDashboardLive(topics);
 
 const snapshot = computed(() => snapshots.value.get(props.environment.id));
@@ -36,13 +34,10 @@ const plantCount = computed(() => {
   );
   return contents.get(props.environment.id)?.plants.length ?? 0;
 });
-const schedule = computed(() => schedules.value.get(props.environment.id) ?? null);
-const activeTargets = computed(() => schedule.value?.active ?? null);
 const liveError = computed(
   () =>
     errors.value.snapshots ??
     errors.value.nodes ??
-    errors.value[`schedule:${props.environment.id}`] ??
     null,
 );
 const connectivity = computed(() => nodeConnectivity(node.value?.last_seen_at ?? null));
@@ -56,28 +51,6 @@ const connectivityDotClass = computed(() => {
 function formatMeasurement(value: number | null | undefined, unit: string): string {
   return value == null ? '—' : `${value.toFixed(1)} ${unit}`;
 }
-
-function expectedRange(
-  target: number | null | undefined,
-  tolerance: number | null | undefined,
-): { min: number; max: number } | null {
-  if (target == null || tolerance == null) return null;
-  return { min: target - tolerance, max: target + tolerance };
-}
-
-const temperatureRange = computed(() =>
-  expectedRange(
-    activeTargets.value?.target_temperature,
-    activeTargets.value?.temperature_tolerance,
-  ),
-);
-
-const humidityRange = computed(() =>
-  expectedRange(
-    activeTargets.value?.target_humidity,
-    activeTargets.value?.humidity_tolerance,
-  ),
-);
 
 function statusDotClass(value: boolean | null | undefined, onClass: string): string {
   return value ? onClass : 'bg-gray-300 dark:bg-gray-600';
@@ -95,24 +68,12 @@ function statusDotClass(value: boolean | null | undefined, onClass: string): str
       <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
         {{ formatMeasurement(snapshot?.temperature, '°C') }}
       </span>
-      <RangeBar
-        v-if="temperatureRange"
-        :range="temperatureRange"
-        :value="snapshot?.temperature"
-        unit="°C"
-      />
     </span>
     <span class="inline-flex items-center gap-1.5">
       <span class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Humid</span>
       <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
         {{ formatMeasurement(snapshot?.humidity, '%') }}
       </span>
-      <RangeBar
-        v-if="humidityRange"
-        :range="humidityRange"
-        :value="snapshot?.humidity"
-        unit="%"
-      />
     </span>
     <span class="inline-flex items-center gap-1.5">
       <span class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Light</span>
