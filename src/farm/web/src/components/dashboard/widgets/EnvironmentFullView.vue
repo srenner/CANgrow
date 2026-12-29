@@ -101,11 +101,11 @@ function formatMoisture(plant: PlantPublic): string {
   if (
     !reading ||
     reading.sensor_fault ||
-    reading.soil_moisture_percent == null
+    reading.soil_moisture == null
   ) {
     return '—';
   }
-  return `${reading.soil_moisture_percent.toFixed(0)}%`;
+  return Math.round(reading.soil_moisture).toString();
 }
 
 function formatTemperature(plant: PlantPublic): string {

@@ -12,6 +12,7 @@
     --chart-text: #334155;
     --chart-line: #dc2626;
     --chart-line-2: #0284c7;
+    --chart-line-3: #16a34a;
     --chart-fill: rgba(220, 38, 38, 0.08);
   }
   .dark {
@@ -23,6 +24,7 @@
     --chart-text: #e2e8f0;
     --chart-line: #f87171;
     --chart-line-2: #38bdf8;
+    --chart-line-3: #4ade80;
     --chart-fill: rgba(248, 113, 113, 0.12);
   }
   body {

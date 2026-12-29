@@ -12,6 +12,7 @@
     import uPlot, { type AlignedData } from 'uplot';
     import 'uplot/dist/uPlot.min.css';
     import { stripGutterPx, timeRegionsPlugin, type TimeRegion } from '@/components/charts/timeRegionsPlugin';
+    import { valueBandsPlugin, type ValueBand } from '@/components/charts/valueBandsPlugin';
     import { useServerTime } from '@/composables/useServerTime';
 
     type ChartSeries = LiveChartSeries;
@@ -20,11 +21,17 @@
         data: AlignedData;
         series: ChartSeries[];
         bands?: TimeRegion[];
+        /** Horizontal shaded value ranges behind the series. */
+        valueBands?: ValueBand[];
         /** Full range of x axis; keeps the axis stable while downsampling. */
         xRange?: [number, number] | null;
+        /** Maximum chart height in CSS pixels. */
+        maxHeight?: number;
     }>(), {
         bands: () => [],
+        valueBands: () => [],
         xRange: null,
+        maxHeight: 320,
     });
 
     const DEFAULT_SERIES_COLORS = ['--chart-line', '--chart-line-2'];
@@ -52,6 +59,7 @@
     const CHART_TOP_PAD = 8;
 
     const regionsPlugin = timeRegionsPlugin();
+    const valueBandsRenderer = valueBandsPlugin();
     const { formatTime, timezone, utcOffsetMinutes } = useServerTime();
 
     let plot: uPlot | null = null;
@@ -77,7 +85,7 @@
         const safeWidth = Math.max(200, Math.floor(width || 320));
         return {
             width: safeWidth,
-            height: Math.round(Math.max(200, Math.min(320, safeWidth * 0.5))),
+            height: Math.round(Math.max(200, Math.min(props.maxHeight, safeWidth * 0.5))),
         };
     }
 
@@ -87,11 +95,19 @@
         const axisFont = '11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         const labelFont = `600 ${axisFont}`;
 
-        const yRange: uPlot.Scale.Range = (_u, min, max) => {
-            if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
-            if (min === max) return [min - 1, max + 1];
-            const pad = Math.max((max - min) * 0.1, 0.5);
-            return [min - pad, max + pad];
+        const yRange: uPlot.Scale.Range = (_u, min, max, scaleKey) => {
+            let lo = Number.isFinite(min) ? min : Infinity;
+            let hi = Number.isFinite(max) ? max : -Infinity;
+            for (const band of props.valueBands) {
+                if ((band.scale ?? 'y') !== scaleKey) continue;
+                const extend = band.padding ?? 0;
+                lo = Math.min(lo, band.min - extend);
+                hi = Math.max(hi, band.max + extend);
+            }
+            if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
+            if (lo === hi) return [lo - 1, hi + 1];
+            const pad = Math.max((hi - lo) * 0.1, 0.5);
+            return [lo - pad, hi + pad];
         };
 
         const axisBase = {
@@ -151,7 +167,7 @@
         return {
             ...chartSize(),
             padding: [CHART_TOP_PAD + topGutter.value, 8, 0, 4],
-            plugins: [regionsPlugin],
+            plugins: [regionsPlugin, valueBandsRenderer],
             legend: { show: true, live: true },
             cursor: {
                 show: true,
@@ -184,6 +200,7 @@
 
         plot?.destroy();
         regionsPlugin.setRegions(props.bands);
+        valueBandsRenderer.setBands(props.valueBands);
         plot = new uPlot(buildOptions(), toChartData(props.data), chart.value);
         lastWidth = chart.value.clientWidth;
     }
@@ -237,6 +254,10 @@
 
     watch(() => props.bands, (bands) => {
         regionsPlugin.setRegions(bands);
+    });
+
+    watch(() => props.valueBands, () => {
+        if (chart.value) createPlot();
     });
 
     // Padding is fixed at construction, so reserve the strip gutter by

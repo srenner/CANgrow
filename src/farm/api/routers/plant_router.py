@@ -36,6 +36,16 @@ def get_plant(*, session: Session = Depends(get_session), id: int):
     return plant
 
 
+def _validate_moisture_range(
+    minimum: float | None, maximum: float | None
+) -> None:
+    if minimum is not None and maximum is not None and maximum <= minimum:
+        raise HTTPException(
+            status_code=422,
+            detail="soil_moisture_max must be greater than soil_moisture_min",
+        )
+
+
 @router.patch("/{id}", response_model=PlantPublic, operation_id="updatePlant")
 def update_plant(
     *,
@@ -55,6 +65,11 @@ def update_plant(
         if not name:
             raise HTTPException(status_code=422, detail="Plant name cannot be blank")
         updates["name"] = name
+
+    _validate_moisture_range(
+        updates.get("soil_moisture_min", db_plant.soil_moisture_min),
+        updates.get("soil_moisture_max", db_plant.soil_moisture_max),
+    )
 
     for field, value in updates.items():
         setattr(db_plant, field, value)
@@ -84,7 +99,7 @@ def list_plant_history(
         .where(PlantHistory.plant_id == id)
         .order_by(PlantHistory.datetime.desc())
         .limit(limit)
-    ).all()
+    ).scalars().all()
     return [
         PlantHistoryPublic(
             id=row.id,
@@ -114,6 +129,7 @@ def create_plant(*, session: Session = Depends(get_session), plant: PlantCreate)
         if environment is None or not environment.is_active:
             raise HTTPException(status_code=404, detail="Environment not found")
 
+    _validate_moisture_range(plant.soil_moisture_min, plant.soil_moisture_max)
     db_plant = Plant.model_validate(plant)
     session.add(db_plant)
     session.commit()

@@ -14,10 +14,12 @@
     import ChartDensitySlider from '@/components/charts/ChartDensitySlider.vue';
     import PrimaryCropDialog from '@/components/PrimaryCropDialog.vue';
     import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
+    import type { ValueBand } from '@/components/charts/valueBandsPlugin';
     import { useLiveCache } from '@/composables/useLiveCache';
     import { useLiveChartData } from '@/composables/useLiveChartData';
     import { useDarkMode } from '@/composables/useDarkMode';
     import { apiErrorMessage } from '@/util/apiError';
+    import { lineBandColor } from '@/util/chartColors';
     import { downsampleSeries, ALL_POINTS_BUCKET_MS, DEFAULT_BUCKET_MS, MIN_BUCKET_MS, MAX_BUCKET_MS } from '@/util/downsample';
     import type { AlignedData } from 'uplot';
 
@@ -56,9 +58,12 @@
         ] as AlignedData;
     }
 
-    const liveChartSeries: LiveChartSeries[] = [
+    const temperatureChartSeries: LiveChartSeries[] = [
         { label: 'Temperature', unit: '°C', axis: 'left' },
-        { label: 'Humidity', unit: '%', colorVar: '--chart-line-2', axis: 'right' },
+    ];
+
+    const humidityChartSeries: LiveChartSeries[] = [
+        { label: 'Humidity', unit: '%', colorVar: '--chart-line-2', axis: 'left' },
     ];
 
     const { isDark } = useDarkMode();
@@ -67,6 +72,8 @@
             ? { light: 'rgba(251, 191, 36, 0.18)', heat: 'rgba(248, 32, 32, 0.16)' }
             : { light: 'rgba(251, 191, 36, 0.38)', heat: 'rgba(239, 68, 68, 0.26)' };
     }
+
+
 
     type Relay = 'light' | 'heat';
 
@@ -152,6 +159,16 @@
         onRebuild: (records) => {
             liveBands.value = buildBands(records);
         },
+    });
+
+    const temperatureChartData = computed<AlignedData>(() => {
+        const [x, temperature] = chartData.value;
+        return [x ?? [], temperature ?? []] as AlignedData;
+    });
+
+    const humidityChartData = computed<AlignedData>(() => {
+        const [x, , humidity] = chartData.value;
+        return [x ?? [], humidity ?? []] as AlignedData;
     });
 
     let socket: WebSocket | null = null;
@@ -352,6 +369,18 @@
         expectedRange(activeTargets.value?.target_humidity, activeTargets.value?.humidity_tolerance),
     );
 
+    const temperatureValueBands = computed<ValueBand[]>(() =>
+        temperatureRange.value
+            ? [{ ...temperatureRange.value, color: lineBandColor('--chart-line', isDark.value), padding: 2 }]
+            : [],
+    );
+
+    const humidityValueBands = computed<ValueBand[]>(() =>
+        humidityRange.value
+            ? [{ ...humidityRange.value, color: lineBandColor('--chart-line-2', isDark.value), padding: 2 }]
+            : [],
+    );
+
     const lightBands = computed(() =>
         (activeSchedule.value?.bands ?? []).filter((band) => band.kind === 'light'),
     );
@@ -511,8 +540,32 @@
                     </button>
                 </div>
             </section>
-            <div>
-                <LiveChart :data="chartData" :series="liveChartSeries" :bands="liveBands" :x-range="xRange"></LiveChart>
+            <div class="space-y-4">
+                <div class="space-y-1">
+                    <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                        Live Temperature
+                    </h2>
+                    <LiveChart
+                        :data="temperatureChartData"
+                        :series="temperatureChartSeries"
+                        :bands="liveBands"
+                        :value-bands="temperatureValueBands"
+                        :x-range="xRange"
+                        :max-height="200"
+                    ></LiveChart>
+                </div>
+                <div class="space-y-1">
+                    <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                        Live Humidity
+                    </h2>
+                    <LiveChart
+                        :data="humidityChartData"
+                        :series="humidityChartSeries"
+                        :value-bands="humidityValueBands"
+                        :x-range="xRange"
+                        :max-height="200"
+                    ></LiveChart>
+                </div>
                 <ChartDensitySlider
                     v-model="plotDetail"
                     :min="bucketMin"

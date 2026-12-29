@@ -15,6 +15,8 @@ class Plant(BaseTable, table=True):
     crop_id: int | None = Field(default=None, foreign_key="crop.id", index=True)
     auto_watering: bool
     sort_order: int = Field(default=0)
+    soil_moisture_min: float | None = Field(default=None)
+    soil_moisture_max: float | None = Field(default=None)
 
 class PlantCreate(SQLModel):
     """Schema for POST requests"""
@@ -26,11 +28,15 @@ class PlantCreate(SQLModel):
     crop_id: int | None = Field(default=None)
     auto_watering: bool
     sort_order: int
+    soil_moisture_min: float | None = Field(default=None)
+    soil_moisture_max: float | None = Field(default=None)
 
 class PlantPatch(SQLModel):
     """Schema for PATCH requests"""
 
     name: str | None = Field(default=None)
+    soil_moisture_min: float | None = Field(default=None)
+    soil_moisture_max: float | None = Field(default=None)
 
 class PlantPublic(SQLModel):
     """Schema for GET response"""
@@ -46,3 +52,5 @@ class PlantPublic(SQLModel):
     crop_id: int | None
     auto_watering: bool
     sort_order: int
+    soil_moisture_min: float | None = Field(default=None)
+    soil_moisture_max: float | None = Field(default=None)
