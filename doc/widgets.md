@@ -115,8 +115,6 @@ src/farm/web/src/
 │   ├── environment/widgets/
 │   │   ├── registry.ts
 │   │   ├── EnvironmentWidgetIcon.vue
-│   │   ├── EnvironmentSummaryWidget.vue / EnvironmentSummaryStatus.vue
-│   │   ├── StageScheduleWidget.vue / StageScheduleStatus.vue
 │   │   ├── EnvironmentLiveSensorsWidget.vue / EnvironmentLiveSensorsStatus.vue
 │   │   ├── EnvironmentLiveChartWidget.vue
 │   │   └── EnvironmentLiveValueStatus.vue
@@ -146,7 +144,7 @@ page's template as `v-if`/`v-else-if` branches on `widget.kind`.
 | Family | Registry | Widgets | Default states |
 | --- | --- | --- | --- |
 | Dashboard | `dashboard/widgets/registry.ts` | Dynamic `environment` widgets plus `node-map`, `can-bus` | environment: `status`; node-map: `full`; can-bus: `dismissed` |
-| Environment | `environment/widgets/registry.ts` | `environment-summary`, `stage-schedule`, `live-sensors`, `node` | All `full` |
+| Environment | `environment/widgets/registry.ts` | `environment`, `live-sensors`, `node` | All `full` |
 | Plant | `plant/widgets/registry.ts` | `plant-summary`, `live-sensors`, `plant-history`, `node` | All `full` |
 
 Dashboard environment widgets are created only for active environments that
@@ -277,38 +275,16 @@ Static registry order and defaults are in
 `components/environment/widgets/registry.ts`. Scope key is
 `cangrow.environment.v1:<environmentId>`. The page supplies all data props.
 
-### `environment-summary` — Environment Summary
+### `environment` — Environment
 
-- **Kind / default:** `environment-summary`; `full`.
+- **Kind / default:** `environment`; `full`.
 - **Icon:** `EnvironmentWidgetIcon` uses `HomeModernIcon`.
-- **Full (`EnvironmentSummaryWidget.vue`):**
-  - Props: latest `record` (`EnvironmentHistoryPublic | null`), `cropLabel`,
-    optional `temperatureRange`, `humidityRange`.
-  - Emits `change-crop`; the page opens `PrimaryCropDialog`.
-  - Shows crop label plus "Change" action, then pill/chips for Light, Heat,
-    Temp, Humid with icons, status dots, numeric formatting, and optional
-    `RangeBar` for targets.
-  - Shows a waiting message when no reading exists.
-- **Status (`EnvironmentSummaryStatus.vue`):**
-  - Compact one-line Light/Heat/Temp/Humid summary plus "as of" formatted
-    datetime when a record exists.
-- **Data:** page passes `charts.latestReading`, current crop/stage label from
-  `environment` + active schedule, and target ranges from
-  `useEnvironmentLiveCharts`.
-
-### `stage-schedule` — Stage Schedule
-
-- **Kind / default:** `stage-schedule`; `full`.
-- **Icon:** `CalendarDaysIcon`.
-- **Full (`StageScheduleWidget.vue`):**
-  - Props: active `schedule`, active target `activeTargets`.
-  - Shows stage name and Mon–Sun light bands using `LightScheduleBar`.
-  - Marks current minute on the active day; toggle between all days and today
-    only (enabled when active targets exist).
-  - Shows "No active stage schedule" / "No light bands scheduled" fallbacks.
-- **Status (`StageScheduleStatus.vue`):**
-  - Stage name or "No active stage".
-- **Data:** page passes `useEnvironmentSchedule` results.
+- **Full (`EnvironmentFullView.vue`):** reuses the dashboard environment widget
+  with light schedule bars and the embedded `EnvironmentCard` plant grid.
+- **Status (`EnvironmentStatus.vue`):** reuses the dashboard status bar with
+  connectivity, temperature/humidity ranges, light/heat state, and plant count.
+- **Data:** `EnvironmentFullView` and `EnvironmentStatus` subscribe to their own
+  dashboard live topics using the environment prop.
 
 ### `live-sensors` — Live Sensors
 
@@ -418,7 +394,7 @@ Scope key is `cangrow.plant.v1:<plantId>`. The page supplies all data props.
 - Dashboard `WidgetIcon` switches on `WidgetKind`: greenhouse SVG, inline node
   map SVG, or `CanChipGlyph`.
 - Environment `EnvironmentWidgetIcon` switches on `EnvironmentWidgetKind`:
-  home, calendar, signal, or chip.
+  home, signal, or chip.
 - Plant `PlantWidgetIcon` switches on `PlantWidgetKind`: information, signal,
   clock, or chip.
 - Full-body content convention: widgets add their own top padding (`pt-4`) or

@@ -197,6 +197,7 @@
     </div>
 
     <button
+      v-if="!embedded"
       type="button"
       :aria-label="`View details for ${env.name}`"
       class="inline-flex shrink-0 cursor-pointer items-center gap-1 self-start rounded-md border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300 dark:focus-visible:ring-offset-gray-900 sm:self-center"

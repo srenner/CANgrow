@@ -3,17 +3,14 @@ import { computed, nextTick, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { Environment as EnvironmentService } from '@/api/sdk.gen';
+import EnvironmentFullView from '@/components/dashboard/widgets/EnvironmentFullView.vue';
+import EnvironmentStatus from '@/components/dashboard/widgets/EnvironmentStatus.vue';
 import EnvironmentLiveSensorsStatus from '@/components/environment/widgets/EnvironmentLiveSensorsStatus.vue';
 import EnvironmentLiveSensorsWidget from '@/components/environment/widgets/EnvironmentLiveSensorsWidget.vue';
-import EnvironmentSummaryStatus from '@/components/environment/widgets/EnvironmentSummaryStatus.vue';
-import EnvironmentSummaryWidget from '@/components/environment/widgets/EnvironmentSummaryWidget.vue';
 import EnvironmentWidgetIcon from '@/components/environment/widgets/EnvironmentWidgetIcon.vue';
-import StageScheduleStatus from '@/components/environment/widgets/StageScheduleStatus.vue';
-import StageScheduleWidget from '@/components/environment/widgets/StageScheduleWidget.vue';
 import { ENVIRONMENT_WIDGETS } from '@/components/environment/widgets/registry';
 import NodeStatus from '@/components/nodes/widgets/NodeStatus.vue';
 import NodeWidget from '@/components/nodes/widgets/NodeWidget.vue';
-import PrimaryCropDialog from '@/components/PrimaryCropDialog.vue';
 import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
@@ -29,15 +26,7 @@ const route = useRoute();
 const id = computed(() => Number.parseInt(route.params.id as string, 10));
 const scopeKey = computed(() => `cangrow.environment.v1:${id.value}`);
 
-const {
-  environment,
-  node,
-  crops,
-  environmentCrops,
-  loading,
-  error,
-  reload,
-} = useEnvironmentPage(id);
+const { environment, node, loading, error, reload } = useEnvironmentPage(id);
 
 const schedule = useEnvironmentSchedule(id);
 const charts = useEnvironmentLiveCharts(id, schedule.activeTargets);
@@ -60,59 +49,11 @@ const nodeStats = computed(() =>
 );
 const nodeEnvironments = computed(() => (environment.value ? [environment.value] : []));
 
-const assignmentOpen = ref(false);
-const assigningPrimaryCrop = ref(false);
-const primaryCropError = ref<string | null>(null);
 const editingName = ref(false);
 const nameInput = ref('');
 const savingName = ref(false);
 const renameError = ref<string | null>(null);
 const nameInputEl = ref<HTMLInputElement | null>(null);
-
-const currentCropLabel = computed(() => {
-  if (!environment.value) return '';
-  if (environment.value.primary_crop_id == null) return 'Unmanaged';
-  const cropName =
-    crops.value.find((crop) => crop.id === environment.value?.primary_crop_id)?.name ??
-    `Crop ${environment.value.primary_crop_id}`;
-  const stageName = schedule.activeSchedule.value?.stage_name ?? null;
-  return stageName ? `${cropName} · ${stageName}` : cropName;
-});
-
-function openAssignment(): void {
-  primaryCropError.value = null;
-  assignmentOpen.value = true;
-}
-
-function closeAssignment(): void {
-  assignmentOpen.value = false;
-  primaryCropError.value = null;
-}
-
-async function applyPrimaryCrop(cropId: number | null): Promise<void> {
-  if (!environment.value || assigningPrimaryCrop.value) return;
-
-  assigningPrimaryCrop.value = true;
-  primaryCropError.value = null;
-  try {
-    const { data, error: requestError } = await EnvironmentService.updateEnvironment({
-      path: { id: environment.value.id },
-      body: { primary_crop_id: cropId },
-    });
-    if (requestError) throw requestError;
-
-    environment.value = data ?? {
-      ...environment.value,
-      primary_crop_id: cropId,
-    };
-    await schedule.refresh();
-    assignmentOpen.value = false;
-  } catch (err) {
-    primaryCropError.value = apiErrorMessage(err, 'Unable to assign the primary crop.');
-  } finally {
-    assigningPrimaryCrop.value = false;
-  }
-}
 
 function startRename(): void {
   if (!environment.value) return;
@@ -221,8 +162,6 @@ async function saveRename(): Promise<void> {
     <div v-if="loading">Loading...</div>
     <div v-else-if="error">{{ error }}</div>
     <template v-else>
-      <p v-if="primaryCropError" class="text-sm text-red-700 dark:text-red-300">{{ primaryCropError }}</p>
-
       <WidgetBoard
         :widgets="ENVIRONMENT_WIDGETS"
         :scope-key="scopeKey"
@@ -232,13 +171,9 @@ async function saveRename(): Promise<void> {
           <EnvironmentWidgetIcon :kind="widget.kind" />
         </template>
         <template #status="{ widget }">
-          <EnvironmentSummaryStatus
-            v-if="widget.kind === 'environment-summary'"
-            :record="charts.latestReading.value"
-          />
-          <StageScheduleStatus
-            v-else-if="widget.kind === 'stage-schedule'"
-            :stage-name="schedule.activeSchedule.value?.stage_name ?? null"
+          <EnvironmentStatus
+            v-if="widget.kind === 'environment' && environment"
+            :environment="environment"
           />
           <EnvironmentLiveSensorsStatus
             v-else-if="widget.kind === 'live-sensors'"
@@ -258,18 +193,9 @@ async function saveRename(): Promise<void> {
         </template>
 
         <template #default="{ widget }">
-          <EnvironmentSummaryWidget
-            v-if="widget.kind === 'environment-summary'"
-            :record="charts.latestReading.value"
-            :crop-label="currentCropLabel"
-            :temperature-range="charts.temperatureRange.value"
-            :humidity-range="charts.humidityRange.value"
-            @change-crop="openAssignment"
-          />
-          <StageScheduleWidget
-            v-else-if="widget.kind === 'stage-schedule'"
-            :schedule="schedule.activeSchedule.value"
-            :active-targets="schedule.activeTargets.value"
+          <EnvironmentFullView
+            v-if="widget.kind === 'environment' && environment"
+            :environment="environment"
           />
           <EnvironmentLiveSensorsWidget
             v-else-if="widget.kind === 'live-sensors'"
@@ -305,16 +231,6 @@ async function saveRename(): Promise<void> {
         </template>
       </WidgetBoard>
     </template>
-
-    <PrimaryCropDialog
-      :open="assignmentOpen"
-      :crops="environmentCrops"
-      :current-crop-id="environment?.primary_crop_id ?? null"
-      :saving="assigningPrimaryCrop"
-      :error="primaryCropError"
-      @close="closeAssignment"
-      @apply="applyPrimaryCrop"
-    />
   </div>
 </template>
 
