@@ -34,6 +34,16 @@ export function usePlantPage(plantId: MaybeRefOrGetter<number | null>) {
     () => plant.value?.environment_id ?? crop.value?.environment_id ?? null,
   );
 
+  const configuredSoilMoistureRange = computed<[number, number] | null>(() => {
+    const fields = plant.value as (PlantPublic & {
+      soil_moisture_min?: number | null;
+      soil_moisture_max?: number | null;
+    }) | null;
+    const min = fields?.soil_moisture_min ?? null;
+    const max = fields?.soil_moisture_max ?? null;
+    return min != null && max != null && max > min ? [min, max] : null;
+  });
+
   async function load(): Promise<void> {
     const id = toValue(plantId);
     const token = ++requestToken;
@@ -107,6 +117,7 @@ export function usePlantPage(plantId: MaybeRefOrGetter<number | null>) {
     crop,
     environment,
     environmentId,
+    configuredSoilMoistureRange,
     loading,
     error,
     reload: load,

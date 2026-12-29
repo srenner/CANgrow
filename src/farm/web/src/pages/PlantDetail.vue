@@ -43,6 +43,7 @@ const {
   crop,
   environment,
   environmentId,
+  configuredSoilMoistureRange,
   loading,
   error,
 } = usePlantPage(id);
@@ -55,6 +56,21 @@ const history = usePlantHistoryData(
 const schedule = useEnvironmentSchedule(environmentId);
 
 const charts = usePlantLiveCharts(id, environmentId, schedule.activeTargets);
+
+const moistureAxisRange = computed<[number, number]>(() => {
+  if (configuredSoilMoistureRange.value) return configuredSoilMoistureRange.value;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const reading of charts.plantLive.items.value) {
+    if (reading.soil_moisture == null) continue;
+    min = Math.min(min, reading.soil_moisture);
+    max = Math.max(max, reading.soil_moisture);
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return [200, 2000];
+  const mid = (min + max) / 2;
+  const halfSpan = Math.max((max - min) * 0.7, 100);
+  return [mid - halfSpan, mid + halfSpan];
+});
 
 const latestReading = computed(
   () => charts.latestPlantReading.value ?? history.latestFromHistory.value,
@@ -278,6 +294,7 @@ function showDensitySlider(
             :chart-data="charts.moistureChartData.value"
             :series="charts.moistureChartSeries"
             :value-bands="charts.moistureValueBands.value"
+            :axis-ranges="{ right: moistureAxisRange }"
             :x-range="charts.xRange.value"
             :latest-environment-humidity="charts.latestEnvironmentHumidity.value"
             :latest-soil-moisture="latestReading?.soil_moisture ?? null"

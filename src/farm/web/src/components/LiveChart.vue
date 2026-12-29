@@ -5,6 +5,10 @@
         colorVar?: string;
         axis?: 'left' | 'right';
     };
+
+    export type LiveChartAxisRanges = Partial<
+        Record<'left' | 'right', [number, number] | null>
+    >;
 </script>
 
 <script setup lang="ts">
@@ -23,6 +27,8 @@
         bands?: TimeRegion[];
         /** Horizontal shaded value ranges behind the series. */
         valueBands?: ValueBand[];
+        /** Explicit Y-axis ranges keyed by side; data outside still expands the range. */
+        axisRanges?: LiveChartAxisRanges;
         /** Full range of x axis; keeps the axis stable while downsampling. */
         xRange?: [number, number] | null;
         /** Maximum chart height in CSS pixels. */
@@ -30,6 +36,7 @@
     }>(), {
         bands: () => [],
         valueBands: () => [],
+        axisRanges: () => ({}),
         xRange: null,
         maxHeight: 320,
     });
@@ -95,20 +102,30 @@
         const axisFont = '11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         const labelFont = `600 ${axisFont}`;
 
-        const yRange: uPlot.Scale.Range = (_u, min, max, scaleKey) => {
-            let lo = Number.isFinite(min) ? min : Infinity;
-            let hi = Number.isFinite(max) ? max : -Infinity;
-            for (const band of props.valueBands) {
-                if ((band.scale ?? 'y') !== scaleKey) continue;
-                const extend = band.padding ?? 0;
-                lo = Math.min(lo, band.min - extend);
-                hi = Math.max(hi, band.max + extend);
-            }
-            if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
-            if (lo === hi) return [lo - 1, hi + 1];
-            const pad = Math.max((hi - lo) * 0.1, 0.5);
-            return [lo - pad, hi + pad];
-        };
+        function axisRange(axis: 'left' | 'right'): uPlot.Scale.Range {
+            return (_u, min, max, scaleKey) => {
+                let lo = Number.isFinite(min) ? min : Infinity;
+                let hi = Number.isFinite(max) ? max : -Infinity;
+
+                const explicit = props.axisRanges[axis];
+                if (explicit) {
+                    lo = Number.isFinite(lo) ? Math.min(explicit[0], lo) : explicit[0];
+                    hi = Number.isFinite(hi) ? Math.max(explicit[1], hi) : explicit[1];
+                }
+
+                for (const band of props.valueBands) {
+                    if ((band.scale ?? 'y') !== scaleKey) continue;
+                    const extend = band.padding ?? 0;
+                    lo = Math.min(lo, band.min - extend);
+                    hi = Math.max(hi, band.max + extend);
+                }
+                if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
+                if (lo === hi) return [lo - 1, hi + 1];
+                if (explicit) return [lo, hi];
+                const pad = Math.max((hi - lo) * 0.1, 0.5);
+                return [lo - pad, hi + pad];
+            };
+        }
 
         const axisBase = {
             stroke: axisColor,
@@ -177,8 +194,8 @@
             },
             scales: {
                 x: { time: true, range: xScaleRange },
-                y: { auto: true, range: yRange },
-                ...(hasRightAxis.value ? { y2: { auto: true, range: yRange } } : {}),
+                y: { auto: true, range: axisRange('left') },
+                ...(hasRightAxis.value ? { y2: { auto: true, range: axisRange('right') } } : {}),
             },
             axes,
             series: [
