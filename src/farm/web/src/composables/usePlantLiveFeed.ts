@@ -3,6 +3,7 @@ import type { PlantLiveReading as ApiPlantLiveReading } from '@/api/types.gen';
 import type { PlantLiveReading } from '@/util/plantReadings';
 import { Live as LiveService } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
+import { recordJsonBytes, recordTextBytes } from '@/composables/useDataRate';
 import { useLiveCache } from '@/composables/useLiveCache';
 
 const LIVE_WINDOW_MS = 15 * 60 * 1000;
@@ -45,6 +46,7 @@ export function usePlantLiveFeed(plantId: MaybeRefOrGetter<number | null>) {
     socket = new WebSocket('ws://localhost:8000/live/ws/plant-history/' + id);
     socket.onmessage = (event) => {
       if (activeId !== id) return;
+      recordTextBytes(event.data);
       const reading = JSON.parse(event.data) as PlantLiveReading;
       latest.value = reading;
       cache.add(reading);
@@ -59,6 +61,7 @@ export function usePlantLiveFeed(plantId: MaybeRefOrGetter<number | null>) {
       });
       if (activeId !== id) return;
       if (result.error) throw result.error;
+      recordJsonBytes(result.data ?? []);
       const records = (result.data ?? []).map(toPlantLiveReading);
       records.forEach((record) => cache.add(record));
       const last = records[records.length - 1];

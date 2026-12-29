@@ -2,6 +2,7 @@ import { onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter } from 'vue
 import type { EnvironmentHistoryPublic } from '@/api/types.gen';
 import { Live as LiveService } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
+import { recordJsonBytes, recordTextBytes } from '@/composables/useDataRate';
 import { useLiveCache } from '@/composables/useLiveCache';
 
 const LIVE_WINDOW_MS = 15 * 60 * 1000;
@@ -35,6 +36,7 @@ export function useEnvironmentLiveFeed(environmentId: MaybeRefOrGetter<number | 
     );
     socket.onmessage = (event) => {
       if (activeId !== id) return;
+      recordTextBytes(event.data);
       const reading = JSON.parse(event.data) as EnvironmentHistoryPublic;
       latest.value = reading;
       cache.add(reading);
@@ -49,6 +51,7 @@ export function useEnvironmentLiveFeed(environmentId: MaybeRefOrGetter<number | 
       });
       if (activeId !== id) return;
       if (result.error) throw result.error;
+      recordJsonBytes(result.data ?? []);
       const records = result.data ?? [];
       records.forEach((record) => cache.add(record));
       const last = records[records.length - 1];

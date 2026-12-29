@@ -6,15 +6,12 @@ import {
   ChevronUpIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline';
-import type { WidgetState } from '@/composables/useDashboardLayout';
-import type { WidgetKind } from './registry';
-import WidgetIcon from './WidgetIcon.vue';
+import type { WidgetState } from '@/composables/useWidgetLayout';
 
 defineOptions({ name: 'WidgetShell' });
 
 const props = defineProps<{
   widgetId: string;
-  kind: WidgetKind;
   title: string;
   state: WidgetState;
   dragging?: boolean;
@@ -74,7 +71,7 @@ function onHandleDragStart(event: DragEvent): void {
         <Bars3Icon class="size-4" />
       </span>
       <span class="inline-flex min-w-0 items-center gap-2 self-center text-sm font-medium text-gray-500 dark:text-gray-400">
-        <WidgetIcon :kind="kind" />
+        <slot name="icon" />
         <span class="truncate">{{ title }}</span>
       </span>
       <button
@@ -114,7 +111,7 @@ function onHandleDragStart(event: DragEvent): void {
           @click="state === 'full' ? emit('minimize') : emit('expand')"
         >
           <h3 class="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
-            <WidgetIcon :kind="kind" />
+            <slot name="icon" />
             <span class="truncate">{{ title }}</span>
           </h3>
         </button>

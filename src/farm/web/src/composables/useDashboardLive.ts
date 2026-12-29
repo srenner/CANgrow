@@ -32,6 +32,11 @@ import {
 } from '@/composables/useCanBusStream';
 import { apiErrorMessage } from '@/util/apiError';
 import type { PlantLiveReading } from '@/util/plantReadings';
+import {
+  recordJsonBytes,
+  recordTextBytes,
+  useDataRate,
+} from '@/composables/useDataRate';
 
 export type DashboardStaticTopic =
   | 'environments'
@@ -51,10 +56,8 @@ export type LiveTransportMode = 'idle' | 'socket' | 'polling';
 export const DASHBOARD_WS_URL = 'ws://localhost:8000/live/ws/dashboard';
 const RECONNECT_DELAY_MS = 2000;
 const FALLBACK_POLL_INTERVAL_MS = 3000;
-const DATA_RATE_WINDOW_MS = 5000;
-const DATA_RATE_UPDATE_INTERVAL_MS = 250;
 const SCHEDULE_PREFIX = 'schedule:';
-const encoder = new TextEncoder();
+const { dataRateBytesPerSecond } = useDataRate();
 
 const STATIC_TOPICS: DashboardStaticTopic[] = [
   'environments',
@@ -84,94 +87,10 @@ const errors = ref<Record<string, string | null>>({});
 const transportMode = ref<LiveTransportMode>('idle');
 const socketConnected = ref(false);
 const fallbackCanConnected = ref(false);
-const dataRateBytesPerSecond = ref(0);
 
 const isConnected = computed(
   () => socketConnected.value || fallbackCanConnected.value,
 );
-
-const rateSamples: { at: number; bytes: number }[] = [];
-let rateTimer: number | null = null;
-let rateWarmup = false;
-let lastRateByteAt = 0;
-
-function pruneRateSamples(now: number): void {
-  while (
-    rateSamples.length > 0 &&
-    now - rateSamples[0]!.at > DATA_RATE_WINDOW_MS
-  ) {
-    rateSamples.shift();
-  }
-}
-
-function rateFromSamples(): number {
-  const count = rateSamples.length;
-  if (count < 2) return 0;
-
-  const t0 = rateSamples[0]!.at;
-  let cumulative = 0;
-  let sumT = 0;
-  let sumBytes = 0;
-  let sumTT = 0;
-  let sumTB = 0;
-
-  for (const sample of rateSamples) {
-    cumulative += sample.bytes;
-    const t = (sample.at - t0) / 1000;
-    sumT += t;
-    sumBytes += cumulative;
-    sumTT += t * t;
-    sumTB += t * cumulative;
-  }
-
-  const denominator = count * sumTT - sumT * sumT;
-  if (denominator <= 0) return 0;
-  return Math.max(0, (count * sumTB - sumT * sumBytes) / denominator);
-}
-
-function updateDataRate(): void {
-  const now = performance.now();
-  if (rateWarmup) {
-    rateWarmup = false;
-    return;
-  }
-  pruneRateSamples(now);
-  if (rateSamples.length < 2) {
-    dataRateBytesPerSecond.value = 0;
-    if (
-      now - lastRateByteAt >= DATA_RATE_WINDOW_MS &&
-      rateTimer !== null
-    ) {
-      window.clearInterval(rateTimer);
-      rateTimer = null;
-    }
-    return;
-  }
-  dataRateBytesPerSecond.value = rateFromSamples();
-}
-
-function recordDataBytes(bytes: number): void {
-  if (bytes <= 0) return;
-  const now = performance.now();
-  lastRateByteAt = now;
-  if (rateTimer === null && typeof window !== 'undefined') {
-    rateSamples.length = 0;
-    rateWarmup = true;
-    rateTimer = window.setInterval(updateDataRate, DATA_RATE_UPDATE_INTERVAL_MS);
-  }
-  if (!rateWarmup) {
-    rateSamples.push({ at: now, bytes });
-  }
-}
-
-function rawByteLength(raw: unknown): number {
-  const text = typeof raw === 'string' ? raw : String(raw);
-  return encoder.encode(text).length;
-}
-
-function recordJsonBytes(data: unknown): void {
-  recordDataBytes(encoder.encode(JSON.stringify(data ?? null)).length);
-}
 
 const subscriptionCounts = new Map<string, number>();
 const onceTopics = new Set<string>();
@@ -289,7 +208,7 @@ function applyTopicData(topic: DashboardTopic, data: unknown, initial: boolean):
 }
 
 function handleSocketMessage(raw: unknown): void {
-  recordDataBytes(rawByteLength(raw));
+  recordTextBytes(raw);
   let message: unknown;
   try {
     message = JSON.parse(String(raw));
@@ -415,7 +334,7 @@ function ensureFallbackCanSocket(): void {
   };
   ws.onmessage = (event: MessageEvent) => {
     if (fallbackCanSocket !== ws) return;
-    recordDataBytes(rawByteLength(event.data));
+    recordTextBytes(event.data);
     try {
       const payload: unknown = JSON.parse(String(event.data));
       if (!Array.isArray(payload)) return;

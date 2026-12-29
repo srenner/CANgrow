@@ -12,6 +12,7 @@
         record?: EnvironmentHistoryPublic;
         temperatureRange?: Range | null;
         humidityRange?: Range | null;
+        embedded?: boolean;
     }>();
 
     const { formatDate } = useDateFormatter();
@@ -33,7 +34,10 @@
 <template>
     <div
         v-if="record"
-        class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900"
+        :class="[
+            'flex flex-wrap items-center gap-x-6 gap-y-2 text-sm',
+            embedded ? '' : 'rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm dark:border-gray-800 dark:bg-gray-900',
+        ]"
     >
         <div class="flex items-center gap-2 whitespace-nowrap">
             <span class="w-10 shrink-0 text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">Light</span>

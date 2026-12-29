@@ -1,5 +1,5 @@
 import type { EnvironmentPublic } from '@/api/types.gen';
-import type { WidgetState } from '@/composables/useDashboardLayout';
+import type { WidgetState } from '@/composables/useWidgetLayout';
 
 export type WidgetKind = 'environment' | 'node-map' | 'can-bus';
 
