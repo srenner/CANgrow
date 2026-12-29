@@ -3,6 +3,8 @@ import { ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
 export type WidgetState = 'dismissed' | 'status' | 'full';
 export type WidgetNonDismissedState = Exclude<WidgetState, 'dismissed'>;
 
+export const DASHBOARD_LAYOUT_STORAGE_KEY = 'cangrow.dashboard.v1';
+
 export interface WidgetLayoutData {
   order: string[];
   states: Record<string, WidgetState>;

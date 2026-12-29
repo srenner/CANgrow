@@ -32,11 +32,7 @@ import {
 } from '@/composables/useCanBusStream';
 import { apiErrorMessage } from '@/util/apiError';
 import type { PlantLiveReading } from '@/util/plantReadings';
-import {
-  recordJsonBytes,
-  recordTextBytes,
-  useDataRate,
-} from '@/composables/useDataRate';
+import { recordJsonBytes, recordTextBytes } from '@/composables/useDataRate';
 
 export type DashboardStaticTopic =
   | 'environments'
@@ -57,7 +53,6 @@ export const DASHBOARD_WS_URL = 'ws://localhost:8000/live/ws/dashboard';
 const RECONNECT_DELAY_MS = 2000;
 const FALLBACK_POLL_INTERVAL_MS = 3000;
 const SCHEDULE_PREFIX = 'schedule:';
-const { dataRateBytesPerSecond } = useDataRate();
 
 const STATIC_TOPICS: DashboardStaticTopic[] = [
   'environments',
@@ -581,7 +576,6 @@ function sharedState() {
     errors,
     transportMode,
     isConnected,
-    dataRateBytesPerSecond,
   };
 }
 
@@ -665,6 +659,5 @@ export function useDashboardInventory() {
     crops,
     loaded,
     errors,
-    dataRateBytesPerSecond,
   };
 }

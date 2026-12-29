@@ -1,5 +1,4 @@
 import type { BoardWidget } from '@/components/widgets/types';
-import type { WidgetState } from '@/composables/useWidgetLayout';
 
 export type EnvironmentWidgetKind =
   | 'environment-summary'
@@ -9,7 +8,6 @@ export type EnvironmentWidgetKind =
 
 export interface EnvironmentWidget extends BoardWidget {
   kind: EnvironmentWidgetKind;
-  defaultState: WidgetState;
 }
 
 export const LIVE_TEMPERATURE_WIDGET_ID = 'live-temperature';

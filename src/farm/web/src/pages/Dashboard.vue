@@ -16,7 +16,7 @@ import {
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
 import { useDashboardInventory } from '@/composables/useDashboardLive';
-import { DASHBOARD_LAYOUT_STORAGE_KEY } from '@/composables/useDashboardLayout';
+import { DASHBOARD_LAYOUT_STORAGE_KEY } from '@/composables/useWidgetLayout';
 import { buildEnvironmentContents } from '@/util/environmentContents';
 
 defineOptions({ name: 'DashboardPage' });
