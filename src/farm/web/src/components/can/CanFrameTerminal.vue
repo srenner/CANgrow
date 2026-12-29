@@ -12,11 +12,13 @@ const props = withDefaults(
     nodes?: NodePublic[] | null
     emptyText?: string
     ariaLabel?: string
+    compact?: boolean
   }>(),
   {
     nodes: null,
     emptyText: 'Waiting for CAN frames…',
     ariaLabel: 'CAN frames',
+    compact: false,
   },
 )
 
@@ -104,7 +106,10 @@ function dataLength(frame: CanBusFrame): number {
       role="log"
       :aria-label="ariaLabel"
       aria-live="off"
-      class="h-64 overflow-auto rounded-md bg-gray-950 p-3 font-mono text-xs leading-5 text-gray-100"
+      :class="[
+        'overflow-auto rounded-md bg-gray-950 p-3 font-mono text-xs leading-5 text-gray-100',
+        compact ? '' : 'h-64',
+      ]"
       @scroll="onScroll"
     >
       <p v-if="!frames.length" class="text-gray-500">{{ emptyText }}</p>

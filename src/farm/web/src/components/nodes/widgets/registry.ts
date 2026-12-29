@@ -1,7 +1,7 @@
 import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
 import type { BoardWidget } from '@/components/widgets/types'
 
-export type NodesWidgetKind = 'node' | 'can-bus' | 'can-traffic' | 'firmware'
+export type NodesWidgetKind = 'node' | 'can-bus' | 'firmware'
 
 export const NODES_LAYOUT_STORAGE_KEY = 'cangrow.nodes.v1'
 
@@ -15,11 +15,6 @@ export interface CanBusBoardWidget extends BoardWidget {
   kind: 'can-bus'
 }
 
-export interface CanTrafficBoardWidget extends BoardWidget {
-  id: 'nodes-can-traffic'
-  kind: 'can-traffic'
-}
-
 export interface FirmwareBoardWidget extends BoardWidget {
   id: 'nodes-firmware'
   kind: 'firmware'
@@ -28,7 +23,6 @@ export interface FirmwareBoardWidget extends BoardWidget {
 export type NodesBoardWidget =
   | NodeBoardWidget
   | CanBusBoardWidget
-  | CanTrafficBoardWidget
   | FirmwareBoardWidget
 
 export function nodeWidget(
@@ -62,13 +56,6 @@ export const CAN_BUS_WIDGET: CanBusBoardWidget = {
   kind: 'can-bus',
   title: 'CAN bus',
   defaultState: 'full',
-}
-
-export const CAN_TRAFFIC_WIDGET: CanTrafficBoardWidget = {
-  id: 'nodes-can-traffic',
-  kind: 'can-traffic',
-  title: 'CAN traffic',
-  defaultState: 'status',
 }
 
 export const FIRMWARE_WIDGET: FirmwareBoardWidget = {

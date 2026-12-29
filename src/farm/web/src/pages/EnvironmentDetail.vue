@@ -11,15 +11,19 @@ import EnvironmentWidgetIcon from '@/components/environment/widgets/EnvironmentW
 import StageScheduleStatus from '@/components/environment/widgets/StageScheduleStatus.vue';
 import StageScheduleWidget from '@/components/environment/widgets/StageScheduleWidget.vue';
 import { ENVIRONMENT_WIDGETS } from '@/components/environment/widgets/registry';
+import NodeStatus from '@/components/nodes/widgets/NodeStatus.vue';
+import NodeWidget from '@/components/nodes/widgets/NodeWidget.vue';
 import PrimaryCropDialog from '@/components/PrimaryCropDialog.vue';
 import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
+import { useDashboardLive, type DashboardTopic } from '@/composables/useDashboardLive';
 import { useEnvironmentLiveCharts } from '@/composables/useEnvironmentLiveCharts';
 import { useEnvironmentPage } from '@/composables/useEnvironmentPage';
 import { useEnvironmentSchedule } from '@/composables/useEnvironmentSchedule';
 import { apiErrorMessage } from '@/util/apiError';
+import { canBusUnavailableMessage } from '@/util/canBus';
 
 const route = useRoute();
 const id = computed(() => Number.parseInt(route.params.id as string, 10));
@@ -32,10 +36,29 @@ const {
   environmentCrops,
   loading,
   error,
+  reload,
 } = useEnvironmentPage(id);
 
 const schedule = useEnvironmentSchedule(id);
 const charts = useEnvironmentLiveCharts(id, schedule.activeTargets);
+
+const liveTopics = computed<DashboardTopic[]>(() =>
+  node.value ? ['system-status', 'can-node-stats', 'can-frames'] : [],
+);
+const {
+  canNodeStats,
+  canFrames,
+  systemStatus,
+  errors: liveErrors,
+} = useDashboardLive(liveTopics);
+const canUnavailable = computed(() =>
+  canBusUnavailableMessage(systemStatus.value, liveErrors.value['system-status'] ?? null),
+);
+const canStatsError = computed(() => liveErrors.value['can-node-stats'] ?? null);
+const nodeStats = computed(() =>
+  node.value ? (canNodeStats.value.get(node.value.id) ?? null) : null,
+);
+const nodeEnvironments = computed(() => (environment.value ? [environment.value] : []));
 
 const assignmentOpen = ref(false);
 const assigningPrimaryCrop = ref(false);
@@ -222,6 +245,16 @@ async function saveRename(): Promise<void> {
             :temperature="charts.latestReading.value?.temperature ?? null"
             :humidity="charts.latestReading.value?.humidity ?? null"
           />
+          <template v-else-if="widget.kind === 'node'">
+            <NodeStatus
+              v-if="node"
+              :node="node"
+              :stats="nodeStats"
+              :stats-error="canStatsError"
+              :can-unavailable="canUnavailable"
+            />
+            <span v-else class="text-xs text-gray-500 dark:text-gray-400">No node linked</span>
+          </template>
         </template>
 
         <template #default="{ widget }">
@@ -249,6 +282,26 @@ async function saveRename(): Promise<void> {
             :humidity-value-bands="charts.humidityValueBands.value"
             :x-range="charts.xRange.value"
           />
+          <template v-else-if="widget.kind === 'node'">
+            <NodeWidget
+              v-if="node"
+              :node="node"
+              :linked-plant="null"
+              :linked-environment="environment"
+              plant-location="Unplaced"
+              :environments="nodeEnvironments"
+              :plant-sort-order="0"
+              :environment-sort-order="1"
+              :frames="canFrames"
+              :stats="nodeStats"
+              :stats-error="canStatsError"
+              :can-unavailable="canUnavailable"
+              @changed="reload"
+            />
+            <p v-else class="pt-3 text-sm text-gray-500 dark:text-gray-400">
+              No node linked to this environment.
+            </p>
+          </template>
         </template>
       </WidgetBoard>
     </template>

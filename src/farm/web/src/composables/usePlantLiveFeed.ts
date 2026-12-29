@@ -5,6 +5,7 @@ import { Live as LiveService } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
 import { recordJsonBytes, recordTextBytes } from '@/composables/useDataRate';
 import { useLiveCache } from '@/composables/useLiveCache';
+import { API_WS_BASE } from '@/util/apiBase';
 
 const LIVE_WINDOW_MS = 15 * 60 * 1000;
 
@@ -43,7 +44,7 @@ export function usePlantLiveFeed(plantId: MaybeRefOrGetter<number | null>) {
     latest.value = null;
     error.value = null;
 
-    socket = new WebSocket('ws://localhost:8000/live/ws/plant-history/' + id);
+    socket = new WebSocket(`${API_WS_BASE}/live/ws/plant-history/${id}`);
     socket.onmessage = (event) => {
       if (activeId !== id) return;
       recordTextBytes(event.data);

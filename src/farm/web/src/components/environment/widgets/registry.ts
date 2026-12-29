@@ -3,7 +3,8 @@ import type { BoardWidget } from '@/components/widgets/types';
 export type EnvironmentWidgetKind =
   | 'environment-summary'
   | 'stage-schedule'
-  | 'live-sensors';
+  | 'live-sensors'
+  | 'node';
 
 export interface EnvironmentWidget extends BoardWidget {
   kind: EnvironmentWidgetKind;
@@ -28,6 +29,12 @@ export const ENVIRONMENT_WIDGETS: readonly EnvironmentWidget[] = [
     id: LIVE_SENSORS_WIDGET_ID,
     kind: 'live-sensors',
     title: 'Live Sensors',
+    defaultState: 'full',
+  },
+  {
+    id: 'node',
+    kind: 'node',
+    title: 'Node',
     defaultState: 'full',
   },
 ];

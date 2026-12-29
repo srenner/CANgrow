@@ -59,9 +59,16 @@ origins = [
     "http://127.0.0.1:5173",
 ]
 
+PRIVATE_ORIGIN_REGEX = (
+    r"^http://(?:cangrow\.local|localhost|127\.0\.0\.1|"
+    r"10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|"
+    r"172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})(?::\d+)?$"
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    allow_origin_regex=PRIVATE_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"]

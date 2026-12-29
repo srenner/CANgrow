@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/24/outline'
 import type { CanNodeStats, EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
 import { Node as NodeService } from '@/api/sdk.gen'
 import CanNodeIcon from '@/components/CanNodeIcon.vue'
@@ -40,7 +41,9 @@ const connectivity = computed(() => connectivityMeta(nodeConnectivity(props.node
 const nodeFrames = computed(() =>
   props.frames.filter((frame) => frame.node_record_id === props.node.id),
 )
+const latestNodeFrame = computed(() => nodeFrames.value.slice(-1))
 
+const recentCanExpanded = ref(false)
 const editing = ref(false)
 const plantSetupOpen = ref(false)
 const environmentSetupOpen = ref(false)
@@ -340,18 +343,30 @@ async function deleteNode(): Promise<void> {
     </div>
 
     <section>
-      <h5
-        class="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400"
-      >
-        Recent CAN data
-      </h5>
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <h5 class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">
+          Recent CAN data
+        </h5>
+        <button
+          v-if="!canUnavailable && nodeFrames.length"
+          type="button"
+          class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
+          :aria-expanded="recentCanExpanded"
+          @click="recentCanExpanded = !recentCanExpanded"
+        >
+          <ChevronUpIcon v-if="recentCanExpanded" class="size-3.5" aria-hidden="true" />
+          <ChevronDownIcon v-else class="size-3.5" aria-hidden="true" />
+          {{ recentCanExpanded ? 'Collapse' : 'Expand' }}
+        </button>
+      </div>
       <p v-if="canUnavailable" class="text-sm text-gray-500 dark:text-gray-400">
         {{ canUnavailable }}
       </p>
       <CanFrameTerminal
         v-else
-        :frames="nodeFrames"
+        :frames="recentCanExpanded ? nodeFrames : latestNodeFrame"
         :nodes="[node]"
+        :compact="!recentCanExpanded"
         aria-label="Recent CAN data"
         empty-text="No CAN frames attributed to this node yet."
       />

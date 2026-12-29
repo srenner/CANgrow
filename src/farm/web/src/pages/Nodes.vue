@@ -9,8 +9,6 @@ import {
 } from '@/api/sdk.gen'
 import CanBusStatus from '@/components/nodes/widgets/CanBusStatus.vue'
 import CanBusWidget from '@/components/nodes/widgets/CanBusWidget.vue'
-import CanTrafficStatus from '@/components/nodes/widgets/CanTrafficStatus.vue'
-import CanTrafficWidget from '@/components/nodes/widgets/CanTrafficWidget.vue'
 import FirmwareStatus from '@/components/nodes/widgets/FirmwareStatus.vue'
 import FirmwareWidget from '@/components/nodes/widgets/FirmwareWidget.vue'
 import NodeAddForm from '@/components/nodes/NodeAddForm.vue'
@@ -19,7 +17,6 @@ import NodeWidget from '@/components/nodes/widgets/NodeWidget.vue'
 import NodesWidgetIcon from '@/components/nodes/widgets/NodesWidgetIcon.vue'
 import {
   CAN_BUS_WIDGET,
-  CAN_TRAFFIC_WIDGET,
   FIRMWARE_WIDGET,
   NODES_LAYOUT_STORAGE_KEY,
   nodeWidget,
@@ -111,7 +108,6 @@ const cropNames = computed(
 const widgets = computed<NodesBoardWidget[]>(() => [
   ...nodes.value.map((node) => nodeWidget(node, linkedPlant(node), linkedEnvironment(node))),
   CAN_BUS_WIDGET,
-  CAN_TRAFFIC_WIDGET,
   FIRMWARE_WIDGET,
 ])
 
@@ -120,20 +116,16 @@ const desiredTopics = computed<DashboardTopic[]>(() => {
   if (canUnavailable.value !== null) return topics
   const nodeWidgets = widgets.value.filter((widget) => widget.kind === 'node')
   const busWidget = widgets.value.find((widget) => widget.kind === 'can-bus')
-  const trafficWidget = widgets.value.find((widget) => widget.kind === 'can-traffic')
   if (nodeWidgets.some((widget) => stateOfWidget(widget) !== 'dismissed')) {
     topics.push('can-node-stats')
   }
   if (
     nodeWidgets.some((widget) => stateOfWidget(widget) === 'full') ||
-    (trafficWidget !== undefined && stateOfWidget(trafficWidget) === 'full')
+    (busWidget !== undefined && stateOfWidget(busWidget) === 'full')
   ) {
     topics.push('can-frames')
   }
-  if (
-    (busWidget !== undefined && stateOfWidget(busWidget) !== 'dismissed') ||
-    (trafficWidget !== undefined && stateOfWidget(trafficWidget) !== 'dismissed')
-  ) {
+  if (busWidget !== undefined && stateOfWidget(busWidget) !== 'dismissed') {
     topics.push('can-summary')
   }
   return topics
@@ -149,11 +141,6 @@ watch(
 
 function framesForNodeWidget(widget: StatefulWidget): CanBusFrame[] {
   return stateOfWidget(widget) === 'full' ? canFrames.value : EMPTY_FRAMES
-}
-
-function trafficFrameCount(widget: StatefulWidget): number {
-  if (stateOfWidget(widget) === 'full') return canFrames.value.length
-  return canSummary.value?.buffered_frames ?? 0
 }
 
 function linkedEnvironment(node: NodePublic): EnvironmentPublic | null {
@@ -284,14 +271,9 @@ onMounted(() => {
         <CanBusStatus
           v-else-if="widget.kind === 'can-bus'"
           :summary="canSummary"
-          :unavailable-message="canUnavailable"
-          :summary-error="canSummaryError"
-        />
-        <CanTrafficStatus
-          v-else-if="widget.kind === 'can-traffic'"
-          :frame-count="trafficFrameCount(widget)"
           :paused="canFramesPaused"
           :unavailable-message="canUnavailable"
+          :summary-error="canSummaryError"
         />
         <FirmwareStatus v-else :nodes="nodes" />
       </template>
@@ -316,15 +298,11 @@ onMounted(() => {
           v-else-if="widget.kind === 'can-bus'"
           :summary="canSummary"
           :system-status="systemStatus"
-          :unavailable-message="canUnavailable"
-          :summary-error="canSummaryError"
-        />
-        <CanTrafficWidget
-          v-else-if="widget.kind === 'can-traffic'"
           :frames="canFrames"
           :nodes="nodes"
           :paused="canFramesPaused"
           :unavailable-message="canUnavailable"
+          :summary-error="canSummaryError"
           @toggle-pause="toggleCanFramesPaused"
           @clear="clearCanFrames"
         />

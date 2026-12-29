@@ -21,7 +21,9 @@ class _NodeCounters:
 class CanNodeStatsTracker:
     """Counts frames attributed to each node since this service run started.
 
-    Counters reset when the service restarts. Rates use a short rolling window;
+    Receive/transmit counters follow the node's perspective, matching the node
+    cards on the Nodes page. Counters reset when the service restarts. Rates
+    use a short rolling window;
     the last-frame timestamp remains after traffic stops so clients can show how
     long the node has been quiet. Called from the CAN worker and control threads.
     """
@@ -40,7 +42,9 @@ class CanNodeStatsTracker:
         now = time.monotonic()
         with self._lock:
             counters = self._nodes.setdefault(node_record_id, _NodeCounters())
-            if direction == "rx":
+            # Counters are from the node's perspective: farm TX is node RX,
+            # and farm RX is node TX.
+            if direction == "tx":
                 counters.rx_frames += 1
             else:
                 counters.tx_frames += 1

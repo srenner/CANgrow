@@ -34,6 +34,7 @@ import {
 import { apiErrorMessage } from '@/util/apiError';
 import type { PlantLiveReading } from '@/util/plantReadings';
 import { recordJsonBytes, recordTextBytes } from '@/composables/useDataRate';
+import { API_HTTP_BASE, API_WS_BASE } from '@/util/apiBase';
 
 export type DashboardStaticTopic =
   | 'environments'
@@ -51,7 +52,7 @@ export type DashboardTopic = DashboardStaticTopic | DashboardScheduleTopic;
 
 export type LiveTransportMode = 'idle' | 'socket' | 'polling';
 
-export const DASHBOARD_WS_URL = 'ws://localhost:8000/live/ws/dashboard';
+export const DASHBOARD_WS_URL = `${API_WS_BASE}/live/ws/dashboard`;
 const RECONNECT_DELAY_MS = 2000;
 const FALLBACK_POLL_INTERVAL_MS = 3000;
 const SCHEDULE_PREFIX = 'schedule:';
@@ -252,7 +253,7 @@ async function fetchTopic(topic: DashboardTopic): Promise<void> {
     if (error) throw error;
     applyFetchedTopic(topic, data ?? []);
   } else if (topic === 'plant-snapshots') {
-    const response = await fetch('http://localhost:8000/live/plant-snapshots');
+    const response = await fetch(`${API_HTTP_BASE}/live/plant-snapshots`);
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
     applyFetchedTopic(topic, await response.json());
   } else if (topic === 'system-status') {

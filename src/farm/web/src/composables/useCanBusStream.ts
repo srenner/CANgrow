@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue';
+import { API_WS_BASE } from '@/util/apiBase';
 
 export interface CanBusFrame {
   timestamp: number;
@@ -10,7 +11,7 @@ export interface CanBusFrame {
 }
 
 export const MAX_CAN_BUS_FRAMES = 400;
-export const CAN_BUS_WS_URL = 'ws://localhost:8000/live/ws/can-bus';
+export const CAN_BUS_WS_URL = `${API_WS_BASE}/live/ws/can-bus`;
 const RECONNECT_DELAY_MS = 2000;
 
 function isCanBusFrame(value: unknown): value is CanBusFrame {

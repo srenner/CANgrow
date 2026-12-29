@@ -1,6 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { CanBusSummary, SystemStatusPublic } from '@/api/types.gen'
+import { computed, ref } from 'vue'
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  PauseIcon,
+  PlayIcon,
+  TrashIcon,
+} from '@heroicons/vue/24/outline'
+import type { CanBusSummary, NodePublic, SystemStatusPublic } from '@/api/types.gen'
+import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue'
+import type { CanBusFrame } from '@/composables/useCanBusStream'
 import { formatAge, formatCanId } from '@/util/canTelemetry'
 
 defineOptions({ name: 'CanBusWidget' })
@@ -8,14 +17,43 @@ defineOptions({ name: 'CanBusWidget' })
 const props = defineProps<{
   summary: CanBusSummary | null
   systemStatus: SystemStatusPublic | null
+  frames: CanBusFrame[]
+  nodes: NodePublic[]
+  paused: boolean
   unavailableMessage: string | null
   summaryError: string | null
 }>()
+
+const emit = defineEmits<{
+  'toggle-pause': []
+  clear: []
+}>()
+
+const selectedNode = ref('all')
+const framesExpanded = ref(false)
 
 const heartbeatAge = computed(() => {
   const lastSeen = props.systemStatus?.last_seen_at
   if (lastSeen == null) return null
   return Math.max(0, Date.now() - lastSeen)
+})
+
+const filteredFrames = computed(() => {
+  if (selectedNode.value === 'all') return props.frames
+  if (selectedNode.value === 'unattributed') {
+    return props.frames.filter((frame) => frame.node_record_id == null)
+  }
+  const nodeId = Number(selectedNode.value)
+  return props.frames.filter((frame) => frame.node_record_id === nodeId)
+})
+
+const visibleFrames = computed(() =>
+  framesExpanded.value ? filteredFrames.value : filteredFrames.value.slice(-1),
+)
+
+const emptyText = computed(() => {
+  if (props.frames.length === 0) return 'No CAN frames received yet.'
+  return 'No CAN frames match this filter.'
 })
 </script>
 
@@ -98,5 +136,62 @@ const heartbeatAge = computed(() => {
       Online state comes from the farm service heartbeat. Frame rate uses the last five seconds;
       buffered frames reset when the API restarts.
     </p>
+
+    <template v-if="!unavailableMessage">
+      <div class="flex flex-wrap items-end justify-between gap-2 border-t border-gray-200 pt-3 dark:border-gray-800">
+        <label class="flex min-w-48 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+          Node filter
+          <select
+            v-model="selectedNode"
+            class="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+          >
+            <option value="all">All traffic</option>
+            <option value="unattributed">Unattributed</option>
+            <option v-for="node in nodes" :key="node.id" :value="String(node.id)">
+              {{ node.name || node.hardware_uid }} (CAN {{ node.node_id ?? '—' }})
+            </option>
+          </select>
+        </label>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+            @click="emit('toggle-pause')"
+          >
+            <PlayIcon v-if="paused" class="size-4" aria-hidden="true" />
+            <PauseIcon v-else class="size-4" aria-hidden="true" />
+            {{ paused ? 'Resume' : 'Pause' }}
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+            @click="emit('clear')"
+          >
+            <TrashIcon class="size-4" aria-hidden="true" />
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <div v-if="filteredFrames.length" class="flex justify-end">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
+          :aria-expanded="framesExpanded"
+          @click="framesExpanded = !framesExpanded"
+        >
+          <ChevronUpIcon v-if="framesExpanded" class="size-3.5" aria-hidden="true" />
+          <ChevronDownIcon v-else class="size-3.5" aria-hidden="true" />
+          {{ framesExpanded ? 'Collapse' : 'Expand' }}
+        </button>
+      </div>
+      <CanFrameTerminal
+        :frames="visibleFrames"
+        :nodes="nodes"
+        :compact="!framesExpanded"
+        aria-label="Buffered CAN frames"
+        :empty-text="emptyText"
+      />
+    </template>
   </div>
 </template>

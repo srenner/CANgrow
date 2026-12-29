@@ -146,8 +146,8 @@ page's template as `v-if`/`v-else-if` branches on `widget.kind`.
 | Family | Registry | Widgets | Default states |
 | --- | --- | --- | --- |
 | Dashboard | `dashboard/widgets/registry.ts` | Dynamic `environment` widgets plus `node-map`, `can-bus` | environment: `status`; node-map: `full`; can-bus: `dismissed` |
-| Environment | `environment/widgets/registry.ts` | `environment-summary`, `stage-schedule`, `live-sensors` | All `full` |
-| Plant | `plant/widgets/registry.ts` | `plant-summary`, `live-sensors`, `plant-history` | All `full` |
+| Environment | `environment/widgets/registry.ts` | `environment-summary`, `stage-schedule`, `live-sensors`, `node` | All `full` |
+| Plant | `plant/widgets/registry.ts` | `plant-summary`, `live-sensors`, `plant-history`, `node` | All `full` |
 
 Dashboard environment widgets are created only for active environments that
 contain at least one plant. Their IDs are `environment:<id>`.
@@ -330,6 +330,14 @@ Static registry order and defaults are in
 - **Data:** page passes `useEnvironmentLiveCharts` output (live feed bootstrap +
   WebSocket, downsampling, target value bands, relay bands) and shared feed rate.
 
+### `node` — Node
+
+- **Kind / default:** `node`; `full`.
+- **Icon:** `CpuChipIcon`.
+- Reuses the shared `NodeStatus` and `NodeWidget` components for the linked
+  environment node, including firmware, CAN node statistics, and recent frames.
+- Shows a "No node linked" fallback when the environment has no node.
+
 ## 6. Plant detail widgets
 
 Static registry order and defaults are in `components/plant/widgets/registry.ts`.
@@ -397,14 +405,22 @@ Scope key is `cangrow.plant.v1:<plantId>`. The page supplies all data props.
   (limit 5000) and crop stage history, computes stage summaries by timestamp
   window, provides latest history fallback, and refreshes every 60 seconds.
 
+### `node` — Node
+
+- **Kind / default:** `node`; `full`.
+- **Icon:** `CpuChipIcon`.
+- Reuses the shared `NodeStatus` and `NodeWidget` components for the linked
+  plant node, including firmware, CAN node statistics, and recent frames.
+- Shows a "No node linked" fallback when the plant has no node.
+
 ## 7. Icons and conventions
 
 - Dashboard `WidgetIcon` switches on `WidgetKind`: greenhouse SVG, inline node
   map SVG, or `CanChipGlyph`.
 - Environment `EnvironmentWidgetIcon` switches on `EnvironmentWidgetKind`:
-  home, calendar, or signal.
-- Plant `PlantWidgetIcon` switches on `PlantWidgetKind`: information, signal, or
-  clock.
+  home, calendar, signal, or chip.
+- Plant `PlantWidgetIcon` switches on `PlantWidgetKind`: information, signal,
+  clock, or chip.
 - Full-body content convention: widgets add their own top padding (`pt-4`) or
   spacing wrappers because `WidgetShell` supplies horizontal/bottom padding only.
 - Status footers use a shared wrapping flex-row style: label/value pairs with

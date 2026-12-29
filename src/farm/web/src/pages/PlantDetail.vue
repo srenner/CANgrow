@@ -2,6 +2,8 @@
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import NodeStatus from '@/components/nodes/widgets/NodeStatus.vue';
+import NodeWidget from '@/components/nodes/widgets/NodeWidget.vue';
 import LiveSensorsStatus from '@/components/plant/widgets/LiveSensorsStatus.vue';
 import LiveSensorsWidget from '@/components/plant/widgets/LiveSensorsWidget.vue';
 import PlantHistoryStatus from '@/components/plant/widgets/PlantHistoryStatus.vue';
@@ -14,13 +16,14 @@ import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
+import { useDashboardLive, type DashboardTopic } from '@/composables/useDashboardLive';
 import { useEnvironmentSchedule } from '@/composables/useEnvironmentSchedule';
 import { usePlantHistoryData } from '@/composables/usePlantHistoryData';
 import { usePlantLiveCharts } from '@/composables/usePlantLiveCharts';
 import { usePlantPage } from '@/composables/usePlantPage';
 import { apiErrorMessage } from '@/util/apiError';
-
-const API_BASE = 'http://localhost:8000';
+import { API_HTTP_BASE } from '@/util/apiBase';
+import { canBusUnavailableMessage } from '@/util/canBus';
 
 const route = useRoute();
 const id = computed(() => Number.parseInt(route.params.id as string, 10));
@@ -35,6 +38,7 @@ const {
   configuredSoilMoistureRange,
   loading,
   error,
+  reload,
 } = usePlantPage(id);
 
 const history = usePlantHistoryData(
@@ -45,6 +49,34 @@ const history = usePlantHistoryData(
 const schedule = useEnvironmentSchedule(environmentId);
 
 const charts = usePlantLiveCharts(id, environmentId, schedule.activeTargets);
+
+const liveTopics = computed<DashboardTopic[]>(() =>
+  node.value ? ['system-status', 'can-node-stats', 'can-frames'] : [],
+);
+const {
+  canNodeStats,
+  canFrames,
+  systemStatus,
+  errors: liveErrors,
+} = useDashboardLive(liveTopics);
+const canUnavailable = computed(() =>
+  canBusUnavailableMessage(systemStatus.value, liveErrors.value['system-status'] ?? null),
+);
+const canStatsError = computed(() => liveErrors.value['can-node-stats'] ?? null);
+const nodeStats = computed(() =>
+  node.value ? (canNodeStats.value.get(node.value.id) ?? null) : null,
+);
+const nodeEnvironments = computed(() => (environment.value ? [environment.value] : []));
+const plantLocation = computed(() => {
+  if (!plant.value) return 'Unplaced';
+  if (plant.value.crop_id != null) {
+    return crop.value?.name ? `Crop: ${crop.value.name}` : 'In a crop';
+  }
+  if (plant.value.environment_id != null) {
+    return environment.value?.name ? `Environment: ${environment.value.name}` : 'In an environment';
+  }
+  return 'Unplaced';
+});
 
 const moistureAxisRange = computed<[number, number]>(() => {
   if (configuredSoilMoistureRange.value) return configuredSoilMoistureRange.value;
@@ -97,7 +129,7 @@ async function saveRename(): Promise<void> {
   savingName.value = true;
   renameError.value = null;
   try {
-    const response = await fetch(`${API_BASE}/plant/${plant.value.id}`, {
+    const response = await fetch(`${API_HTTP_BASE}/plant/${plant.value.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
@@ -214,6 +246,16 @@ async function saveRename(): Promise<void> {
             :latest-environment-humidity="charts.latestEnvironmentHumidity.value"
             :latest-soil-moisture="latestReading?.soil_moisture ?? null"
           />
+          <template v-else-if="widget.kind === 'node'">
+            <NodeStatus
+              v-if="node"
+              :node="node"
+              :stats="nodeStats"
+              :stats-error="canStatsError"
+              :can-unavailable="canUnavailable"
+            />
+            <span v-else class="text-xs text-gray-500 dark:text-gray-400">No node linked</span>
+          </template>
           <PlantHistoryStatus
             v-else
             :count="history.records.value.length"
@@ -242,6 +284,26 @@ async function saveRename(): Promise<void> {
             :moisture-axis-ranges="{ right: moistureAxisRange }"
             :x-range="charts.xRange.value"
           />
+          <template v-else-if="widget.kind === 'node'">
+            <NodeWidget
+              v-if="node"
+              :node="node"
+              :linked-plant="plant"
+              :linked-environment="environment"
+              :plant-location="plantLocation"
+              :environments="nodeEnvironments"
+              :plant-sort-order="0"
+              :environment-sort-order="1"
+              :frames="canFrames"
+              :stats="nodeStats"
+              :stats-error="canStatsError"
+              :can-unavailable="canUnavailable"
+              @changed="reload"
+            />
+            <p v-else class="pt-3 text-sm text-gray-500 dark:text-gray-400">
+              No node linked to this plant.
+            </p>
+          </template>
           <PlantHistoryWidget
             v-else
             :records="history.recordsNewestFirst.value"

@@ -6,6 +6,7 @@ defineOptions({ name: 'CanBusStatus' })
 
 defineProps<{
   summary: CanBusSummary | null
+  paused: boolean
   unavailableMessage: string | null
   summaryError: string | null
 }>()
@@ -29,6 +30,7 @@ defineProps<{
     <span class="whitespace-nowrap text-gray-600 dark:text-gray-400">
       Last frame {{ formatAge(summary?.last_frame_age_ms) }}
     </span>
+    <span v-if="paused" class="font-medium text-amber-700 dark:text-amber-400">Paused</span>
     <span v-if="summaryError" class="text-amber-700 dark:text-amber-400">{{ summaryError }}</span>
   </div>
 </template>
