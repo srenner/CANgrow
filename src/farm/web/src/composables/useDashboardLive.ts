@@ -9,6 +9,7 @@ import {
 } from 'vue';
 import type {
   CanBusSummary,
+  CanNodeStats,
   CropPublic,
   EnvironmentPublic,
   EnvironmentSnapshot,
@@ -43,7 +44,8 @@ export type DashboardStaticTopic =
   | 'plant-snapshots'
   | 'system-status'
   | 'can-summary'
-  | 'can-frames';
+  | 'can-frames'
+  | 'can-node-stats';
 export type DashboardScheduleTopic = `schedule:${number}`;
 export type DashboardTopic = DashboardStaticTopic | DashboardScheduleTopic;
 
@@ -64,6 +66,7 @@ const STATIC_TOPICS: DashboardStaticTopic[] = [
   'system-status',
   'can-summary',
   'can-frames',
+  'can-node-stats',
 ];
 
 const environments = ref<EnvironmentPublic[] | null>(null);
@@ -74,6 +77,7 @@ const snapshots = ref<Map<number, EnvironmentSnapshot>>(new Map());
 const plantSnapshots = ref<Map<number, PlantLiveReading>>(new Map());
 const systemStatus = ref<SystemStatusPublic | null>(null);
 const canSummary = ref<CanBusSummary | null>(null);
+const canNodeStats = ref<Map<number, CanNodeStats>>(new Map());
 const canFrames = ref<CanBusFrame[]>([]);
 const canFramesRevision = ref(0);
 const canFramesPaused = ref(false);
@@ -119,7 +123,10 @@ function isCanBusFrame(value: unknown): value is CanBusFrame {
     (value.direction === 'rx' || value.direction === 'tx') &&
     typeof value.can_id === 'number' &&
     typeof value.data === 'string' &&
-    typeof value.label === 'string'
+    typeof value.label === 'string' &&
+    (value.node_record_id === undefined ||
+      value.node_record_id === null ||
+      typeof value.node_record_id === 'number')
   );
 }
 
@@ -186,6 +193,9 @@ function applyTopicData(topic: DashboardTopic, data: unknown, initial: boolean):
     systemStatus.value = isRecord(data) ? (data as unknown as SystemStatusPublic) : null;
   } else if (topic === 'can-summary') {
     canSummary.value = isRecord(data) ? (data as unknown as CanBusSummary) : null;
+  } else if (topic === 'can-node-stats') {
+    const list = Array.isArray(data) ? (data as CanNodeStats[]) : [];
+    canNodeStats.value = new Map(list.map((stats) => [stats.node_record_id, stats]));
   } else if (topic === 'can-frames') {
     const list = Array.isArray(data) ? data.filter(isCanBusFrame) : [];
     applyCanFrames(list, initial);
@@ -253,6 +263,10 @@ async function fetchTopic(topic: DashboardTopic): Promise<void> {
     const { data, error } = await LiveService.getLiveCanBusSummary();
     if (error) throw error;
     applyFetchedTopic(topic, data ?? null);
+  } else if (topic === 'can-node-stats') {
+    const { data, error } = await LiveService.getLiveCanNodeStats();
+    if (error) throw error;
+    applyFetchedTopic(topic, data ?? []);
   } else if (topic === 'can-frames') {
     // Handled by the fallback CAN socket.
     return;
@@ -273,6 +287,7 @@ function pollableTopics(): DashboardTopic[] {
 function fallbackError(topic: DashboardTopic): string {
   if (topic.startsWith(SCHEDULE_PREFIX)) return 'Schedule unavailable';
   if (topic === 'can-summary') return 'CAN bus summary unavailable';
+  if (topic === 'can-node-stats') return 'Per-node CAN statistics unavailable';
   if (topic === 'system-status') return 'Failed to load farm service status';
   if (topic === 'snapshots') return 'Failed to load live readings';
   if (topic === 'plant-snapshots') return 'Failed to load plant readings';
@@ -569,6 +584,7 @@ function sharedState() {
     plantSnapshots,
     systemStatus,
     canSummary,
+    canNodeStats,
     canFrames,
     canFramesRevision,
     canFramesPaused,

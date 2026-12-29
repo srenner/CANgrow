@@ -18,6 +18,7 @@ COMMAND_CODES = {
     "identify": protocol.CMD_IDENTIFY,
     "all-off": protocol.CMD_ALL_OFF,
     "factory-reset": protocol.CMD_FACTORY_RESET,
+    "set-heartbeat": protocol.CMD_SET_HEARTBEAT,
 }
 
 
@@ -49,16 +50,24 @@ class CanWorker:
                 continue
             if frame is None:
                 continue
-            self._publish_frame("rx", *frame)
+            node_record_id: int | None = None
             try:
-                self._handle_frame(*frame)
+                node_record_id = self._handle_frame(*frame)
             except Exception:
                 logger.exception("Failed to handle CAN frame")
                 # Avoid a hot loop if one malformed frame keeps failing.
                 stop_event.wait(0.05)
+            self._publish_frame(
+                "rx", *frame, node_record_id=node_record_id
+            )
 
     def execute_command(
-        self, command: str, node_id: int, arg: int = 0
+        self,
+        command: str,
+        node_id: int,
+        arg: int = 0,
+        *,
+        interval_ms: int | None = None,
     ) -> dict[str, Any]:
         """Send a farm command to a known node; called from the control thread."""
         if not isinstance(command, str):
@@ -77,7 +86,21 @@ class CanWorker:
             raise ValueError("node_id must be between 1 and 65535")
         if not 0 <= arg <= 0xFF:
             raise ValueError("arg must be between 0 and 255")
-        if not self._registry.has_active_node(node_id):
+        if command == "set-heartbeat":
+            if isinstance(interval_ms, bool) or not isinstance(interval_ms, int):
+                raise ValueError("interval_ms must be an integer")
+            if not (
+                protocol.MIN_HEARTBEAT_INTERVAL_MS
+                <= interval_ms
+                <= protocol.MAX_HEARTBEAT_INTERVAL_MS
+            ):
+                raise ValueError(
+                    "interval_ms must be between "
+                    f"{protocol.MIN_HEARTBEAT_INTERVAL_MS} and "
+                    f"{protocol.MAX_HEARTBEAT_INTERVAL_MS}"
+                )
+        node_record_id = self._registry.active_node_record_id(node_id)
+        if node_record_id is None:
             raise ValueError(f"no active node with node Id {node_id}")
 
         with self._tx_lock:
@@ -88,65 +111,106 @@ class CanWorker:
                 node_id,
                 code,
             )
-            data = protocol.encode_command(arg, sequence)
+            if command == "set-heartbeat":
+                data = protocol.encode_heartbeat_interval(interval_ms, sequence)
+            else:
+                data = protocol.encode_command(arg, sequence)
             sent = self._transport.send(can_id, data)
 
         if not sent:
             raise RuntimeError("CAN send failed")
-        self._publish_frame("tx", can_id, data, f"COMMAND {command}")
+        self._publish_frame(
+            "tx",
+            can_id,
+            data,
+            f"COMMAND {command}",
+            node_record_id=node_record_id,
+        )
+        detail = (
+            f"interval_ms={interval_ms}"
+            if command == "set-heartbeat"
+            else f"arg={arg}"
+        )
         logger.info(
-            "Sent command %s to CAN node %d (arg=%d, seq=%d)",
+            "Sent command %s to CAN node %d (%s, seq=%d)",
             command,
             node_id,
-            arg,
+            detail,
             sequence,
         )
-        return {"command": command, "node_id": node_id, "seq": sequence}
+        result: dict[str, Any] = {
+            "command": command,
+            "node_id": node_id,
+            "seq": sequence,
+        }
+        if command == "set-heartbeat":
+            result["interval_ms"] = interval_ms
+        return result
 
     def _next_sequence(self) -> int:
         self._sequence = (self._sequence + 1) & 0xFF
         return self._sequence
 
-    def _handle_frame(self, can_id: int, data: bytes) -> None:
+    def _handle_frame(self, can_id: int, data: bytes) -> int | None:
         parsed = protocol.parse_id(can_id)
         if parsed is None:
-            return
+            return None
         _priority, frame_class, node_field, subtype = parsed
         if frame_class == protocol.CLASS_DISCOVERY:
-            self._handle_discovery(subtype, data)
-        elif frame_class == protocol.CLASS_TELEMETRY:
+            return self._handle_discovery(subtype, node_field, data)
+        if frame_class == protocol.CLASS_CONFIG:
+            if subtype == protocol.SUBTYPE_VERSION:
+                return self._handle_version(node_field, data)
+        if frame_class == protocol.CLASS_TELEMETRY:
             if subtype == protocol.SUBTYPE_TELEMETRY:
-                self._handle_telemetry(node_field, data)
+                return self._handle_telemetry(node_field, data)
+        return None
 
-    def _handle_discovery(self, subtype: int, data: bytes) -> None:
+    def _handle_discovery(
+        self, subtype: int, node_field: int, data: bytes
+    ) -> int | None:
         if subtype == protocol.SUBTYPE_HELLO:
-            self._handle_hello(data)
-        elif subtype == protocol.SUBTYPE_ASSIGN_ACK:
+            return self._handle_hello(data)
+        if subtype == protocol.SUBTYPE_ASSIGN_ACK:
             decoded = protocol.decode_assign_ack(data)
             if decoded is not None:
-                self._registry.record_presence("ASSIGN_ACK", *decoded)
+                return self._registry.record_presence("ASSIGN_ACK", *decoded)
         elif subtype == protocol.SUBTYPE_HEARTBEAT:
-            decoded = protocol.decode_heartbeat(data)
-            if decoded is not None:
-                self._registry.record_presence("HEARTBEAT", *decoded)
+            token = protocol.decode_heartbeat(data)
+            if token is not None:
+                return self._registry.record_presence(
+                    "HEARTBEAT", token, node_field, protocol.STATUS_OK
+                )
+        return None
 
-    def _handle_hello(self, data: bytes) -> None:
+    def _handle_hello(self, data: bytes) -> int | None:
         decoded = protocol.decode_hello(data)
         if decoded is None:
             logger.warning("Ignoring malformed HELLO")
-            return
-        token, node_type_code, fw_version, protocol_version = decoded
-        adoption = self._registry.adopt_hello(
-            token, node_type_code, fw_version, protocol_version
-        )
+            return None
+        token, node_type_code, _protocol_version = decoded
+        adoption = self._registry.adopt_hello(token, node_type_code)
         if adoption is None:
-            return
-        self._send_assign(token, adoption.node_id)
+            return None
+        self._send_assign(token, adoption.node_id, adoption.node_record_id)
+        return adoption.node_record_id
 
-    def _handle_telemetry(self, node_id: int, data: bytes) -> None:
-        self._router.route_telemetry(node_id, data)
+    def _handle_version(self, node_id: int, data: bytes) -> int | None:
+        decoded = protocol.decode_version(data)
+        if decoded is None:
+            logger.warning("Ignoring malformed VERSION")
+            return None
+        fw_version, protocol_version, _build_id = decoded
+        return self._registry.record_version(
+            node_id, fw_version, protocol_version
+        )
 
-    def _send_assign(self, token: bytes, assigned_id: int) -> None:
+    def _handle_telemetry(self, node_id: int, data: bytes) -> int | None:
+        return self._router.route_telemetry(node_id, data)
+
+    def _send_assign(
+        self, token: bytes, assigned_id: int, node_record_id: int
+    ) -> None:
         can_id = protocol.build_id(
             protocol.PRIORITY_CONFIG,
             protocol.CLASS_DISCOVERY,
@@ -162,7 +226,9 @@ class CanWorker:
                 assigned_id,
             )
             return
-        self._publish_frame("tx", can_id, payload, "ASSIGN")
+        self._publish_frame(
+            "tx", can_id, payload, "ASSIGN", node_record_id=node_record_id
+        )
 
     def _publish_frame(
         self,
@@ -170,10 +236,17 @@ class CanWorker:
         can_id: int,
         data: bytes,
         label: str | None = None,
+        node_record_id: int | None = None,
     ) -> None:
         if self._tap is None:
             return
         try:
-            self._tap.publish(direction, can_id, data, label)
+            self._tap.publish(
+                direction,
+                can_id,
+                data,
+                label,
+                node_record_id=node_record_id,
+            )
         except Exception:
             logger.exception("Failed to publish CAN frame to tap")

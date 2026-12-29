@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 import dashboard_live
+import live_node_cache
 from database import get_session
 from shared import Node, NodeCreate, NodePatch, NodePublic, NodeStatus, NodeType
 
@@ -23,6 +24,13 @@ def _get_node(session: Session, node_id: int, include_inactive: bool = False) ->
     return node
 
 
+def _node_public(node: Node) -> dict:
+    fields = NodePublic.model_validate(
+        node.model_dump(include=set(NodePublic.model_fields))
+    ).model_dump()
+    return live_node_cache.apply(fields)
+
+
 @router.get("", response_model=List[NodePublic], operation_id="listNodes")
 def list_nodes(
     *,
@@ -35,7 +43,7 @@ def list_nodes(
         query = query.where(Node.node_type == nodeType)
     if status is not None:
         query = query.where(Node.status == status)
-    return session.exec(query.order_by(Node.id)).all()
+    return [_node_public(node) for node in session.exec(query.order_by(Node.id)).all()]
 
 
 @router.get("/{id}", response_model=NodePublic, operation_id="getNode")
@@ -45,7 +53,7 @@ def get_node(
     id: int,
     include_inactive: bool = False,
 ):
-    return _get_node(session, id, include_inactive=include_inactive)
+    return _node_public(_get_node(session, id, include_inactive=include_inactive))
 
 
 @router.post("", response_model=NodePublic, operation_id="createNode")
@@ -73,7 +81,7 @@ def create_node(*, session: Session = Depends(get_session), node: NodeCreate):
         db_node.hardware_uid,
     )
     dashboard_live.notify_topics_changed({"nodes"})
-    return db_node
+    return _node_public(db_node)
 
 
 @router.patch("/{id}", response_model=NodePublic, operation_id="updateNode")
@@ -109,7 +117,7 @@ def update_node(
     session.refresh(db_node)
     logger.info("Updated node %s", db_node.id)
     dashboard_live.notify_topics_changed({"nodes"})
-    return db_node
+    return _node_public(db_node)
 
 
 @router.delete("/{id}", response_model=NodePublic, operation_id="deleteNode")
@@ -121,4 +129,4 @@ def delete_node(*, session: Session = Depends(get_session), id: int):
     session.refresh(db_node)
     logger.info("Deleted node %s", db_node.id)
     dashboard_live.notify_topics_changed({"nodes"})
-    return db_node
+    return _node_public(db_node)

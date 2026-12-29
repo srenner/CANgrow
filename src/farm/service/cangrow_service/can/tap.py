@@ -8,9 +8,11 @@ from collections import deque
 import requests
 
 from cangrow_service.can import protocol
+from cangrow_service.can.node_stats import CanNodeStatsTracker
 from shared.models.can_frame import CanFrameDirection, CanFrameMessage
 
 BATCH_INTERVAL_SECONDS = 0.1
+STATS_INTERVAL_SECONDS = 1.0
 REQUEST_TIMEOUT_SECONDS = 2.0
 FAILURE_LOG_INTERVAL_SECONDS = 60.0
 MAX_QUEUED_FRAMES = 500
@@ -27,6 +29,7 @@ _COMMAND_LABELS = {
     protocol.CMD_IDENTIFY: "identify",
     protocol.CMD_FACTORY_RESET: "factory-reset",
     protocol.CMD_FACTORY_RESET_NEW_TOKEN: "factory-reset-new-token",
+    protocol.CMD_SET_HEARTBEAT: "set-heartbeat",
     protocol.CMD_LIGHT_ON: "light-on",
     protocol.CMD_LIGHT_OFF: "light-off",
     protocol.CMD_HEAT_ON: "heat-on",
@@ -51,6 +54,8 @@ def frame_label(can_id: int) -> str:
     if frame_class == protocol.CLASS_COMMAND:
         name = _COMMAND_LABELS.get(subtype)
         return f"COMMAND {name}" if name else f"COMMAND 0x{subtype:02X}"
+    if frame_class == protocol.CLASS_CONFIG and subtype == protocol.SUBTYPE_VERSION:
+        return "VERSION"
     if frame_class == protocol.CLASS_TELEMETRY and subtype == protocol.SUBTYPE_TELEMETRY:
         return "TELEMETRY"
     return "UNKNOWN"
@@ -67,10 +72,15 @@ class CanFrameTap:
         self,
         endpoint: str,
         *,
+        node_stats_endpoint: str | None = None,
         max_frames: int = MAX_QUEUED_FRAMES,
         batch_interval: float = BATCH_INTERVAL_SECONDS,
     ) -> None:
         self._endpoint = endpoint
+        self._node_stats_endpoint = node_stats_endpoint
+        self._node_stats = CanNodeStatsTracker()
+        self._last_stats_sent = 0.0
+        self._last_stats_failure_log = 0.0
         self._frames: deque[CanFrameMessage] = deque(maxlen=max_frames)
         self._lock = threading.Lock()
         self._wake = threading.Event()
@@ -104,14 +114,19 @@ class CanFrameTap:
         can_id: int,
         data: bytes,
         label: str | None = None,
+        node_record_id: int | None = None,
     ) -> None:
+        timestamp = int(time.time() * 1000)
         frame = CanFrameMessage(
-            timestamp=int(time.time() * 1000),
+            timestamp=timestamp,
             direction=direction,
             can_id=can_id,
             data=bytes(data).hex().upper(),
             label=label or frame_label(can_id),
+            node_record_id=node_record_id,
         )
+        if node_record_id is not None:
+            self._node_stats.record(node_record_id, direction, timestamp)
         with self._lock:
             self._frames.append(frame)
         self._wake.set()
@@ -123,6 +138,10 @@ class CanFrameTap:
             batch = self._drain()
             if batch:
                 self._send(batch)
+            now = time.monotonic()
+            if now - self._last_stats_sent >= STATS_INTERVAL_SECONDS:
+                self._send_node_stats()
+                self._last_stats_sent = now
 
     def _drain(self) -> list[CanFrameMessage]:
         with self._lock:
@@ -152,3 +171,30 @@ class CanFrameTap:
                     len(batch),
                 )
                 self._last_failure_log = now
+
+    def _send_node_stats(self) -> None:
+        if not self._node_stats_endpoint:
+            return
+        reports = self._node_stats.snapshot()
+        if not reports:
+            return
+        try:
+            response = self._session.post(
+                self._node_stats_endpoint,
+                json=[report.model_dump() for report in reports],
+                timeout=REQUEST_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+            self._last_stats_failure_log = 0.0
+        except requests.RequestException as exc:
+            now = time.monotonic()
+            if (
+                self._last_stats_failure_log == 0.0
+                or now - self._last_stats_failure_log >= FAILURE_LOG_INTERVAL_SECONDS
+            ):
+                logger.warning(
+                    "CAN node stats tap to %s failed (%s)",
+                    self._node_stats_endpoint,
+                    exc,
+                )
+                self._last_stats_failure_log = now

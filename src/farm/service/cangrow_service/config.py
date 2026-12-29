@@ -9,6 +9,8 @@ from dataclasses import dataclass
 API_PATH = "/live/environment-history"
 PLANT_API_PATH = "/live/plant-history"
 CAN_FRAMES_PATH = "/live/can-frames"
+CAN_NODE_STATS_PATH = "/live/can-node-stats"
+NODE_LIVE_PATH = "/live/nodes"
 DEFAULT_API_URL = "http://localhost:8000"
 DEFAULT_SINK = "mqtt"
 SAMPLE_INTERVAL_SECONDS = 0.25

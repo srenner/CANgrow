@@ -57,15 +57,16 @@ Shared modules take node-specific values as arguments and never import
 
 ## Wire protocol
 
-Discovery, ASSIGN/ACK, heartbeat, and conflict resolution are identical to the
-environment node. Plant-specific parts:
+Discovery, ASSIGN/ACK, heartbeat, VERSION reporting, and conflict resolution are
+identical to the environment node. Plant-specific parts:
 
 - Node type code `0x02`, token name `cangrow-plant-<8 charset>`.
 - Commands:
-  - `0x20 VALVE_ON` (`arg` = max seconds; `0` means `VALVE_DEFAULT_ON_S`)
+  - `0x20 VALVE_ON` (`arg` = max seconds due one-byte bus field; `0` means `VALVE_DEFAULT_ON_MS`)
   - `0x21 VALVE_OFF`
   - shared `0x07 ALL_OFF`, `0x08 IDENTIFY`, `0x09 FACTORY_RESET`,
-    `0x0A FACTORY_RESET_NEW_TOKEN`
+    `0x0A FACTORY_RESET_NEW_TOKEN`, `0x0B SET_HEARTBEAT` (`interval_ms` uint32,
+    minimum 100 ms; runtime only, default 5 s)
 - Plant commands use their own range so a stray environment command cannot open
   the valve.
 - Telemetry (`CLASS_TELEMETRY`, subtype `0x01`), 8 bytes LE:
@@ -92,12 +93,12 @@ report valve state and flow.
 - The valve is driven closed before any other hardware at boot.
 - `VALVE_ACTIVE_LOW` and `VALVE_RELAY_PIN` are `None` until the hardware
   review. Until then the valve is inert; commands are ignored and bit4 is set.
-- Every opening sets a deadline (`VALVE_MAX_ON_S` = 120 s hard cap, command
-  `arg` or 30 s default). `update()` closes the valve when it expires.
+- Every opening sets a deadline (`VALVE_MAX_ON_MS` = 120_000 ms hard cap, command
+  `arg` seconds or 30_000 ms default). `update()` closes the valve when it expires.
 - A soil sensor that fails 3 reads, or is missing at boot, closes the valve and
   sets the sensor-fault flag. The flag clears on a good read; the valve does not
   reopen on its own.
-- With the flow meter enabled, a valve open for `FLOW_STALL_S` (3 s) with zero
+- With the flow meter enabled, a valve open for `FLOW_STALL_MS` (3_000 ms) with zero
   pulses is closed and flagged as stalled. The flag clears on the next valve
   command.
 - Revoke and factory reset close the valve.

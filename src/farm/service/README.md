@@ -36,6 +36,7 @@ Commands go through the service's local control socket:
 uv run python canctl.py identify 1
 uv run python canctl.py all-off 1
 uv run python canctl.py factory-reset 1
+uv run python canctl.py set-heartbeat 1 --interval-ms 5000
 ```
 
 ## Common flags
@@ -48,9 +49,18 @@ uv run python canctl.py factory-reset 1
 ## Live CAN bus frames
 
 In real CAN mode the service taps every RX/TX frame in the CAN worker and
-batches it to `POST /live/can-frames` on the API. The tap is best effort: if
-the API is slow or down, queued frames are dropped rather than blocking the
-CAN loop. The dashboard uses one topic-based socket
+batches it to `POST /live/can-frames` on the API. The service attributes frames
+it can resolve to a node record ID; the browser does not infer ownership from
+labels. The tap also posts in-memory per-node receive/transmit counters, a
+five-second frame rate, and the last-frame timestamp to
+`POST /live/can-node-stats` once a second. Counters reset when the service
+restarts. The tap is best effort: if the API is slow or down, queued frames are
+dropped rather than blocking the CAN loop. Live node presence and firmware
+fields stay in service memory and are pushed to the API's live overlay about once
+per second; SQLite is updated in one batched write-behind flush every 60 s and
+on shutdown. VERSION frames update the node's firmware version, protocol version,
+and report time immediately in memory; the latest report is kept, with no
+firmware history. The dashboard uses one topic-based socket
 (`/live/ws/dashboard`) whose subscriptions follow the status/full views of
 its widgets: it receives CAN frames only while the CAN bus terminal is in its
 full view, the CAN summary only while the status bar is active, and no live

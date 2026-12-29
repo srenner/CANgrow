@@ -6,6 +6,7 @@ export interface CanBusFrame {
   can_id: number;
   data: string;
   label: string;
+  node_record_id?: number | null;
 }
 
 export const MAX_CAN_BUS_FRAMES = 400;
@@ -20,7 +21,10 @@ function isCanBusFrame(value: unknown): value is CanBusFrame {
     (frame.direction === 'rx' || frame.direction === 'tx') &&
     typeof frame.can_id === 'number' &&
     typeof frame.data === 'string' &&
-    typeof frame.label === 'string'
+    typeof frame.label === 'string' &&
+    (frame.node_record_id === undefined ||
+      frame.node_record_id === null ||
+      typeof frame.node_record_id === 'number')
   );
 }
 

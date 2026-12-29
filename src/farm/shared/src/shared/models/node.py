@@ -21,6 +21,9 @@ class Node(BaseTable, table=True):
     node_id: int | None = Field(default=None, unique=True)
     status: str = Field(default="discovered")
     last_seen_at: int | None = Field(default=None)
+    firmware_version: int | None = Field(default=None)
+    protocol_version: int | None = Field(default=None)
+    firmware_reported_at: int | None = Field(default=None)
 
 
 class NodeCreate(SQLModel):
@@ -59,3 +62,16 @@ class NodePublic(SQLModel):
     node_id: int | None
     status: str
     last_seen_at: int | None
+    firmware_version: int | None
+    protocol_version: int | None
+    firmware_reported_at: int | None
+
+
+class NodeLiveState(SQLModel):
+    """Transient live node fields published by the CAN service."""
+
+    id: int
+    last_seen_at: int | None = None
+    firmware_version: int | None = None
+    protocol_version: int | None = None
+    firmware_reported_at: int | None = None

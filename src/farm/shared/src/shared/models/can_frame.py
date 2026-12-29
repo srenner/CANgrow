@@ -13,6 +13,7 @@ class CanFrameMessage(SQLModel):
     can_id: int
     data: str  # uppercase hex bytes without separators
     label: str
+    node_record_id: int | None = None
 
 
 class CanBusSummary(SQLModel):
@@ -20,3 +21,18 @@ class CanBusSummary(SQLModel):
     frames_per_second: float
     last_frame: CanFrameMessage | None = None
     last_frame_age_ms: int | None = None
+
+
+class CanNodeStatsReport(SQLModel):
+    """Per-node CAN counters reported by the service for one node."""
+
+    node_record_id: int
+    rx_frames: int
+    tx_frames: int
+    frames_per_second: float
+    last_frame_at: int | None = None
+
+
+class CanNodeStats(CanNodeStatsReport):
+    last_frame_age_ms: int | None = None
+    stale: bool = False

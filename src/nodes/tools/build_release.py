@@ -241,8 +241,10 @@ def build_release(
         version if version is not None else _config_int(config_path, "FW_VERSION")
     )
     protocol_version = _config_int(config_path, "PROTOCOL_VERSION")
-    if firmware_version < 0:
-        raise BuildError("firmware version must be zero or greater")
+    if firmware_version < 0 or firmware_version > 0xFFFF:
+        raise BuildError("firmware version must be between 0 and 65535")
+    if protocol_version < 0 or protocol_version > 0xFF:
+        raise BuildError("protocol version must be between 0 and 255")
 
     bundle_path = _locate_bundle(bundle_zip)
     libraries = _library_files(bundle_path, spec)

@@ -36,6 +36,7 @@ SUBTYPE_ASSIGN_ACK = 0x03
 SUBTYPE_HEARTBEAT = 0x04
 
 SUBTYPE_TELEMETRY = 0x01
+SUBTYPE_VERSION = 0x01
 
 STATUS_OK = 0x00
 STATUS_UNKNOWN_NODE = 0x01
@@ -48,6 +49,7 @@ CMD_ALL_OFF = 0x07
 CMD_IDENTIFY = 0x08
 CMD_FACTORY_RESET = 0x09
 CMD_FACTORY_RESET_NEW_TOKEN = 0x0A
+CMD_SET_HEARTBEAT = 0x0B
 
 CMD_LIGHT_ON = 0x01
 CMD_LIGHT_OFF = 0x02
@@ -78,6 +80,8 @@ PLANT_FLAG_FLOW_ACTIVE = 1 << 7
 
 PAYLOAD_SIZE = 8
 TOKEN_SIZE = 5
+MIN_HEARTBEAT_INTERVAL_MS = 100
+MAX_HEARTBEAT_INTERVAL_MS = 0xFFFFFFFF
 
 BASE32_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz"
 
@@ -135,16 +139,17 @@ def _payload(data):
     return bytes(data)
 
 
-def encode_hello(token, node_type, fw_version, protocol_version):
-    """Discovery HELLO: token(5), node_type(1), fw(1), protocol(1)."""
-    return struct.pack("<5sBBB", token, node_type, fw_version, protocol_version)
+def encode_hello(token, node_type, protocol_version):
+    """Discovery HELLO: token(5), node_type(1), reserved(1), protocol(1)."""
+    return struct.pack("<5sBBB", token, node_type, 0, protocol_version)
 
 
 def decode_hello(data):
     data = _payload(data)
     if data is None:
         return None
-    return struct.unpack("<5sBBB", data)
+    token, node_type, _reserved, protocol_version = struct.unpack("<5sBBB", data)
+    return token, node_type, protocol_version
 
 
 def encode_assign(token, status, assigned_id):
@@ -170,15 +175,32 @@ def decode_assign_ack(data):
     return struct.unpack("<5sHB", data)
 
 
-def encode_heartbeat(token, assigned_id, status):
-    return struct.pack("<5sHB", token, assigned_id, status)
+def encode_heartbeat(token):
+    """Node HEARTBEAT: token(5), reserved(3).
+
+    The assigned node ID travels in the CAN ID's node field.
+    """
+    return struct.pack("<5s3s", token, b"\x00\x00\x00")
 
 
 def decode_heartbeat(data):
     data = _payload(data)
     if data is None:
         return None
-    return struct.unpack("<5sHB", data)
+    return data[:TOKEN_SIZE]
+
+
+def encode_version(fw_version, protocol_version, build_id=0):
+    """Node VERSION: fw_version(uint16), protocol_version(1), reserved(1), build_id(uint32)."""
+    return struct.pack("<HBBI", fw_version, protocol_version, 0, build_id)
+
+
+def decode_version(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    fw_version, protocol_version, _reserved, build_id = struct.unpack("<HBBI", data)
+    return fw_version, protocol_version, build_id
 
 
 def encode_command(arg, seq):
@@ -192,6 +214,25 @@ def decode_command(data):
         return None
     arg, seq, _reserved = struct.unpack("<BB6s", data)
     return arg, seq
+
+
+def encode_heartbeat_interval(interval_ms, seq):
+    """Farm SET_HEARTBEAT: arg(1)=0, seq(1), interval_ms(uint32), reserved(2)."""
+    return struct.pack(
+        "<BBI2s",
+        0,
+        seq & 0xFF,
+        interval_ms & 0xFFFFFFFF,
+        b"\x00\x00",
+    )
+
+
+def decode_heartbeat_interval(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    _arg, seq, interval_ms, _reserved = struct.unpack("<BBI2s", data)
+    return interval_ms, seq
 
 
 def encode_telemetry(temperature_centi, humidity_centi, gas_kohm, flags, seq):

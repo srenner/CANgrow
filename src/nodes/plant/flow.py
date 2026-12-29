@@ -2,7 +2,7 @@
 
 The Adafruit 828 flow meter outputs a pulse train proportional to flow (about
 450 pulses per litre). RP2040 ``countio.Counter`` counts rising edges in
-hardware, so the main loop only samples at ``FLOW_SAMPLE_S`` and derives a rate
+hardware, so the main loop only samples at ``FLOW_SAMPLE_MS`` and derives a rate
 from the difference.
 
 When ``FLOW_METER_PIN`` is None the meter is disabled, ``enabled`` is False,
@@ -14,7 +14,7 @@ import time
 import countio
 import digitalio
 
-from config import FLOW_METER_PIN, FLOW_SAMPLE_S, PULSES_PER_LITER
+from config import FLOW_METER_PIN, FLOW_SAMPLE_MS, PULSES_PER_LITER
 
 
 class FlowMeter:
@@ -22,7 +22,7 @@ class FlowMeter:
         self.enabled = FLOW_METER_PIN is not None
         self._counter = None
         self._last_count = 0
-        self._last_time = time.monotonic()
+        self._last_time = time.monotonic() * 1000
         self.pulses = 0
         self.rate_ml_per_min = 0.0
 
@@ -40,7 +40,7 @@ class FlowMeter:
         """Sample the pulse counter and refresh the flow rate."""
         if self._counter is None:
             return
-        if now - self._last_time < FLOW_SAMPLE_S:
+        if now - self._last_time < FLOW_SAMPLE_MS:
             return
 
         count = self._counter.count
@@ -55,4 +55,4 @@ class FlowMeter:
         if delta <= 0:
             self.rate_ml_per_min = 0.0
         else:
-            self.rate_ml_per_min = (delta / PULSES_PER_LITER) * (60_000.0 / elapsed)
+            self.rate_ml_per_min = (delta / PULSES_PER_LITER) * (60_000_000.0 / elapsed)

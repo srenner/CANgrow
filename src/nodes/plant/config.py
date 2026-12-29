@@ -23,15 +23,15 @@ PULSES_PER_LITER = 450.0  # Adafruit 828 (1/2" flow meter)
 
 READ_INTERVAL_MS = 500
 REPORT_INTERVAL_MS = 500
-HEARTBEAT_INTERVAL_S = 30
-FLOW_SAMPLE_S = 1.0
+HEARTBEAT_INTERVAL_MS = 5_000
+FLOW_SAMPLE_MS = 1_000
 HELLO_TX_JITTER_MS = 250
 ASSIGN_TIMEOUT_MS = 500
-HELLO_RETRY_MIN_S = 0.5
-HELLO_RETRY_MAX_S = 30
-LOOP_SLEEP_S = 0.05
+HELLO_RETRY_MIN_MS = 500
+HELLO_RETRY_MAX_MS = 30_000
+LOOP_SLEEP_MS = 50
 SENSOR_FAIL_LIMIT = 3
 
-VALVE_MAX_ON_S = 120  # hard cap; the CAN arg is one byte anyway
-VALVE_DEFAULT_ON_S = 30  # used when VALVE_ON carries arg 0
-FLOW_STALL_S = 3.0  # valve open this long with no pulses -> close
+VALVE_MAX_ON_MS = 120_000  # hard cap; CAN arg is seconds, one byte
+VALVE_DEFAULT_ON_MS = 30_000  # used when VALVE_ON carries arg 0
+FLOW_STALL_MS = 3_000  # valve open this long with no pulses -> close

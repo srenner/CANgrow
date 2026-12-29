@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import WebSocket, WebSocketDisconnect
 from sqlmodel import Session, select
 
+import live_node_cache
 from database import engine
 from shared import (
     Crop,
@@ -45,8 +46,9 @@ STATIC_TOPICS = {
     "system-status",
     "can-summary",
     "can-frames",
+    "can-node-stats",
 }
-WATCHED_TOPICS = {"nodes", "system-status", "can-summary"}
+WATCHED_TOPICS = {"nodes", "system-status", "can-summary", "can-node-stats"}
 
 
 @dataclass
@@ -120,6 +122,12 @@ def _load_topic_sync(topic: str) -> Any:
         from routers import live_router
 
         return live_router.get_can_bus_summary().model_dump()
+    if topic == "can-node-stats":
+        from routers import live_router
+
+        return [
+            stats.model_dump() for stats in live_router.get_can_node_stats()
+        ]
     if topic == "can-frames":
         from routers import live_router
 
@@ -153,7 +161,10 @@ def _load_topic_sync(topic: str) -> Any:
                 .where(Node.is_active == True)  # noqa: E712
                 .order_by(Node.id)
             ).all()
-            return [_public_dump(row, NodePublic) for row in rows]
+            return [
+                live_node_cache.apply(_public_dump(row, NodePublic))
+                for row in rows
+            ]
         if topic.startswith(SCHEDULE_PREFIX):
             return _load_schedule(session, int(topic[len(SCHEDULE_PREFIX):]))
     return None
@@ -326,6 +337,17 @@ async def _watch_loop() -> None:
                 except Exception:
                     logger.warning(
                         "Failed to watch CAN summary", exc_info=True
+                    )
+
+            if _has_topic_subscriber("can-node-stats"):
+                try:
+                    data = await asyncio.to_thread(
+                        _load_topic_sync, "can-node-stats"
+                    )
+                    await _broadcast("can-node-stats", data)
+                except Exception:
+                    logger.warning(
+                        "Failed to watch CAN node stats", exc_info=True
                     )
     finally:
         pass

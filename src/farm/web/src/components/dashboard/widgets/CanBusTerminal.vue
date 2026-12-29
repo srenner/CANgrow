@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ClipboardIcon, PauseIcon, PlayIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue';
 import type { CanBusFrame } from '@/composables/useCanBusStream';
 import {
   useDashboardLive,
@@ -10,31 +11,12 @@ import { canBusUnavailableMessage } from '@/util/canBus';
 
 defineOptions({ name: 'CanBusTerminal' });
 
-const scrollEl = ref<HTMLDivElement | null>(null);
-const following = ref(true);
-
-// Keep stripe parity attached to each frame object so trimming old frames
-// doesn't flip the striping of every remaining row while the list scrolls.
-const frameStripes = new WeakMap<CanBusFrame, boolean>();
-let nextStriped = false;
-
-function frameStripeClass(frame: CanBusFrame): string {
-  let striped = frameStripes.get(frame);
-  if (striped === undefined) {
-    striped = nextStriped;
-    nextStriped = !nextStriped;
-    frameStripes.set(frame, striped);
-  }
-  return striped ? 'bg-white/[0.02]' : '';
-}
-
 const topics = ref<DashboardTopic[]>(['system-status', 'nodes']);
 const {
   systemStatus,
   nodes,
   errors,
   canFrames: frames,
-  canFramesRevision: revision,
   canFramesPaused: paused,
   toggleCanFramesPaused,
   clearCanFrames,
@@ -58,28 +40,6 @@ watch(
   },
   { immediate: true },
 );
-
-function scrollToBottom(): void {
-  const el = scrollEl.value;
-  if (el) el.scrollTop = el.scrollHeight;
-}
-
-watch(revision, async () => {
-  if (paused.value || !following.value) return;
-  await nextTick();
-  scrollToBottom();
-});
-
-function onScroll(): void {
-  const el = scrollEl.value;
-  if (!el) return;
-  following.value = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-}
-
-function followTail(): void {
-  following.value = true;
-  void nextTick(() => scrollToBottom());
-}
 
 function togglePause(): void {
   toggleCanFramesPaused();
@@ -164,52 +124,12 @@ async function copyFrames(): Promise<void> {
     </p>
 
     <template v-else>
-      <div class="relative">
-        <div
-          ref="scrollEl"
-          role="log"
-          aria-label="CAN bus frames"
-          aria-live="off"
-          class="h-64 overflow-auto rounded-md bg-gray-950 p-3 font-mono text-xs leading-5 text-gray-100"
-          @scroll="onScroll"
-        >
-          <p v-if="!frames.length" class="text-gray-500">
-            Waiting for CAN frames…
-          </p>
-          <div
-            v-for="(frame, index) in frames"
-            :key="index"
-            class="flex gap-3 whitespace-nowrap"
-            :class="frameStripeClass(frame)"
-          >
-            <span class="text-gray-500">{{ formatTimestamp(frame.timestamp) }}</span>
-            <span
-              class="w-5 font-semibold"
-              :class="frame.direction === 'rx' ? 'text-sky-400' : 'text-amber-400'"
-            >
-              {{ frame.direction.toUpperCase() }}
-            </span>
-            <span
-              class="w-40 shrink-0 truncate font-semibold text-amber-200"
-              :title="senderLabel(frame)"
-            >
-              {{ senderLabel(frame) }}
-            </span>
-            <span class="text-gray-200">{{ formatCanId(frame.can_id) }}</span>
-            <span class="text-gray-500">[{{ dataLength(frame) }}]</span>
-            <span class="text-gray-100">{{ formatData(frame.data) }}</span>
-            <span class="text-emerald-300">{{ frame.label }}</span>
-          </div>
-        </div>
-        <button
-          v-if="!following && frames.length && !paused"
-          type="button"
-          class="btn btn-xs absolute right-3 bottom-3"
-          @click="followTail"
-        >
-          Jump to latest
-        </button>
-      </div>
+      <CanFrameTerminal
+        :frames="frames"
+        :nodes="nodes"
+        aria-label="CAN bus frames"
+        empty-text="Waiting for CAN frames…"
+      />
 
       <div class="mt-1.5 flex items-center justify-end gap-1">
         <button

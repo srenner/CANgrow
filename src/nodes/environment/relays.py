@@ -13,11 +13,11 @@ import digitalio
 
 import protocol
 from config import (
-    HEAT_MAX_ON_S,
+    HEAT_MAX_ON_MS,
     HEAT_RELAY_PIN,
-    HUMIDITY_MAX_ON_S,
+    HUMIDITY_MAX_ON_MS,
     HUMIDITY_RELAY_PIN,
-    LIGHT_MAX_ON_S,
+    LIGHT_MAX_ON_MS,
     LIGHT_RELAY_PIN,
     RELAY_ACTIVE_LOW,
 )
@@ -62,28 +62,28 @@ class RelayBank:
         pin.value = (not on) if RELAY_ACTIVE_LOW else on
         return True
 
-    def _set(self, output, on, now, max_seconds):
+    def _set(self, output, on, now, max_ms):
         if not self.enabled:
             return False
         if not self._apply(output, on):
             return False
         self._states[output] = on
-        self._deadlines[output] = (now + max_seconds) if on else None
+        self._deadlines[output] = (now + max_ms) if on else None
         self.capped = False
         self._sync_flags()
         return True
 
     def set_light(self, on, now):
-        return self._set(LIGHT, on, now, LIGHT_MAX_ON_S)
+        return self._set(LIGHT, on, now, LIGHT_MAX_ON_MS)
 
-    def set_heat(self, on, now, max_seconds=None):
-        cap = HEAT_MAX_ON_S
-        if max_seconds:
-            cap = min(max_seconds, HEAT_MAX_ON_S)
+    def set_heat(self, on, now, max_ms=None):
+        cap = HEAT_MAX_ON_MS
+        if max_ms:
+            cap = min(max_ms, HEAT_MAX_ON_MS)
         return self._set(HEAT, on, now, cap)
 
     def set_humidity(self, on, now):
-        return self._set(HUMIDITY, on, now, HUMIDITY_MAX_ON_S)
+        return self._set(HUMIDITY, on, now, HUMIDITY_MAX_ON_MS)
 
     def all_off(self):
         for output in (LIGHT, HEAT, HUMIDITY):

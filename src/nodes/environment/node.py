@@ -15,9 +15,9 @@ import protocol
 from config import (
     ASSIGN_TIMEOUT_MS,
     FW_VERSION,
-    HEARTBEAT_INTERVAL_S,
-    HELLO_RETRY_MAX_S,
-    HELLO_RETRY_MIN_S,
+    HEARTBEAT_INTERVAL_MS,
+    HELLO_RETRY_MAX_MS,
+    HELLO_RETRY_MIN_MS,
     HELLO_TX_JITTER_MS,
     NODE_ID,
     NODE_TYPE_CODE,
@@ -27,9 +27,9 @@ from config import (
     SENSOR_FAIL_LIMIT,
 )
 
-IDENTIFY_S = 2.0
-LED_BLINK_S = 0.5
-LED_IDENTIFY_S = 0.1
+IDENTIFY_MS = 2_000
+LED_BLINK_MS = 500
+LED_IDENTIFY_MS = 100
 
 
 class Node:
@@ -54,16 +54,17 @@ class Node:
         self.next_read = 0.0
         self.next_report = 0.0
         self.next_heartbeat = 0.0
+        self.heartbeat_interval_ms = HEARTBEAT_INTERVAL_MS
 
         self.hello_sent = False
         self.assign_deadline = 0.0
         self.retry_at = 0.0
-        self.backoff = HELLO_RETRY_MIN_S
+        self.backoff = HELLO_RETRY_MIN_MS
 
         self.identify_until = 0.0
         self.next_led_toggle = 0.0
 
-        now = time.monotonic()
+        now = time.monotonic() * 1000
         if identity.assigned_id:
             self.node_id = identity.assigned_id
             self.provisioned = True
@@ -81,8 +82,8 @@ class Node:
     def _enter_discovery(self, now):
         self.hello_sent = False
         self.assign_deadline = 0.0
-        self.backoff = HELLO_RETRY_MIN_S
-        self.retry_at = now + random.uniform(0, HELLO_TX_JITTER_MS / 1000)
+        self.backoff = HELLO_RETRY_MIN_MS
+        self.retry_at = now + random.uniform(0, HELLO_TX_JITTER_MS)
 
     def update(self, now):
         self._poll_can(now)
@@ -119,11 +120,8 @@ class Node:
             self._handle_assign(token, status, assigned_id, now)
             return
 
-        if subtype in (protocol.SUBTYPE_ASSIGN_ACK, protocol.SUBTYPE_HEARTBEAT):
-            if subtype == protocol.SUBTYPE_HEARTBEAT:
-                decoded = protocol.decode_heartbeat(data)
-            else:
-                decoded = protocol.decode_assign_ack(data)
+        if subtype == protocol.SUBTYPE_ASSIGN_ACK:
+            decoded = protocol.decode_assign_ack(data)
             if decoded is None:
                 return
             token, assigned_id, _status = decoded
@@ -131,6 +129,16 @@ class Node:
                 self.provisioned
                 and node_id == self.node_id
                 and assigned_id == self.node_id
+                and token != self.identity.token
+            ):
+                self._handle_conflict(token, now)
+        elif subtype == protocol.SUBTYPE_HEARTBEAT:
+            token = protocol.decode_heartbeat(data)
+            if token is None:
+                return
+            if (
+                self.provisioned
+                and node_id == self.node_id
                 and token != self.identity.token
             ):
                 self._handle_conflict(token, now)
@@ -183,6 +191,17 @@ class Node:
         self._enter_discovery(now)
 
     def _handle_command(self, subtype, data, now):
+        if subtype == protocol.CMD_SET_HEARTBEAT:
+            decoded_interval = protocol.decode_heartbeat_interval(data)
+            if decoded_interval is None:
+                return
+            interval_ms, _seq = decoded_interval
+            self.heartbeat_interval_ms = max(
+                protocol.MIN_HEARTBEAT_INTERVAL_MS, interval_ms
+            )
+            self.next_heartbeat = now + self.heartbeat_interval_ms
+            return
+
         decoded = protocol.decode_command(data)
         if decoded is None:
             return
@@ -193,7 +212,7 @@ class Node:
         elif subtype == protocol.CMD_LIGHT_OFF:
             self.relays.set_light(False, now)
         elif subtype == protocol.CMD_HEAT_ON:
-            self.relays.set_heat(True, now, arg or None)
+            self.relays.set_heat(True, now, (arg * 1000) if arg else None)
         elif subtype == protocol.CMD_HEAT_OFF:
             self.relays.set_heat(False, now)
         elif subtype == protocol.CMD_HUMIDITY_ON:
@@ -203,7 +222,7 @@ class Node:
         elif subtype == protocol.CMD_ALL_OFF:
             self.relays.all_off()
         elif subtype == protocol.CMD_IDENTIFY:
-            self.identify_until = now + IDENTIFY_S
+            self.identify_until = now + IDENTIFY_MS
         elif subtype == protocol.CMD_FACTORY_RESET:
             self._factory_reset(now, regenerate=False)
         elif subtype == protocol.CMD_FACTORY_RESET_NEW_TOKEN:
@@ -229,7 +248,6 @@ class Node:
         payload = protocol.encode_hello(
             self.identity.token,
             NODE_TYPE_CODE,
-            FW_VERSION,
             PROTOCOL_VERSION,
         )
         can_id = protocol.build_id(
@@ -258,24 +276,22 @@ class Node:
                 return
             self.hello_sent = False
             self.retry_at = now + self.backoff + random.uniform(
-                0, HELLO_TX_JITTER_MS / 1000
+                0, HELLO_TX_JITTER_MS
             )
-            self.backoff = min(self.backoff * 2, HELLO_RETRY_MAX_S)
+            self.backoff = min(self.backoff * 2, HELLO_RETRY_MAX_MS)
             return
 
         if now < self.retry_at:
             return
         self._send_hello()
         self.hello_sent = True
-        self.assign_deadline = now + ASSIGN_TIMEOUT_MS / 1000
+        self.assign_deadline = now + ASSIGN_TIMEOUT_MS
 
     def _maybe_heartbeat(self, now):
         if now < self.next_heartbeat:
             return
-        self.next_heartbeat = now + HEARTBEAT_INTERVAL_S
-        payload = protocol.encode_heartbeat(
-            self.identity.token, self.node_id, protocol.STATUS_OK
-        )
+        self.next_heartbeat = now + self.heartbeat_interval_ms
+        payload = protocol.encode_heartbeat(self.identity.token)
         can_id = protocol.build_id(
             protocol.PRIORITY_DISCOVERY,
             protocol.CLASS_DISCOVERY,
@@ -283,11 +299,22 @@ class Node:
             protocol.SUBTYPE_HEARTBEAT,
         )
         self.link.send(can_id, payload)
+        self._send_version()
+
+    def _send_version(self):
+        payload = protocol.encode_version(FW_VERSION, PROTOCOL_VERSION)
+        can_id = protocol.build_id(
+            protocol.PRIORITY_CONFIG,
+            protocol.CLASS_CONFIG,
+            self.node_id,
+            protocol.SUBTYPE_VERSION,
+        )
+        self.link.send(can_id, payload)
 
     def _maybe_report(self, now):
         if now < self.next_report or self.temperature is None:
             return
-        self.next_report = now + REPORT_INTERVAL_MS / 1000
+        self.next_report = now + REPORT_INTERVAL_MS
 
         temperature = _clamp(int(round(self.temperature * 100)), -32768, 32767)
         humidity = _clamp(int(round((self.humidity or 0) * 100)), 0, 65535)
@@ -314,7 +341,7 @@ class Node:
     def _read_sensor(self, now):
         if now < self.next_read:
             return
-        self.next_read = now + READ_INTERVAL_MS / 1000
+        self.next_read = now + READ_INTERVAL_MS
 
         if self.sensor is None:
             if not self.sensor_fault:
@@ -344,7 +371,7 @@ class Node:
         if now < self.identify_until:
             if now >= self.next_led_toggle:
                 self.led.value = not self.led.value
-                self.next_led_toggle = now + LED_IDENTIFY_S
+                self.next_led_toggle = now + LED_IDENTIFY_MS
             return
 
         if self.provisioned:
@@ -354,7 +381,7 @@ class Node:
 
         if now >= self.next_led_toggle:
             self.led.value = not self.led.value
-            self.next_led_toggle = now + LED_BLINK_S
+            self.next_led_toggle = now + LED_BLINK_MS
 
 
 def _clamp(value, minimum, maximum):

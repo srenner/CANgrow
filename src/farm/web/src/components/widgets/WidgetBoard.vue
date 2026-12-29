@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends BoardWidget">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import WidgetShell from '@/components/widgets/WidgetShell.vue';
 import type { BoardWidget } from '@/components/widgets/types';
 import { useWidgetLayout, type WidgetState } from '@/composables/useWidgetLayout';
@@ -13,6 +13,10 @@ const props = withDefaults(defineProps<{
 }>(), {
   reconcileReady: true,
 });
+
+const emit = defineEmits<{
+  'states-change': [states: Record<string, WidgetState>];
+}>();
 
 const {
   stateFor,
@@ -45,6 +49,17 @@ const orderedWidgets = computed<T[]>(() => {
 function widgetState(widget: T): WidgetState {
   return stateFor(widget.id, widget.defaultState);
 }
+
+const widgetStates = computed<Record<string, WidgetState>>(() => {
+  const states: Record<string, WidgetState> = {};
+  for (const widget of props.widgets) {
+    states[widget.id] = widgetState(widget);
+  }
+  return states;
+});
+
+onMounted(() => emit('states-change', widgetStates.value));
+watch(widgetStates, (states) => emit('states-change', states));
 
 const draggingId = ref<string | null>(null);
 const dropTarget = ref<{ id: string; position: 'before' | 'after' } | null>(null);
