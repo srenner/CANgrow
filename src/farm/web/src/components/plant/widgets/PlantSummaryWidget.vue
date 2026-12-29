@@ -6,7 +6,8 @@ import {
   FireIcon,
   SunIcon,
 } from '@heroicons/vue/24/outline';
-import type { PlantLiveReading } from '@/util/plantReadings';
+import AppTooltip from '@/components/ui/AppTooltip.vue';
+import { formatSoilMoisture, type PlantLiveReading } from '@/util/plantReadings';
 
 defineOptions({ name: 'PlantSummaryWidget' });
 
@@ -29,9 +30,14 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
         <span class="text-[10px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
           Soil moisture
         </span>
-        <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-          {{ formatMeasurement(reading?.soil_moisture, 0) }}
-        </span>
+        <AppTooltip :disabled="reading?.soil_moisture == null">
+          <template #trigger>
+            <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+              {{ formatSoilMoisture(reading?.soil_moisture) }}
+            </span>
+          </template>
+          <template #content>{{ reading?.soil_moisture }}</template>
+        </AppTooltip>
       </div>
 
       <div class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-sm dark:border-gray-700 dark:bg-gray-800/60">
@@ -39,31 +45,46 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
         <span class="text-[10px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
           Soil temp
         </span>
-        <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-          {{ formatMeasurement(reading?.soil_temperature, 1) }}
-        </span>
+        <AppTooltip :disabled="reading?.soil_temperature == null">
+          <template #trigger>
+            <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+              {{ formatMeasurement(reading?.soil_temperature, 0) }}
+            </span>
+          </template>
+          <template #content>{{ reading?.soil_temperature }} °C</template>
+        </AppTooltip>
         <span class="text-xs text-gray-500 dark:text-gray-400">°C</span>
       </div>
 
       <div class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-sm dark:border-gray-700 dark:bg-gray-800/60">
         <SunIcon class="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
         <span class="text-[10px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
-          Env temp
+          Environment temp
         </span>
-        <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-          {{ formatMeasurement(environmentTemperature, 1) }}
-        </span>
+        <AppTooltip :disabled="environmentTemperature == null">
+          <template #trigger>
+            <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+              {{ formatMeasurement(environmentTemperature, 0) }}
+            </span>
+          </template>
+          <template #content>{{ environmentTemperature }} °C</template>
+        </AppTooltip>
         <span class="text-xs text-gray-500 dark:text-gray-400">°C</span>
       </div>
 
       <div class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-sm dark:border-gray-700 dark:bg-gray-800/60">
         <CloudIcon class="size-4 text-cyan-600 dark:text-cyan-400" aria-hidden="true" />
         <span class="text-[10px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
-          Env humidity
+          Environment humidity
         </span>
-        <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-          {{ formatMeasurement(environmentHumidity, 0) }}
-        </span>
+        <AppTooltip :disabled="environmentHumidity == null">
+          <template #trigger>
+            <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+              {{ formatMeasurement(environmentHumidity, 0) }}
+            </span>
+          </template>
+          <template #content>{{ environmentHumidity }} %</template>
+        </AppTooltip>
         <span class="text-xs text-gray-500 dark:text-gray-400">%</span>
       </div>
 

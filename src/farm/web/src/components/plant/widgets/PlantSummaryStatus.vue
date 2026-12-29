@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ClockIcon } from '@heroicons/vue/24/outline';
 import { useDateFormatter } from '@/composables/useDateFormatter';
-import type { PlantLiveReading } from '@/util/plantReadings';
+import { formatSoilMoisture, type PlantLiveReading } from '@/util/plantReadings';
 
 defineOptions({ name: 'PlantSummaryStatus' });
 
@@ -21,13 +21,13 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
 <template>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
     <span class="text-gray-600 dark:text-gray-400">
-      Moisture {{ formatMeasurement(reading?.soil_moisture, 0) }}
+      Moisture {{ formatSoilMoisture(reading?.soil_moisture) }}
     </span>
     <span class="text-gray-600 dark:text-gray-400">
-      Soil {{ formatMeasurement(reading?.soil_temperature, 1) }} °C
+      Soil {{ formatMeasurement(reading?.soil_temperature, 0) }} °C
     </span>
     <span class="text-gray-600 dark:text-gray-400">
-      Env {{ formatMeasurement(environmentTemperature, 1) }} °C /
+      Environment {{ formatMeasurement(environmentTemperature, 0) }} °C /
       {{ formatMeasurement(environmentHumidity, 0) }} %
     </span>
     <span v-if="reading?.sensor_fault" class="text-xs text-amber-700 dark:text-amber-400">

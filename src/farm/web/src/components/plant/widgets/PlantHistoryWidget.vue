@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useDateFormatter } from '@/composables/useDateFormatter';
 import type { PlantHistoryRow } from '@/composables/usePlantHistoryData';
+import { formatSoilMoisture } from '@/util/plantReadings';
 
 defineOptions({ name: 'PlantHistoryWidget' });
 
@@ -33,7 +34,7 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
           <tr v-for="record in records" :key="record.id ?? record.datetime">
             <td class="tabular-nums">{{ formatDate(record.datetime) }}</td>
             <td class="text-right tabular-nums">
-              {{ formatMeasurement(record.soil_moisture, 1) }}
+              {{ formatSoilMoisture(record.soil_moisture) }}
             </td>
             <td class="text-right tabular-nums">
               {{ formatMeasurement(record.soil_temperature, 1) }}

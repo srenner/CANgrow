@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useDateFormatter } from '@/composables/useDateFormatter';
 import type { StageSummary } from '@/composables/usePlantHistoryData';
+import { formatSoilMoisture } from '@/util/plantReadings';
 
 defineOptions({ name: 'ReadingsByStageWidget' });
 
@@ -40,8 +41,8 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
           <td class="text-right tabular-nums">{{ stage.count }}</td>
           <td class="text-right tabular-nums">
             <template v-if="stage.moistureAvg != null">
-              {{ formatMeasurement(stage.moistureAvg, 1) }} ·
-              {{ formatMeasurement(stage.moistureMin, 1) }}–{{ formatMeasurement(stage.moistureMax, 1) }}
+              {{ formatSoilMoisture(stage.moistureAvg) }} ·
+              {{ formatSoilMoisture(stage.moistureMin) }}–{{ formatSoilMoisture(stage.moistureMax) }}
             </template>
             <template v-else>—</template>
           </td>
