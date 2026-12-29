@@ -21,7 +21,7 @@ from node import Node
 from sensors import SoilSensor
 from valve import Valve
 
-IDENTITY_PREFIX = "cangrow-plnt-"
+IDENTITY_PREFIX = "cangrow-plant-"
 
 
 def main():

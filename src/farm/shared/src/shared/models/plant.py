@@ -27,6 +27,11 @@ class PlantCreate(SQLModel):
     auto_watering: bool
     sort_order: int
 
+class PlantPatch(SQLModel):
+    """Schema for PATCH requests"""
+
+    name: str | None = Field(default=None)
+
 class PlantPublic(SQLModel):
     """Schema for GET response"""
 

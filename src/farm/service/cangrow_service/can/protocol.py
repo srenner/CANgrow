@@ -16,7 +16,7 @@ NODE_TYPE_NAMES = {
 
 NODE_TYPE_PREFIXES = {
     NODE_TYPE_ENV: "cangrow-env-",
-    NODE_TYPE_PLANT: "cangrow-plnt-",
+    NODE_TYPE_PLANT: "cangrow-plant-",
 }
 
 PRIORITY_EMERGENCY = 0

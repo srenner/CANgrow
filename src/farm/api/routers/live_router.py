@@ -17,6 +17,7 @@ from shared.models.environment_history import (
 )
 from shared.models.plant_history import PlantLiveReading
 from shared.models.reading import PlantReadingMessage, ReadingMessage
+from shared.soil_moisture import moisture_percent
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,7 @@ plant_history_cache = LiveCache[PlantLiveReading](
     group_id_attr="plant_id",
     time_window_minutes=15,
 )
+latest_plant_snapshots: dict[int, PlantLiveReading] = {}
 
 ws_connections: dict[int, set[WebSocket]] = {}
 _environment_broadcast_locks: dict[int, asyncio.Lock] = {}
@@ -69,6 +71,15 @@ def get_live_environment_history():
 @router.get("/environment-snapshots", response_model=List[EnvironmentSnapshot], operation_id="getLiveEnvironmentSnapshots")
 def get_live_environment_snapshots():
     return [latest_environment_snapshots[key] for key in sorted(latest_environment_snapshots)]
+
+
+@router.get(
+    "/plant-snapshots",
+    response_model=List[PlantLiveReading],
+    operation_id="getLivePlantSnapshots",
+)
+def get_live_plant_snapshots():
+    return [latest_plant_snapshots[key] for key in sorted(latest_plant_snapshots)]
 
 @router.get("/environment-history/{environmentId}", response_model=List[EnvironmentHistoryPublic])
 def get_live_environment_history_by_group(environmentId: int):
@@ -131,6 +142,7 @@ async def ingest_plant(reading: PlantReadingMessage) -> None:
         PlantLiveReading(
             plant_id=reading.plant_id,
             soil_moisture=reading.soil_moisture,
+            soil_moisture_percent=moisture_percent(reading.soil_moisture),
             soil_temperature=reading.soil_temperature,
             sensor_fault=reading.sensor_fault,
             datetime=reading.at,
@@ -140,6 +152,7 @@ async def ingest_plant(reading: PlantReadingMessage) -> None:
 
 async def _ingest_plant_entry(reading: PlantLiveReading) -> None:
     plant_history_cache.add(reading)
+    latest_plant_snapshots[reading.plant_id] = reading
     payload = reading.model_dump()
     plant_id = reading.plant_id
     connections = plant_ws_connections.get(plant_id)
@@ -159,6 +172,7 @@ async def _ingest_plant_entry(reading: PlantLiveReading) -> None:
             if not connections:
                 plant_ws_connections.pop(plant_id, None)
                 _plant_broadcast_locks.pop(plant_id, None)
+    await dashboard_live.publish_plant_snapshots()
 
 
 @router.post("/plant-history", response_model=int, operation_id="createLivePlantHistory")

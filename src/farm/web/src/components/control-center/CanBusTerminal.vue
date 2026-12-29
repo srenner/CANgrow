@@ -28,9 +28,10 @@ function frameStripeClass(frame: CanBusFrame): string {
   return striped ? 'bg-white/[0.02]' : '';
 }
 
-const topics = ref<DashboardTopic[]>(['system-status']);
+const topics = ref<DashboardTopic[]>(['system-status', 'nodes']);
 const {
   systemStatus,
+  nodes,
   errors,
   canFrames: frames,
   canFramesRevision: revision,
@@ -51,7 +52,9 @@ watch(
   unavailableMessage,
   (message) => {
     topics.value =
-      message === null ? ['system-status', 'can-frames'] : ['system-status'];
+      message === null
+        ? ['system-status', 'can-frames', 'nodes']
+        : ['system-status'];
   },
   { immediate: true },
 );
@@ -99,6 +102,31 @@ function formatCanId(canId: number): string {
   return `0x${canId.toString(16).toUpperCase().padStart(8, '0')}`;
 }
 
+function parseCanId(canId: number): {
+  frameClass: number;
+  nodeField: number;
+  subtype: number;
+} {
+  const id = canId >>> 0;
+  return {
+    frameClass: (id >>> 22) & 0xf,
+    nodeField: (id >>> 6) & 0xffff,
+    subtype: id & 0x3f,
+  };
+}
+
+function senderLabel(frame: CanBusFrame): string {
+  if (frame.direction === 'tx') return 'Farm';
+  const { frameClass, nodeField, subtype } = parseCanId(frame.can_id);
+  if (frameClass === 0 && subtype === 1) {
+    const tokenHash = nodeField.toString(16).toUpperCase().padStart(4, '0');
+    return `New node (token ${tokenHash})`;
+  }
+  const node = (nodes.value ?? []).find((item) => item.node_id === nodeField);
+  if (node) return node.name || node.hardware_uid;
+  return `Unknown node ${nodeField}`;
+}
+
 function formatData(data: string): string {
   return (data.match(/.{1,2}/g) ?? []).join(' ');
 }
@@ -111,6 +139,7 @@ function formatFrame(frame: CanBusFrame): string {
   return [
     formatTimestamp(frame.timestamp),
     frame.direction.toUpperCase(),
+    senderLabel(frame),
     formatCanId(frame.can_id),
     `[${dataLength(frame)}]`,
     formatData(frame.data),
@@ -159,6 +188,12 @@ async function copyFrames(): Promise<void> {
               :class="frame.direction === 'rx' ? 'text-sky-400' : 'text-amber-400'"
             >
               {{ frame.direction.toUpperCase() }}
+            </span>
+            <span
+              class="w-40 shrink-0 truncate font-semibold text-amber-200"
+              :title="senderLabel(frame)"
+            >
+              {{ senderLabel(frame) }}
             </span>
             <span class="text-gray-200">{{ formatCanId(frame.can_id) }}</span>
             <span class="text-gray-500">[{{ dataLength(frame) }}]</span>

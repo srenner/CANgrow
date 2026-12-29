@@ -101,9 +101,10 @@
         {{ env.descr }}
       </p>
 
-      <div v-if="hasContents" class="mt-3 flex flex-wrap items-start gap-2">
-        <div
-          v-for="group in groupedCrops"
+      <slot name="contents">
+        <div v-if="hasContents" class="mt-3 flex flex-wrap items-start gap-2">
+          <div
+            v-for="group in groupedCrops"
           :key="`crop-${group.crop.id}`"
           class="rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 dark:border-gray-800 dark:bg-gray-800/60"
         >
@@ -141,7 +142,8 @@
             </RouterLink>
           </div>
         </div>
-      </div>
+        </div>
+      </slot>
 
       <div v-if="todayLightBands.length" class="mt-3">
         <LightScheduleBar

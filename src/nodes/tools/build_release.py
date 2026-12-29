@@ -50,7 +50,7 @@ NODE_SPECS = {
         ),
     },
     "plant": {
-        "name": "cangrow-plnt",
+        "name": "cangrow-plant",
         "node_type": "plant",
         "source_dir": "plant",
         "common_files": ("protocol.py", "identity.py", "can_link.py"),

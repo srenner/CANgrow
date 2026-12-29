@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import type {
   CropPublic,
   EnvironmentPublic,
@@ -26,15 +27,8 @@ import {
   MIN_BUCKET_MS,
 } from '@/util/downsample';
 import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
+import type { PlantLiveReading } from '@/util/plantReadings';
 import type { AlignedData } from 'uplot';
-
-interface PlantLiveReading {
-  plant_id: number;
-  soil_moisture: number | null;
-  soil_temperature: number | null;
-  sensor_fault: boolean;
-  datetime: number;
-}
 
 const API_BASE = 'http://localhost:8000';
 
@@ -48,10 +42,15 @@ const crop = ref<CropPublic | null>(null);
 const latestReading = ref<PlantLiveReading | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const editingName = ref(false);
+const nameInput = ref('');
+const savingName = ref(false);
+const renameError = ref<string | null>(null);
+const nameInputEl = ref<HTMLInputElement | null>(null);
 const { formatDate } = useDateFormatter();
 
 const liveReadings = useLiveCache<PlantLiveReading>(
-  (reading) => reading.soil_moisture ?? 0,
+  (reading) => reading.soil_moisture_percent ?? 0,
   (reading) => reading.datetime,
   15 * 60 * 1000,
 );
@@ -59,7 +58,7 @@ const liveReadings = useLiveCache<PlantLiveReading>(
 function toChartData(records: PlantLiveReading[]): AlignedData {
   return [
     records.map((record) => record.datetime),
-    records.map((record) => record.soil_moisture ?? null),
+    records.map((record) => record.soil_moisture_percent ?? null),
     records.map((record) => record.soil_temperature ?? null),
   ] as AlignedData;
 }
@@ -82,8 +81,8 @@ function downsamplePlantReadings(
 }
 
 const liveChartSeries: LiveChartSeries[] = [
-  { label: 'Soil moisture', unit: 'raw', axis: 'left' },
-  { label: 'Soil temperature', unit: '°C', colorVar: '--chart-line-2', axis: 'right' },
+  { label: 'Soil moisture', unit: '%', colorVar: '--chart-line-2', axis: 'left' },
+  { label: 'Soil temperature', unit: '°C', colorVar: '--chart-line', axis: 'right' },
 ];
 
 const {
@@ -133,6 +132,18 @@ onBeforeUnmount(() => {
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`);
+  if (!response.ok) {
+    throw new Error(`Request failed (${response.status})`);
+  }
+  return (await response.json()) as T;
+}
+
+async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   if (!response.ok) {
     throw new Error(`Request failed (${response.status})`);
   }
@@ -219,6 +230,42 @@ async function loadLiveReadings(): Promise<void> {
 function formatMeasurement(value: number | null | undefined, digits = 1): string {
   return value == null ? '—' : value.toFixed(digits);
 }
+
+function startRename(): void {
+  if (!plant.value) return;
+  nameInput.value = plant.value.name;
+  renameError.value = null;
+  editingName.value = true;
+  void nextTick(() => {
+    nameInputEl.value?.focus();
+    nameInputEl.value?.select();
+  });
+}
+
+function cancelRename(): void {
+  editingName.value = false;
+  renameError.value = null;
+}
+
+async function saveRename(): Promise<void> {
+  if (!plant.value || savingName.value) return;
+  const name = nameInput.value.trim();
+  if (!name) {
+    renameError.value = 'Plant name is required.';
+    return;
+  }
+  savingName.value = true;
+  renameError.value = null;
+  try {
+    const data = await patchJson<PlantPublic>(`/plant/${plant.value.id}`, { name });
+    plant.value = data ?? { ...plant.value, name };
+    editingName.value = false;
+  } catch (err) {
+    renameError.value = apiErrorMessage(err, 'Unable to rename the plant.');
+  } finally {
+    savingName.value = false;
+  }
+}
 </script>
 
 <template>
@@ -230,9 +277,55 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
           :status="node.status"
           :last-seen-at="node.last_seen_at"
         />
-        <span class="text-xl font-semibold text-gray-900 dark:text-gray-100">
-          {{ plant?.name ?? 'Plant' }}
-        </span>
+        <form
+          v-if="editingName"
+          class="flex min-w-0 items-center gap-1"
+          @submit.prevent="saveRename"
+        >
+          <input
+            ref="nameInputEl"
+            v-model="nameInput"
+            type="text"
+            aria-label="Plant name"
+            :disabled="savingName"
+            class="min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1 text-base font-semibold text-gray-900 focus:border-emerald-500 focus:outline-none disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+            @keydown.esc.prevent="cancelRename"
+          />
+          <button
+            type="submit"
+            class="btn btn-ghost btn-xs btn-square text-emerald-700 dark:text-emerald-400"
+            title="Save name"
+            aria-label="Save name"
+            :disabled="savingName"
+          >
+            <CheckIcon class="size-4" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-square text-gray-600 dark:text-gray-300"
+            title="Cancel rename"
+            aria-label="Cancel rename"
+            :disabled="savingName"
+            @click="cancelRename"
+          >
+            <XMarkIcon class="size-4" />
+          </button>
+        </form>
+        <template v-else>
+          <span class="text-xl font-semibold text-gray-900 dark:text-gray-100">
+            {{ plant?.name ?? 'Plant' }}
+          </span>
+          <button
+            v-if="plant"
+            type="button"
+            class="btn btn-ghost btn-xs btn-square text-gray-500 dark:text-gray-400"
+            title="Rename plant"
+            aria-label="Rename plant"
+            @click="startRename"
+          >
+            <PencilIcon class="size-4" />
+          </button>
+        </template>
         <span v-if="plant?.species" class="text-sm text-gray-500 dark:text-gray-400">
           {{ plant.species }}
         </span>
@@ -259,6 +352,7 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
       </div>
     </div>
 
+    <p v-if="renameError" class="text-sm text-red-700 dark:text-red-300">{{ renameError }}</p>
     <div v-if="loading">Loading...</div>
     <div v-else-if="error">{{ error }}</div>
     <div v-else class="space-y-4">
@@ -271,9 +365,9 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
               Soil moisture
             </span>
             <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-              {{ formatMeasurement(latestReading?.soil_moisture, 0) }}
+              {{ formatMeasurement(latestReading?.soil_moisture_percent, 0) }}
             </span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">raw</span>
+            <span class="text-xs text-gray-700 dark:text-gray-300">%</span>
           </div>
           <div class="flex items-baseline gap-2">
             <span class="text-[11px] font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">

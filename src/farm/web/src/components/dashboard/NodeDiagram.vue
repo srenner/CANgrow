@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import type {
   EnvironmentPublic,
@@ -104,6 +104,21 @@ const newPlantNodes = computed(() =>
 
 const dragging = ref<{ id: number; nodeType: string } | null>(null);
 const dropTarget = ref<string | null>(null);
+const nowMs = ref(Date.now());
+let nowTimer: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  nowTimer = setInterval(() => {
+    nowMs.value = Date.now();
+  }, 1000);
+});
+
+onBeforeUnmount(() => {
+  if (nowTimer !== null) {
+    clearInterval(nowTimer);
+    nowTimer = null;
+  }
+});
 
 const SERVICE_STATUS_CLASS: Record<ServiceStatusTone, string> = {
   online: 'fill-emerald-700 dark:fill-emerald-400',
@@ -200,11 +215,11 @@ function onBusDrop(event: DragEvent): void {
 }
 
 function statusIconClass(node: NodePublic): string {
-  return STATUS_ICON_CLASS[nodeConnectivity(node.last_seen_at)];
+  return STATUS_ICON_CLASS[nodeConnectivity(node.last_seen_at, nowMs.value)];
 }
 
 function statusLabel(node: NodePublic): string {
-  return STATUS_LABEL[nodeConnectivity(node.last_seen_at)];
+  return STATUS_LABEL[nodeConnectivity(node.last_seen_at, nowMs.value)];
 }
 
 function isEnvironmentCard(item: DiagramItem): boolean {

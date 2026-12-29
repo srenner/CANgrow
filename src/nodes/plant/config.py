@@ -5,7 +5,7 @@ pin as None disables that input/output; leaving VALVE_ACTIVE_LOW as None
 disables the valve, so firmware can be flashed before the wiring is decided.
 """
 
-NODE_TYPE = "plnt"
+NODE_TYPE = "plant"
 NODE_TYPE_CODE = 0x02
 NODE_ID = 0  # bench override; 0 = ask the farm for an assignment
 PROTOCOL_VERSION = 1

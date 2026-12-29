@@ -33,7 +33,7 @@ from .models.environment_target import (
     ScheduleTargets,
 )
 from .models.node import Node, NodeCreate, NodePatch, NodePublic, NodeStatus, NodeType
-from .models.plant import Plant, PlantCreate, PlantPublic
+from .models.plant import Plant, PlantCreate, PlantPatch, PlantPublic
 from .models.plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic, PlantLiveReading
 from .models.plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
 from .models.reading import PlantReadingMessage, ReadingMessage
@@ -41,3 +41,4 @@ from .models.system_defaults import SystemDefaultsPublic
 from .models.system_time import SystemTimePublic
 from .config import Settings
 from .live_cache import LiveCache
+from .soil_moisture import SOIL_MOISTURE_TABLE, moisture_percent

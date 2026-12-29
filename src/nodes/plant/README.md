@@ -28,7 +28,7 @@ installer:
 
 ```bash
 python3 src/nodes/tools/build_release.py --node plant
-# output: dist/cangrow-plnt-v1.zip
+# output: dist/cangrow-plant-v1.zip
 ```
 
 The first build downloads the pinned Adafruit CircuitPython bundle into
@@ -60,7 +60,7 @@ Shared modules take node-specific values as arguments and never import
 Discovery, ASSIGN/ACK, heartbeat, and conflict resolution are identical to the
 environment node. Plant-specific parts:
 
-- Node type code `0x02`, token name `cangrow-plnt-<8 charset>`.
+- Node type code `0x02`, token name `cangrow-plant-<8 charset>`.
 - Commands:
   - `0x20 VALVE_ON` (`arg` = max seconds; `0` means `VALVE_DEFAULT_ON_S`)
   - `0x21 VALVE_OFF`
