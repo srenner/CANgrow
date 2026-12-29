@@ -28,13 +28,13 @@ class TelemetryRouter:
         self._unlinked_plant_logged: set[int] = set()
         self._sensor_fault_by_node: dict[int, bool] = {}
 
-    def route_telemetry(self, node_id: int, data: bytes) -> None:
+    def route_telemetry(self, node_id: int, data: bytes) -> int | None:
         node = self._registry.record_telemetry_node(node_id)
         if node is None:
             if node_id not in self._unknown_telemetry_logged:
                 self._unknown_telemetry_logged.add(node_id)
                 logger.info("Ignoring telemetry from unknown CAN node %d", node_id)
-            return
+            return None
 
         if node.node_type == "environment":
             decoded = protocol.decode_telemetry(data)
@@ -44,6 +44,7 @@ class TelemetryRouter:
             decoded = protocol.decode_plant_telemetry(data)
             if decoded is not None:
                 self._route_plant(node, decoded)
+        return node.id
 
     def route_environment_telemetry(
         self,

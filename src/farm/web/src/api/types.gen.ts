@@ -83,6 +83,72 @@ export type CanFrameMessage = {
      * Label
      */
     label: string;
+    /**
+     * Node Record Id
+     */
+    node_record_id?: number | null;
+};
+
+/**
+ * CanNodeStats
+ */
+export type CanNodeStats = {
+    /**
+     * Node Record Id
+     */
+    node_record_id: number;
+    /**
+     * Rx Frames
+     */
+    rx_frames: number;
+    /**
+     * Tx Frames
+     */
+    tx_frames: number;
+    /**
+     * Frames Per Second
+     */
+    frames_per_second: number;
+    /**
+     * Last Frame At
+     */
+    last_frame_at?: number | null;
+    /**
+     * Last Frame Age Ms
+     */
+    last_frame_age_ms?: number | null;
+    /**
+     * Stale
+     */
+    stale?: boolean;
+};
+
+/**
+ * CanNodeStatsReport
+ *
+ * Per-node CAN counters reported by the service for one node.
+ */
+export type CanNodeStatsReport = {
+    /**
+     * Node Record Id
+     */
+    node_record_id: number;
+    /**
+     * Rx Frames
+     */
+    rx_frames: number;
+    /**
+     * Tx Frames
+     */
+    tx_frames: number;
+    /**
+     * Frames Per Second
+     */
+    frames_per_second: number;
+    /**
+     * Last Frame At
+     */
+    last_frame_at?: number | null;
 };
 
 /**
@@ -942,6 +1008,18 @@ export type NodePublic = {
      * Last Seen At
      */
     last_seen_at: number | null;
+    /**
+     * Firmware Version
+     */
+    firmware_version: number | null;
+    /**
+     * Protocol Version
+     */
+    protocol_version: number | null;
+    /**
+     * Firmware Reported At
+     */
+    firmware_reported_at: number | null;
 };
 
 /**
@@ -978,6 +1056,14 @@ export type PlantCreate = {
      * Sort Order
      */
     sort_order: number;
+    /**
+     * Soil Moisture Min
+     */
+    soil_moisture_min?: number | null;
+    /**
+     * Soil Moisture Max
+     */
+    soil_moisture_max?: number | null;
 };
 
 /**
@@ -998,6 +1084,10 @@ export type PlantHistoryPublic = {
      * Soil Moisture
      */
     soil_moisture: number | null;
+    /**
+     * Soil Moisture Percent
+     */
+    soil_moisture_percent?: number | null;
     /**
      * Soil Temperature
      */
@@ -1022,6 +1112,10 @@ export type PlantLiveReading = {
      * Soil Moisture
      */
     soil_moisture: number | null;
+    /**
+     * Soil Moisture Percent
+     */
+    soil_moisture_percent?: number | null;
     /**
      * Soil Temperature
      */
@@ -1058,6 +1152,26 @@ export type PlantMove = {
      * Previous Environment Id
      */
     previous_environment_id?: number | null;
+};
+
+/**
+ * PlantPatch
+ *
+ * Schema for PATCH requests
+ */
+export type PlantPatch = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Soil Moisture Min
+     */
+    soil_moisture_min?: number | null;
+    /**
+     * Soil Moisture Max
+     */
+    soil_moisture_max?: number | null;
 };
 
 /**
@@ -1110,6 +1224,14 @@ export type PlantPublic = {
      * Sort Order
      */
     sort_order: number;
+    /**
+     * Soil Moisture Min
+     */
+    soil_moisture_min?: number | null;
+    /**
+     * Soil Moisture Max
+     */
+    soil_moisture_max?: number | null;
 };
 
 /**
@@ -2397,6 +2519,36 @@ export type GetPlantResponses = {
 
 export type GetPlantResponse = GetPlantResponses[keyof GetPlantResponses];
 
+export type UpdatePlantData = {
+    body: PlantPatch;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/plant/{id}';
+};
+
+export type UpdatePlantErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdatePlantError = UpdatePlantErrors[keyof UpdatePlantErrors];
+
+export type UpdatePlantResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlantPublic;
+};
+
+export type UpdatePlantResponse = UpdatePlantResponses[keyof UpdatePlantResponses];
+
 export type ListPlantHistoryData = {
     body?: never;
     path: {
@@ -2496,6 +2648,24 @@ export type GetLiveEnvironmentSnapshotsResponses = {
 };
 
 export type GetLiveEnvironmentSnapshotsResponse = GetLiveEnvironmentSnapshotsResponses[keyof GetLiveEnvironmentSnapshotsResponses];
+
+export type GetLivePlantSnapshotsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/live/plant-snapshots';
+};
+
+export type GetLivePlantSnapshotsResponses = {
+    /**
+     * Response Getliveplantsnapshots
+     *
+     * Successful Response
+     */
+    200: Array<PlantLiveReading>;
+};
+
+export type GetLivePlantSnapshotsResponse = GetLivePlantSnapshotsResponses[keyof GetLivePlantSnapshotsResponses];
 
 export type GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData = {
     body?: never;
@@ -2617,6 +2787,54 @@ export type PostLiveCanFramesResponses = {
 };
 
 export type PostLiveCanFramesResponse = PostLiveCanFramesResponses[keyof PostLiveCanFramesResponses];
+
+export type GetLiveCanNodeStatsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/live/can-node-stats';
+};
+
+export type GetLiveCanNodeStatsResponses = {
+    /**
+     * Response Getlivecannodestats
+     *
+     * Successful Response
+     */
+    200: Array<CanNodeStats>;
+};
+
+export type GetLiveCanNodeStatsResponse = GetLiveCanNodeStatsResponses[keyof GetLiveCanNodeStatsResponses];
+
+export type PostLiveCanNodeStatsData = {
+    /**
+     * Reports
+     */
+    body: Array<CanNodeStatsReport>;
+    path?: never;
+    query?: never;
+    url: '/live/can-node-stats';
+};
+
+export type PostLiveCanNodeStatsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostLiveCanNodeStatsError = PostLiveCanNodeStatsErrors[keyof PostLiveCanNodeStatsErrors];
+
+export type PostLiveCanNodeStatsResponses = {
+    /**
+     * Response Postlivecannodestats
+     *
+     * Successful Response
+     */
+    200: number;
+};
+
+export type PostLiveCanNodeStatsResponse = PostLiveCanNodeStatsResponses[keyof PostLiveCanNodeStatsResponses];
 
 export type GetLiveCanBusSummaryData = {
     body?: never;

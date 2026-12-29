@@ -2,8 +2,8 @@
 
 The valve closes at boot before any other hardware starts and closes again when
 its deadline expires, so a lost farm link cannot leave water running. The
-command carries a requested max-on time in seconds; it is clamped to
-``VALVE_MAX_ON_S``.
+command carries a requested max-on time in seconds (one-byte bus field); the
+node converts it to ms and clamps it to ``VALVE_MAX_ON_MS``.
 
 When ``VALVE_ACTIVE_LOW`` or ``VALVE_RELAY_PIN`` is None the valve stays
 disabled, commands are ignored, and ``flags()`` reports it.
@@ -14,8 +14,8 @@ import digitalio
 import protocol
 from config import (
     VALVE_ACTIVE_LOW,
-    VALVE_DEFAULT_ON_S,
-    VALVE_MAX_ON_S,
+    VALVE_DEFAULT_ON_MS,
+    VALVE_MAX_ON_MS,
     VALVE_RELAY_PIN,
 )
 
@@ -42,13 +42,13 @@ class Valve:
         self._pin.value = (not on) if VALVE_ACTIVE_LOW else on
         return True
 
-    def set(self, on, now, max_seconds=None):
+    def set(self, on, now, max_ms=None):
         """Open or close the valve. Returns True when applied."""
         if not self.enabled:
             return False
         if on:
-            requested = max_seconds or VALVE_DEFAULT_ON_S
-            cap = min(requested, VALVE_MAX_ON_S)
+            requested = max_ms or VALVE_DEFAULT_ON_MS
+            cap = min(requested, VALVE_MAX_ON_MS)
             if not self._apply(True):
                 return False
             self.is_open = True

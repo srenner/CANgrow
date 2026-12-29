@@ -58,4 +58,8 @@ export const CAN_BUS_WIDGET: CanBusWidget = {
   kind: 'can-bus',
   title: 'CAN bus',
   defaultState: WIDGET_KINDS['can-bus'].defaultState,
+  primaryLink: {
+    to: '/nodes',
+    ariaLabel: 'View CAN nodes',
+  },
 };

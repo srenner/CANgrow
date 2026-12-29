@@ -19,6 +19,9 @@ import digitalio
 from adafruit_mcp2515 import MCP2515
 from adafruit_mcp2515.canio import BusState, Message, RemoteTransmissionRequest
 
+RESET_PULSE_MS = 10
+BUS_OFF_RESTART_MS = 1_000
+
 
 class CanLink:
     def __init__(self, bitrate=500_000, crystal_hz=16_000_000):
@@ -38,9 +41,9 @@ class CanLink:
         self._reset = digitalio.DigitalInOut(board.CAN_RESET)
         self._reset.switch_to_output(value=True)
         self._reset.value = False
-        time.sleep(0.01)
+        time.sleep(RESET_PULSE_MS / 1000)
         self._reset.value = True
-        time.sleep(0.01)
+        time.sleep(RESET_PULSE_MS / 1000)
 
         cs = digitalio.DigitalInOut(board.CAN_CS)
         cs.switch_to_output(value=True)
@@ -88,8 +91,8 @@ class CanLink:
             return
         if state != BusState.BUS_OFF:
             return
-        now = time.monotonic()
-        if now - self._last_restart < 1.0:
+        now = time.monotonic() * 1000
+        if now - self._last_restart < BUS_OFF_RESTART_MS:
             return
         self._last_restart = now
         self.bus_off_events += 1

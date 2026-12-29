@@ -6,9 +6,16 @@ from typing import List
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 import dashboard_live
+import live_node_cache
 from database import get_session  # noqa: F401  shared session dependency for future persistence
 from shared.live_cache import LiveCache
-from shared.models.can_frame import CanBusSummary, CanFrameMessage
+from shared.models.node import NodeLiveState
+from shared.models.can_frame import (
+    CanBusSummary,
+    CanFrameMessage,
+    CanNodeStats,
+    CanNodeStatsReport,
+)
 from shared.models.environment_history import (
     EnvironmentHistory,
     EnvironmentHistoryCreate,
@@ -46,6 +53,8 @@ CAN_RATE_SAMPLE_LIMIT = 5000
 can_frame_buffer: deque[CanFrameMessage] = deque(maxlen=CAN_FRAME_BUFFER_SIZE)
 can_frame_arrivals: deque[float] = deque(maxlen=CAN_RATE_SAMPLE_LIMIT)
 _last_can_frame_at: float | None = None
+CAN_NODE_STATS_STALE_SECONDS = 10.0
+can_node_stats: dict[int, tuple[CanNodeStatsReport, float]] = {}
 ws_can_connections: set[WebSocket] = set()
 _can_broadcast_lock = asyncio.Lock()
 
@@ -235,6 +244,13 @@ async def post_live_environment_history(*, environment_history: EnvironmentHisto
     return len(environment_history_cache.items)
 
 
+@router.post("/nodes", response_model=int, include_in_schema=False)
+async def post_live_nodes(*, states: List[NodeLiveState]) -> int:
+    count = live_node_cache.replace_many(states)
+    await dashboard_live.publish_topics({"nodes"})
+    return count
+
+
 @router.post("/can-frames", response_model=int, operation_id="postLiveCanFrames")
 async def post_live_can_frames(*, frames: List[CanFrameMessage]) -> int:
     global _last_can_frame_at
@@ -276,6 +292,52 @@ def get_can_bus_summary() -> CanBusSummary:
         last_frame=last_frame,
         last_frame_age_ms=last_frame_age_ms,
     )
+
+
+@router.post(
+    "/can-node-stats",
+    response_model=int,
+    operation_id="postLiveCanNodeStats",
+)
+async def post_live_can_node_stats(*, reports: List[CanNodeStatsReport]) -> int:
+    received_at = time.monotonic()
+    for report in reports:
+        can_node_stats[report.node_record_id] = (report, received_at)
+    return len(can_node_stats)
+
+
+def get_can_node_stats() -> list[CanNodeStats]:
+    now_monotonic = time.monotonic()
+    now_ms = int(time.time() * 1000)
+    result: list[CanNodeStats] = []
+    for node_record_id in sorted(can_node_stats):
+        report, received_at = can_node_stats[node_record_id]
+        stale = now_monotonic - received_at > CAN_NODE_STATS_STALE_SECONDS
+        last_frame_age_ms = (
+            max(0, now_ms - report.last_frame_at)
+            if report.last_frame_at is not None
+            else None
+        )
+        result.append(
+            CanNodeStats(
+                **report.model_dump(
+                    exclude={"frames_per_second"},
+                ),
+                frames_per_second=0.0 if stale else report.frames_per_second,
+                last_frame_age_ms=last_frame_age_ms,
+                stale=stale,
+            )
+        )
+    return result
+
+
+@router.get(
+    "/can-node-stats",
+    response_model=List[CanNodeStats],
+    operation_id="getLiveCanNodeStats",
+)
+def get_live_can_node_stats() -> list[CanNodeStats]:
+    return get_can_node_stats()
 
 
 @router.get(

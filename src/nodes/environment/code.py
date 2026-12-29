@@ -14,7 +14,7 @@ import board
 import digitalio
 
 from can_link import CanLink
-from config import CAN_BITRATE, CAN_CRYSTAL_HZ, LOOP_SLEEP_S, NODE_TYPE_CODE
+from config import CAN_BITRATE, CAN_CRYSTAL_HZ, LOOP_SLEEP_MS, NODE_TYPE_CODE
 from identity import load_identity
 from node import Node
 from relays import RelayBank
@@ -50,12 +50,12 @@ def main():
     print("node id:", node.node_id, "provisioned:", node.provisioned)
 
     while True:
-        now = time.monotonic()
+        now = int(time.monotonic() * 1000)
         try:
             node.update(now)
         except Exception as error:  # keep the loop alive; report and continue
             print("loop error:", error)
-        time.sleep(LOOP_SLEEP_S)
+        time.sleep(LOOP_SLEEP_MS / 1000)
 
 
 main()

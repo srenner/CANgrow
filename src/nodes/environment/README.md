@@ -80,23 +80,28 @@ bits 5..0    subtype    (6)
 
 | Class | Subtype | Direction | Payload |
 |---|---|---|---|
-| `0x0` | `0x01` HELLO | node to farm | token(5), node_type(1), fw(1), protocol(1) |
+| `0x0` | `0x01` HELLO | node to farm | token(5), node_type(1), reserved(1), protocol(1) |
 | `0x0` | `0x02` ASSIGN | farm to node | token(5), status(1), assigned_node_id(uint16) |
 | `0x0` | `0x03` ASSIGN_ACK | node to farm | token(5), assigned_node_id(uint16), status(1) |
-| `0x0` | `0x04` HEARTBEAT | node to farm | token(5), assigned_node_id(uint16), status(1) |
+| `0x0` | `0x04` HEARTBEAT | node to farm | token(5), reserved(3) |
 | `0x1` | command | farm to node | arg(1), seq(1), reserved(6 bytes) |
 | `0x2` | `0x01` TELEMETRY | node to farm | temp int16 (0.01 degC), hum uint16 (0.01 %), gas uint16 (kOhm), flags(1), seq(1) |
+| `0x3` | `0x01` VERSION | node to farm | fw_version(uint16), protocol_version(1), reserved(1), build_id(uint32) |
 
 HELLO and ASSIGN use the 16-bit FNV-1a token hash in the node field, folded to
-16 bits by XOR-ing the halves and mapped to 1 if zero. ASSIGN_ACK and HEARTBEAT
-use the assigned node ID.
+16 bits by XOR-ing the halves and mapped to 1 if zero. ASSIGN_ACK, HEARTBEAT,
+VERSION, commands, and telemetry use the assigned node ID. VERSION frames are
+sent with each heartbeat so provisioned nodes keep the farm's firmware report
+current; heartbeat itself is liveness only.
 
 Status values: `0x00` ok, `0x01` unknown node, `0x02` conflict, `0x03` rejected,
 `0x04` reassign, `0x05` revoke.
 
 Commands: `0x01` light on, `0x02` light off, `0x03` heat on (`arg` = max
 seconds), `0x04` heat off, `0x05` humidity on, `0x06` humidity off, `0x07` all
-off, `0x08` identify, `0x09` factory reset, `0x0A` factory reset and new token.
+off, `0x08` identify, `0x09` factory reset, `0x0A` factory reset and new token,
+`0x0B` set heartbeat interval (`interval_ms` uint32 in payload, minimum 100 ms;
+runtime only, default 5 s).
 
 Telemetry flags: bit 0 light on, bit 1 heat on, bit 2 humidity on, bit 3 sensor
 fault, bit 4 registered, bit 5 actuator capped, bit 6 relays disabled.
