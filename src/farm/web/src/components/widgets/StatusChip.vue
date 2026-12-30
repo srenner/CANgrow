@@ -47,7 +47,7 @@ const resolvedIcon = computed<Component | null>(() => {
 });
 
 const chipClasses = computed(() => [
-  'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-sm leading-5 font-mono font-medium',
+  'inline-flex cursor-default items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-sm leading-5 font-mono font-medium select-text',
   TONE_CLASSES[props.tone],
 ]);
 
