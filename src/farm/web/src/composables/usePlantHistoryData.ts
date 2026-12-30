@@ -17,7 +17,6 @@ import {
   Crop as CropService,
   Plant as PlantService,
 } from '@/api/sdk.gen';
-import { recordJsonBytes } from '@/composables/useDataRate';
 import type { PlantLiveReading } from '@/util/plantReadings';
 
 export const PLANT_HISTORY_POLL_INTERVAL_MS = 60_000;
@@ -143,7 +142,6 @@ async function loadHistory(entry: PlantHistoryEntry): Promise<void> {
     });
     if (result.error) throw result.error;
     if (entries.get(entry.key) !== entry) return;
-    recordJsonBytes(result.data ?? []);
     entry.records.value = (result.data ?? []).map(toHistoryRow);
     const latest = entry.records.value[entry.records.value.length - 1];
     if (latest) {
@@ -165,7 +163,6 @@ async function loadStages(entry: PlantHistoryEntry): Promise<void> {
     });
     if (result.error) throw result.error;
     if (entries.get(entry.key) !== entry) return;
-    recordJsonBytes(result.data ?? []);
     entry.stageHistory.value = result.data ?? [];
   } catch (err) {
     console.error(err);

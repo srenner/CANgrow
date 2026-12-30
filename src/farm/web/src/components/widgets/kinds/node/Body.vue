@@ -40,6 +40,7 @@ const emit = defineEmits<{
 const topics = computed<DashboardTopic[]>(() => {
   if (props.node == null) return []
   const list: DashboardTopic[] = [
+    'nodes',
     'can-node-stats',
     'system-status',
     'can-frames',
@@ -57,6 +58,7 @@ const topics = computed<DashboardTopic[]>(() => {
 
 const {
   environments: liveEnvironments,
+  nodes: liveNodes,
   plants,
   crops,
   canFrames,
@@ -65,7 +67,11 @@ const {
   systemStatus,
 } = useDashboardLive(topics)
 
-const node = computed(() => props.node as NodePublic)
+const node = computed(
+  () =>
+    (liveNodes.value?.find((item) => item.id === props.node?.id) ??
+      props.node) as NodePublic,
+)
 const environments = computed(
   () => props.environments ?? liveEnvironments.value ?? [],
 )

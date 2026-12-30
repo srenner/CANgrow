@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, 
 import type { EnvironmentHistoryPublic } from '@/api/types.gen';
 import { Live as LiveService } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
-import { recordJsonBytes, recordTextBytes } from '@/composables/useDataRate';
+import { recordTextBytes } from '@/composables/useDataRate';
 import { useLiveCache } from '@/composables/useLiveCache';
 import { API_WS_BASE } from '@/util/apiBase';
 
@@ -60,7 +60,6 @@ function openFeed(id: number): EnvironmentFeed {
       });
       if (feeds.get(id) !== feed) return;
       if (result.error) throw result.error;
-      recordJsonBytes(result.data ?? []);
       const records = result.data ?? [];
       records.forEach((record) => cache.add(record));
       const last = records[records.length - 1];

@@ -3,7 +3,7 @@ import type { PlantLiveReading as ApiPlantLiveReading } from '@/api/types.gen';
 import type { PlantLiveReading } from '@/util/plantReadings';
 import { Live as LiveService } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
-import { recordJsonBytes, recordTextBytes } from '@/composables/useDataRate';
+import { recordTextBytes } from '@/composables/useDataRate';
 import { useLiveCache } from '@/composables/useLiveCache';
 import { API_WS_BASE } from '@/util/apiBase';
 
@@ -72,7 +72,6 @@ function openFeed(plantId: number): PlantFeed {
       });
       if (feeds.get(plantId) !== feed) return;
       if (result.error) throw result.error;
-      recordJsonBytes(result.data ?? []);
       const records = (result.data ?? []).map(toPlantLiveReading);
       records.forEach((record) => cache.add(record));
       const last = records[records.length - 1];

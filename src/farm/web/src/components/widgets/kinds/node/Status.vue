@@ -16,18 +16,24 @@ const props = defineProps<{
 }>();
 
 const topics = computed<DashboardTopic[]>(() =>
-  props.node == null ? [] : ['can-node-stats', 'system-status'],
+  props.node == null ? [] : ['nodes', 'can-node-stats', 'system-status'],
 );
-const { canNodeStats, errors, systemStatus } = useDashboardLive(topics);
+const { nodes, canNodeStats, errors, systemStatus } = useDashboardLive(topics);
+
+const node = computed<NodePublic | null>(() => {
+  const current = props.node;
+  if (current == null) return null;
+  return nodes.value?.find((item) => item.id === current.id) ?? current;
+});
 
 const connectivity = computed(() =>
-  props.node
-    ? connectivityMeta(nodeConnectivity(props.node.last_seen_at))
+  node.value
+    ? connectivityMeta(nodeConnectivity(node.value.last_seen_at))
     : null,
 );
 
 const stats = computed(() =>
-  props.node != null ? (canNodeStats.value.get(props.node.id) ?? null) : null,
+  node.value != null ? (canNodeStats.value.get(node.value.id) ?? null) : null,
 );
 const statsError = computed(() => errors.value['can-node-stats'] ?? null);
 const canUnavailable = computed(() =>
