@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
 import { ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
 import type { EnvironmentPublic, PlantPublic } from '@/api/types.gen';
 import type { LiveChartAxisRanges, LiveChartSeries } from '@/components/LiveChart.vue';
@@ -157,15 +156,6 @@ const environmentHumidityAriaLabel = computed(() => {
 
 <template>
   <div class="pt-4">
-    <p v-if="environment" class="mb-2 text-sm text-gray-600 dark:text-gray-400">
-      Environment:
-      <RouterLink
-        :to="`/environment/${environment.id}`"
-        class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-      >
-        {{ environment.name }}
-      </RouterLink>
-    </p>
     <LightScheduleDays
       v-if="environment"
       class="mb-3"

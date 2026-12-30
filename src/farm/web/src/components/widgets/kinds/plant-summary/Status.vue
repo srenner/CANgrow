@@ -5,6 +5,8 @@ import {
   useDashboardLive,
   type DashboardTopic,
 } from '@/composables/useDashboardLive';
+import StatusChip from '@/components/widgets/StatusChip.vue';
+import WidgetStatusBar from '@/components/widgets/WidgetStatusBar.vue';
 import { formatSoilMoisture } from '@/util/plantReadings';
 
 defineOptions({ name: 'PlantSummaryStatus' });
@@ -41,22 +43,36 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-    <span v-if="environment" class="text-gray-600 dark:text-gray-400">
+  <WidgetStatusBar>
+    <StatusChip v-if="environment" :to="`/environment/${environment.id}`">
       {{ environment.name }}
-    </span>
-    <span class="text-gray-600 dark:text-gray-400">
-      Moisture {{ formatSoilMoisture(reading?.soil_moisture) }}
-    </span>
-    <span class="text-gray-600 dark:text-gray-400">
+    </StatusChip>
+    <StatusChip>
+      <template #icons>
+        <span class="mr-0.5" aria-hidden="true">🌡️</span>
+      </template>
+      Air {{ formatMeasurement(environmentTemperature, 0) }} °C
+    </StatusChip>
+    <StatusChip>
+      <template #icons>
+        <span class="mr-0.5" aria-hidden="true">🌡️</span>
+      </template>
       Soil {{ formatMeasurement(reading?.soil_temperature, 0) }} °C
-    </span>
-    <span class="text-gray-600 dark:text-gray-400">
-      Air {{ formatMeasurement(environmentTemperature, 0) }} °C /
-      {{ formatMeasurement(environmentHumidity, 0) }} %
-    </span>
-    <span v-if="reading?.sensor_fault" class="text-xs text-amber-700 dark:text-amber-400">
+    </StatusChip>
+    <StatusChip>
+      <template #icons>
+        <span class="mr-0.5" aria-hidden="true">💧</span>
+      </template>
+      Humidity {{ formatMeasurement(environmentHumidity, 0) }} %
+    </StatusChip>
+    <StatusChip>
+      <template #icons>
+        <span class="mr-0.5" aria-hidden="true">💧</span>
+      </template>
+      Moisture {{ formatSoilMoisture(reading?.soil_moisture) }}
+    </StatusChip>
+    <StatusChip v-if="reading?.sensor_fault" tone="warning">
       Sensor fault
-    </span>
-  </div>
+    </StatusChip>
+  </WidgetStatusBar>
 </template>
