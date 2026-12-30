@@ -16,13 +16,6 @@ export function environmentPageWidgets(
       environment,
     },
     {
-      id: LIVE_SENSORS_WIDGET_ID,
-      kind: 'environment-live-sensors',
-      title: 'Live Sensors',
-      defaultState: 'full',
-      environmentId: environment.id,
-    },
-    {
       id: 'node',
       kind: 'node',
       title: 'Node',

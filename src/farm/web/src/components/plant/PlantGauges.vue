@@ -84,7 +84,7 @@ const temperatureAriaLabel = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center justify-center gap-3">
+  <div class="flex flex-nowrap items-center justify-center gap-2 sm:gap-3">
     <CircleGauge
       v-if="sensor !== 'moisture'"
       label="Soil temp"
