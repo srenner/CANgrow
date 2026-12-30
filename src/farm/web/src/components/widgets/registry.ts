@@ -3,6 +3,8 @@ import EnvironmentBody from '@/components/widgets/kinds/environment/Body.vue';
 import EnvironmentStatus from '@/components/widgets/kinds/environment/Status.vue';
 import EnvironmentLiveSensorsBody from '@/components/widgets/kinds/environment-live-sensors/Body.vue';
 import EnvironmentLiveSensorsStatus from '@/components/widgets/kinds/environment-live-sensors/Status.vue';
+import EnvironmentHistoryBody from '@/components/widgets/kinds/environment-history/Body.vue';
+import EnvironmentHistoryStatus from '@/components/widgets/kinds/environment-history/Status.vue';
 import CanBusBody from '@/components/widgets/kinds/can-bus/Body.vue';
 import CanBusStatus from '@/components/widgets/kinds/can-bus/Status.vue';
 import NodeBody from '@/components/widgets/kinds/node/Body.vue';
@@ -25,6 +27,10 @@ export const WIDGET_DEFINITIONS: Record<WidgetKind, WidgetDefinition> = {
   'environment-live-sensors': {
     status: EnvironmentLiveSensorsStatus,
     body: EnvironmentLiveSensorsBody,
+  },
+  'environment-history': {
+    status: EnvironmentHistoryStatus,
+    body: EnvironmentHistoryBody,
   },
   'can-bus': { status: CanBusStatus, body: CanBusBody },
   node: { status: NodeStatus, body: NodeBody },

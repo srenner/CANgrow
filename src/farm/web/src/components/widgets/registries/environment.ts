@@ -16,6 +16,13 @@ export function environmentPageWidgets(
       environment,
     },
     {
+      id: 'environment-history',
+      kind: 'environment-history',
+      title: 'Environment History',
+      defaultState: 'full',
+      environmentId: environment.id,
+    },
+    {
       id: 'node',
       kind: 'node',
       title: 'Node',

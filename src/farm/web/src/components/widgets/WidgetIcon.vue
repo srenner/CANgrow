@@ -15,7 +15,7 @@ defineProps<{
 <template>
   <DashboardWidgetIcon v-if="kind === 'can-bus'" :kind="kind" />
   <EnvironmentWidgetIcon
-    v-else-if="kind === 'environment' || kind === 'environment-live-sensors'"
+    v-else-if="kind === 'environment' || kind === 'environment-live-sensors' || kind === 'environment-history'"
     :kind="kind"
   />
   <NodesWidgetIcon

@@ -50,6 +50,7 @@ function statusPropsFor(widget: WidgetInstance): Record<string, unknown> {
     case 'environment':
       return { environment: widget.environment };
     case 'environment-live-sensors':
+    case 'environment-history':
       return { environmentId: widget.environmentId };
     case 'can-bus':
     case 'firmware':
@@ -68,6 +69,7 @@ function bodyPropsFor(widget: WidgetInstance): Record<string, unknown> {
     case 'environment':
       return { environment: widget.environment };
     case 'environment-live-sensors':
+    case 'environment-history':
       return { environmentId: widget.environmentId };
     case 'can-bus':
     case 'firmware':

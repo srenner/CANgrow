@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ClockIcon,
   CpuChipIcon,
   HomeModernIcon,
   SignalIcon,
@@ -20,6 +21,7 @@ defineProps<{
   >
     <HomeModernIcon v-if="kind === 'environment'" class="size-4" />
     <SignalIcon v-else-if="kind === 'environment-live-sensors'" class="size-4" />
+    <ClockIcon v-else-if="kind === 'environment-history'" class="size-4" />
     <CpuChipIcon v-else class="size-4" />
   </span>
 </template>

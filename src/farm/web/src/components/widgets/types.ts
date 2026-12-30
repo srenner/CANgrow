@@ -56,6 +56,11 @@ export interface PlantSummaryWidget extends BoardWidget {
   node: NodePublic | null;
 }
 
+export interface EnvironmentHistoryWidget extends BoardWidget {
+  kind: 'environment-history';
+  environmentId: number;
+}
+
 export interface PlantHistoryWidget extends BoardWidget {
   kind: 'plant-history';
   plantId: number;
@@ -65,6 +70,7 @@ export interface PlantHistoryWidget extends BoardWidget {
 export type WidgetInstance =
   | EnvironmentWidget
   | EnvironmentLiveSensorsWidget
+  | EnvironmentHistoryWidget
   | CanBusWidget
   | NodeWidget
   | FirmwareWidget
