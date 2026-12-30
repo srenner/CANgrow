@@ -3,7 +3,6 @@ import { RouterLink } from 'vue-router';
 import {
   ArrowPathIcon,
   ArrowTopRightOnSquareIcon,
-  Bars3Icon,
   ChevronDownIcon,
   ChevronUpIcon,
   XMarkIcon,
@@ -101,14 +100,10 @@ function onHandleDragStart(event: DragEvent): void {
       <span
         draggable="true"
         title="Drag to reorder"
-        class="inline-flex cursor-grab touch-none items-center px-1 text-gray-400 select-none hover:text-gray-600 active:cursor-grabbing dark:text-gray-500 dark:hover:text-gray-300"
-        aria-hidden="true"
+        class="inline-flex min-w-0 cursor-grab touch-none items-center gap-2 self-center text-sm font-medium text-gray-500 select-none hover:text-gray-600 active:cursor-grabbing dark:text-gray-400 dark:hover:text-gray-300"
         @dragstart="onHandleDragStart"
         @dragend="emit('drag-end')"
       >
-        <Bars3Icon class="size-4" />
-      </span>
-      <span class="inline-flex min-w-0 items-center gap-2 self-center text-sm font-medium text-gray-500 dark:text-gray-400">
         <slot name="icon" />
         <span class="truncate">{{ title }}</span>
       </span>
@@ -146,16 +141,6 @@ function onHandleDragStart(event: DragEvent): void {
         ]"
       >
         <!-- Accessibility tradeoff: reorder is drag-handle only, with no keyboard alternative yet. -->
-        <span
-          draggable="true"
-          title="Drag to reorder"
-          class="inline-flex cursor-grab touch-none items-center px-1 text-gray-400 select-none hover:text-gray-600 active:cursor-grabbing dark:text-gray-500 dark:hover:text-gray-300"
-          aria-hidden="true"
-          @dragstart="onHandleDragStart"
-          @dragend="emit('drag-end')"
-        >
-          <Bars3Icon class="size-4" />
-        </span>
         <button
           type="button"
           class="flex min-w-0 flex-1 cursor-pointer items-center py-3 text-left"
@@ -163,7 +148,13 @@ function onHandleDragStart(event: DragEvent): void {
           :aria-label="state === 'full' ? `Minimize ${title}` : `Expand ${title}`"
           @click="state === 'full' ? emit('minimize') : emit('expand')"
         >
-          <h3 class="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <h3
+            draggable="true"
+            title="Drag to reorder"
+            class="inline-flex min-w-0 cursor-grab touch-none items-center gap-2 text-sm font-semibold text-gray-900 select-none active:cursor-grabbing dark:text-gray-100"
+            @dragstart="onHandleDragStart"
+            @dragend="emit('drag-end')"
+          >
             <slot name="icon" />
             <span class="truncate">{{ title }}</span>
           </h3>

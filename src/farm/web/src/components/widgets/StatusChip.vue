@@ -47,12 +47,12 @@ const resolvedIcon = computed<Component | null>(() => {
 });
 
 const chipClasses = computed(() => [
-  'inline-flex cursor-default items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-sm leading-5 font-mono font-medium select-text',
+  'inline-flex cursor-default items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-sm leading-5 font-mono font-medium select-text',
   TONE_CLASSES[props.tone],
 ]);
 
 const linkClasses = [
-  'inline-flex items-center gap-1 text-sm leading-5 font-mono font-medium whitespace-nowrap',
+  'inline-flex items-center gap-1.5 text-sm leading-5 font-mono font-medium whitespace-nowrap',
   'text-emerald-700 underline decoration-emerald-700/50 underline-offset-2',
   'hover:text-emerald-800 hover:decoration-emerald-800',
   'focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600',
@@ -81,7 +81,7 @@ const linkClasses = [
         aria-hidden="true"
       ></span>
     </slot>
-    <slot />
+    <span class="inline-flex translate-y-px items-center gap-1.5"><slot /></span>
   </RouterLink>
   <span
     v-else
@@ -102,6 +102,6 @@ const linkClasses = [
         aria-hidden="true"
       ></span>
     </slot>
-    <slot />
+    <span class="inline-flex translate-y-px items-center gap-1.5"><slot /></span>
   </span>
 </template>

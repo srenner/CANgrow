@@ -1,10 +1,12 @@
 import type { SystemStatusPublic } from '@/api/types.gen';
 
 export type ServiceStatusTone = 'online' | 'offline' | 'checking';
+export type ServiceTransport = 'mqtt' | 'http';
 
 export interface ServiceStatusBadge {
   label: string;
   tone: ServiceStatusTone;
+  transport: ServiceTransport | null;
 }
 
 export function getServiceStatusBadge(
@@ -12,23 +14,26 @@ export function getServiceStatusBadge(
   error?: string | null,
 ): ServiceStatusBadge {
   if (error) {
-    return { label: 'Offline', tone: 'offline' };
+    return { label: 'Farm offline', tone: 'offline', transport: null };
   }
   if (!status) {
-    return { label: 'Checking…', tone: 'checking' };
+    return { label: 'Farm checking…', tone: 'checking', transport: null };
   }
-  const mode = status.mode === 'mqtt' ? 'MQTT' : status.mode === 'http' ? 'HTTP' : '';
+  const transport: ServiceTransport | null =
+    status.mode === 'mqtt' ? 'mqtt' : status.mode === 'http' ? 'http' : null;
   if (status.online) {
     return {
-      label: mode ? `Online · ${mode}` : 'Online',
+      label: 'Farm online',
       tone: 'online',
+      transport,
     };
   }
   if (status.can_connected === false) {
-    return { label: 'Offline · CAN', tone: 'offline' };
+    return { label: 'Farm offline · CAN', tone: 'offline', transport };
   }
   return {
-    label: mode ? `Offline · ${mode}` : 'Offline',
+    label: 'Farm offline',
     tone: 'offline',
+    transport,
   };
 }

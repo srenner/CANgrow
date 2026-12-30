@@ -49,25 +49,25 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
     </StatusChip>
     <StatusChip>
       <template #icons>
-        <span class="mr-0.5" aria-hidden="true">🌡️</span>
+        <span aria-hidden="true">🌡️</span>
       </template>
       Air {{ formatMeasurement(environmentTemperature, 0) }} °C
     </StatusChip>
     <StatusChip>
       <template #icons>
-        <span class="mr-0.5" aria-hidden="true">🌡️</span>
+        <span aria-hidden="true">🌡️</span>
       </template>
       Soil {{ formatMeasurement(reading?.soil_temperature, 0) }} °C
     </StatusChip>
     <StatusChip>
       <template #icons>
-        <span class="mr-0.5" aria-hidden="true">💧</span>
+        <span aria-hidden="true">💧</span>
       </template>
       Humidity {{ formatMeasurement(environmentHumidity, 0) }} %
     </StatusChip>
     <StatusChip>
       <template #icons>
-        <span class="mr-0.5" aria-hidden="true">💧</span>
+        <span aria-hidden="true">💧</span>
       </template>
       Moisture {{ formatSoilMoisture(reading?.soil_moisture) }}
     </StatusChip>
