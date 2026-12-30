@@ -132,11 +132,6 @@ const emptyText = computed(() => {
       </div>
     </dl>
 
-    <p class="text-xs text-gray-500 dark:text-gray-400">
-      Online state comes from the farm service heartbeat. Frame rate uses the last five seconds;
-      buffered frames reset when the API restarts.
-    </p>
-
     <template v-if="!unavailableMessage">
       <div class="flex flex-wrap items-end justify-between gap-2 border-t border-gray-200 pt-3 dark:border-gray-800">
         <label class="flex min-w-48 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
