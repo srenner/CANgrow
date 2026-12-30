@@ -6,10 +6,13 @@ import type { PlantLiveReading } from '@/util/plantReadings';
 
 defineOptions({ name: 'PlantGauges' });
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   plant: PlantPublic;
   reading: PlantLiveReading | null;
-}>();
+  sensor?: 'both' | 'soil-temperature' | 'moisture';
+}>(), {
+  sensor: 'both',
+});
 
 const sensorFault = computed(() => props.reading?.sensor_fault === true);
 const moisturePercent = computed<number | null>(() => {
@@ -83,6 +86,7 @@ const temperatureAriaLabel = computed(() => {
 <template>
   <div class="flex flex-wrap items-center justify-center gap-3">
     <CircleGauge
+      v-if="sensor !== 'moisture'"
       label="Soil temp"
       :value="soilTemperatureDisplay"
       :description="temperatureAriaLabel"
@@ -90,6 +94,7 @@ const temperatureAriaLabel = computed(() => {
       :in-range="temperatureInRange"
     />
     <CircleGauge
+      v-if="sensor !== 'soil-temperature'"
       label="Moisture"
       :value="moistureRawDisplay"
       :description="moistureAriaLabel"

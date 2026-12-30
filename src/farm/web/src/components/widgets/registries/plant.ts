@@ -1,14 +1,10 @@
 import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen';
 import type { WidgetInstance } from '@/components/widgets/types';
 
-export const LIVE_SENSORS_WIDGET_ID = 'live-sensors';
-
 export interface PlantPageWidgetOptions {
   plant: PlantPublic;
   node: NodePublic | null;
   environment: EnvironmentPublic | null;
-  environmentId: number | null;
-  soilMoistureRange: [number, number] | null;
   plantLocation: string;
 }
 
@@ -16,8 +12,6 @@ export function plantPageWidgets({
   plant,
   node,
   environment,
-  environmentId,
-  soilMoistureRange,
   plantLocation,
 }: PlantPageWidgetOptions): WidgetInstance[] {
   return [
@@ -29,15 +23,6 @@ export function plantPageWidgets({
       plant,
       environment,
       node,
-    },
-    {
-      id: LIVE_SENSORS_WIDGET_ID,
-      kind: 'plant-live-sensors',
-      title: 'Live Sensors',
-      defaultState: 'full',
-      plantId: plant.id,
-      environmentId,
-      soilMoistureRange,
     },
     {
       id: 'plant-history',

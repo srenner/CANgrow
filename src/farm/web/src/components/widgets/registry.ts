@@ -11,8 +11,6 @@ import FirmwareBody from '@/components/widgets/kinds/firmware/Body.vue';
 import FirmwareStatus from '@/components/widgets/kinds/firmware/Status.vue';
 import PlantSummaryBody from '@/components/widgets/kinds/plant-summary/Body.vue';
 import PlantSummaryStatus from '@/components/widgets/kinds/plant-summary/Status.vue';
-import PlantLiveSensorsBody from '@/components/widgets/kinds/plant-live-sensors/Body.vue';
-import PlantLiveSensorsStatus from '@/components/widgets/kinds/plant-live-sensors/Status.vue';
 import PlantHistoryBody from '@/components/widgets/kinds/plant-history/Body.vue';
 import PlantHistoryStatus from '@/components/widgets/kinds/plant-history/Status.vue';
 import type { WidgetInstance, WidgetKind } from '@/components/widgets/types';
@@ -34,10 +32,6 @@ export const WIDGET_DEFINITIONS: Record<WidgetKind, WidgetDefinition> = {
   'plant-summary': {
     status: PlantSummaryStatus,
     body: PlantSummaryBody,
-  },
-  'plant-live-sensors': {
-    status: PlantLiveSensorsStatus,
-    body: PlantLiveSensorsBody,
   },
   'plant-history': {
     status: PlantHistoryStatus,

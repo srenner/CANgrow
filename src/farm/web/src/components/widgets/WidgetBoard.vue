@@ -58,8 +58,6 @@ function statusPropsFor(widget: WidgetInstance): Record<string, unknown> {
       return { node: widget.node };
     case 'plant-summary':
       return { plant: widget.plant, environment: widget.environment };
-    case 'plant-live-sensors':
-      return { plantId: widget.plantId, environmentId: widget.environmentId };
     case 'plant-history':
       return { plantId: widget.plantId, cropId: widget.cropId };
   }
@@ -87,12 +85,6 @@ function bodyPropsFor(widget: WidgetInstance): Record<string, unknown> {
       };
     case 'plant-summary':
       return { plant: widget.plant, environment: widget.environment };
-    case 'plant-live-sensors':
-      return {
-        plantId: widget.plantId,
-        environmentId: widget.environmentId,
-        soilMoistureRange: widget.soilMoistureRange,
-      };
     case 'plant-history':
       return { plantId: widget.plantId, cropId: widget.cropId };
   }

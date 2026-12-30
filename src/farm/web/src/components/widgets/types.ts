@@ -56,13 +56,6 @@ export interface PlantSummaryWidget extends BoardWidget {
   node: NodePublic | null;
 }
 
-export interface PlantLiveSensorsWidget extends BoardWidget {
-  kind: 'plant-live-sensors';
-  plantId: number;
-  environmentId: number | null;
-  soilMoistureRange?: [number, number] | null;
-}
-
 export interface PlantHistoryWidget extends BoardWidget {
   kind: 'plant-history';
   plantId: number;
@@ -76,7 +69,6 @@ export type WidgetInstance =
   | NodeWidget
   | FirmwareWidget
   | PlantSummaryWidget
-  | PlantLiveSensorsWidget
   | PlantHistoryWidget;
 
 export type WidgetKind = WidgetInstance['kind'];

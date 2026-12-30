@@ -3,7 +3,6 @@ import {
   ClockIcon,
   CpuChipIcon,
   InformationCircleIcon,
-  SignalIcon,
 } from '@heroicons/vue/24/outline';
 import type { WidgetKind } from '@/components/widgets/types';
 
@@ -20,7 +19,6 @@ defineProps<{
     aria-hidden="true"
   >
     <InformationCircleIcon v-if="kind === 'plant-summary'" class="size-4" />
-    <SignalIcon v-else-if="kind === 'plant-live-sensors'" class="size-4" />
     <ClockIcon v-else-if="kind === 'plant-history'" class="size-4" />
     <CpuChipIcon v-else class="size-4" />
   </span>

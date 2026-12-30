@@ -21,8 +21,6 @@ const {
   node,
   crop,
   environment,
-  environmentId,
-  configuredSoilMoistureRange,
   loading,
   error,
   reload,
@@ -45,8 +43,6 @@ const widgets = computed<WidgetInstance[]>(() => {
     plant: plant.value,
     node: node.value,
     environment: environment.value,
-    environmentId: environmentId.value,
-    soilMoistureRange: configuredSoilMoistureRange.value,
     plantLocation: plantLocation.value,
   });
 });

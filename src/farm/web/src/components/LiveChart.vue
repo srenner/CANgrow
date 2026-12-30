@@ -35,12 +35,15 @@
         xRange?: [number, number] | null;
         /** Maximum chart height in CSS pixels. */
         maxHeight?: number;
+        /** Shorter, simplified chart for compact summary views. */
+        compact?: boolean;
     }>(), {
         bands: () => [],
         valueBands: () => [],
         axisRanges: () => ({}),
         xRange: null,
         maxHeight: 320,
+        compact: false,
     });
 
     const DEFAULT_SERIES_COLORS = ['--chart-line', '--chart-line-2'];
@@ -93,7 +96,13 @@
     }
 
     function chartSize(width = chart.value?.clientWidth ?? 0) {
-        const safeWidth = Math.max(200, Math.floor(width || 320));
+        const safeWidth = Math.max(props.compact ? 160 : 200, Math.floor(width || 320));
+        if (props.compact) {
+            return {
+                width: safeWidth,
+                height: Math.round(Math.max(60, Math.min(props.maxHeight, 120))),
+            };
+        }
         return {
             width: safeWidth,
             height: Math.round(Math.max(200, Math.min(props.maxHeight, safeWidth * 0.5))),
@@ -101,9 +110,10 @@
     }
 
     function buildOptions(): uPlot.Options {
+        const compact = props.compact;
         const axisColor = cssVar('--chart-axis', '#475569');
         const gridColor = cssVar('--chart-grid', 'rgba(100, 116, 139, 0.18)');
-        const axisFont = '11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        const axisFont = `${compact ? 9 : 11}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
         const labelFont = `600 ${axisFont}`;
 
         function axisRange(axis: 'left' | 'right'): uPlot.Scale.Range {
@@ -137,18 +147,18 @@
             ticks: { stroke: axisColor, width: 1, size: 4 },
             border: { stroke: axisColor, width: 1 },
             labelFont,
-            labelSize: 16,
-            labelGap: 4,
+            labelSize: compact ? 0 : 16,
+            labelGap: compact ? 0 : 4,
         };
 
         const axes: uPlot.Axis[] = [
             {
                 ...axisBase,
-                grid: { stroke: gridColor, width: 1 },
-                label: 'Time',
-                size: 30,
-                gap: 4,
-                space: 80,
+                grid: { show: !compact, stroke: gridColor, width: 1 },
+                label: compact ? '' : 'Time',
+                size: compact ? 18 : 30,
+                gap: compact ? 2 : 4,
+                space: compact ? 120 : 80,
                 values: (u, splits) => {
                     const span = Math.abs((u.scales.x?.max ?? 0) - (u.scales.x?.min ?? 0));
                     return splits.map((v) => formatTime(v * 1000, span <= SECONDS_TICK_MAX_SPAN));
@@ -158,10 +168,10 @@
                 ...axisBase,
                 grid: { stroke: gridColor, width: 1 },
                 scale: 'y',
-                label: axisLabel('left'),
-                size: 44,
-                gap: 4,
-                space: 30,
+                label: compact ? '' : axisLabel('left'),
+                size: compact ? 28 : 44,
+                gap: compact ? 2 : 4,
+                space: compact ? 24 : 30,
                 values: (_u, splits) => splits.map((v) => v.toFixed(1)),
             },
         ];
@@ -172,10 +182,10 @@
                 grid: { show: false },
                 scale: 'y2',
                 side: 1,
-                label: axisLabel('right'),
-                size: 44,
-                gap: 4,
-                space: 30,
+                label: compact ? '' : axisLabel('right'),
+                size: compact ? 28 : 44,
+                gap: compact ? 2 : 4,
+                space: compact ? 24 : 30,
                 values: (_u, splits) => splits.map((v) => v.toFixed(1)),
             });
         }
@@ -187,7 +197,7 @@
 
         return {
             ...chartSize(),
-            padding: [CHART_TOP_PAD + topGutter.value, 8, 0, 4],
+            padding: [compact ? 4 : CHART_TOP_PAD + topGutter.value, compact ? 6 : 8, 0, compact ? 2 : 4],
             plugins: [regionsPlugin, valueBandsRenderer],
             legend: { show: true, live: true },
             cursor: {
@@ -208,7 +218,7 @@
                     label: seriesLabel(series),
                     stroke: seriesStroke(series, index),
                     scale: series.axis === 'right' ? 'y2' : 'y',
-                    width: 2,
+                    width: compact ? 1.5 : 2,
                     points: { show: false },
                     value: (_u: uPlot, v: number | null) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '—'),
                 })),
@@ -300,17 +310,25 @@
 </script>
 
 <template>
-    <div class="w-full rounded-lg border border-gray-200 bg-white p-2 shadow-sm dark:border-gray-800 dark:bg-black sm:p-3">
+    <div
+        :class="[
+            'w-full border border-gray-200 bg-white dark:border-gray-800 dark:bg-black',
+            compact ? 'rounded-md p-1.5' : 'rounded-lg p-2 shadow-sm sm:p-3',
+        ]"
+    >
         <div class="relative w-full">
             <div
                 ref="chart"
-                class="live-chart w-full"
+                :class="['live-chart w-full', { 'is-compact': compact }]"
                 role="img"
                 :aria-label="`Live ${series.map((item) => item.label).join(', ')} chart`"
             ></div>
             <div
                 v-if="isEmpty"
-                class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-gray-500 dark:text-gray-400"
+                :class="[
+                    'pointer-events-none absolute inset-0 flex items-center justify-center text-gray-500 dark:text-gray-400',
+                    compact ? 'text-[10px]' : 'text-xs',
+                ]"
             >
                 Waiting for live data…
             </div>
@@ -324,6 +342,11 @@
     color: var(--chart-text);
     font-size: 12px;
     text-align: left;
+}
+
+.live-chart.is-compact :deep(.u-legend) {
+    margin: 0 0 2px;
+    font-size: 10px;
 }
 
 .live-chart :deep(.u-legend .u-marker) {
