@@ -28,7 +28,7 @@ installer:
 
 ```bash
 python3 src/nodes/tools/build_release.py --node plant
-# output: dist/cangrow-plant-v1.zip
+# output: dist/cangrow-plant-v2.zip
 ```
 
 The first build downloads the pinned Adafruit CircuitPython bundle into
@@ -87,6 +87,10 @@ Telemetry goes out every second while provisioned, even when the soil sensor is
 missing; in that case moisture and temperature read 0 and bit1 is set. The
 environment node stays silent without a sensor, but a plant still needs to
 report valve state and flow.
+
+Soil temperature is smoothed: every reading moves the reported value 1/8 of the
+way toward the new value. The filter restarts from the first good reading after
+boot, reprovisioning, or a sensor fault.
 
 ## Safety
 

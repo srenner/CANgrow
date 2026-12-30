@@ -32,6 +32,7 @@ from config import (
     READ_INTERVAL_MS,
     REPORT_INTERVAL_MS,
     SENSOR_FAIL_LIMIT,
+    SOIL_TEMPERATURE_SMOOTHING,
 )
 
 IDENTIFY_MS = 2_000
@@ -54,6 +55,7 @@ class Node:
 
         self.soil_moisture = None
         self.soil_temperature = None
+        self._temperature_filter_ready = False
         self.sensor_fault = False
         self.sensor_fail_count = 0
         self.flow_stalled = False
@@ -184,6 +186,7 @@ class Node:
         self.node_id = assigned_id
         self.provisioned = True
         self.override = False
+        self._temperature_filter_ready = False
         self.next_read = 0.0
         self.next_report = 0.0
         self.next_heartbeat = now
@@ -393,6 +396,7 @@ class Node:
         if self.sensor is None:
             if not self.sensor_fault:
                 self.sensor_fault = True
+                self._temperature_filter_ready = False
                 self._close_valve()
             return
 
@@ -402,13 +406,20 @@ class Node:
             self.sensor_fail_count += 1
             if self.sensor_fail_count >= SENSOR_FAIL_LIMIT:
                 self.sensor_fault = True
+                self._temperature_filter_ready = False
                 self._close_valve()
             return
 
         self.sensor_fail_count = 0
         self.sensor_fault = False
         self.soil_moisture = moisture
-        self.soil_temperature = temperature
+        if self._temperature_filter_ready:
+            self.soil_temperature += (
+                temperature - self.soil_temperature
+            ) * SOIL_TEMPERATURE_SMOOTHING
+        else:
+            self.soil_temperature = temperature
+            self._temperature_filter_ready = True
 
     def _update_led(self, now):
         if self.led is None:
