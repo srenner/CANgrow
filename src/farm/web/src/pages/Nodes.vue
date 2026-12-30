@@ -7,21 +7,21 @@ import {
   Node as NodeService,
   Plant as PlantService,
 } from '@/api/sdk.gen'
-import CanBusStatus from '@/components/dashboard/widgets/CanBusStatus.vue'
-import CanBusTerminal from '@/components/dashboard/widgets/CanBusTerminal.vue'
-import FirmwareStatus from '@/components/nodes/widgets/FirmwareStatus.vue'
-import FirmwareWidget from '@/components/nodes/widgets/FirmwareWidget.vue'
+import CanBusStatus from '@/components/widgets/kinds/can-bus/Status.vue'
+import CanBusBody from '@/components/widgets/kinds/can-bus/Body.vue'
+import FirmwareStatus from '@/components/widgets/kinds/firmware/Status.vue'
+import FirmwareBody from '@/components/widgets/kinds/firmware/Body.vue'
 import NodeAddForm from '@/components/nodes/NodeAddForm.vue'
-import NodeStatus from '@/components/nodes/widgets/NodeStatus.vue'
-import NodeWidget from '@/components/nodes/widgets/NodeWidget.vue'
-import NodesWidgetIcon from '@/components/nodes/widgets/NodesWidgetIcon.vue'
+import NodeStatus from '@/components/widgets/kinds/node/Status.vue'
+import NodeBody from '@/components/widgets/kinds/node/Body.vue'
+import NodesWidgetIcon from '@/components/widgets/icons/NodesWidgetIcon.vue'
 import {
   CAN_BUS_WIDGET,
   FIRMWARE_WIDGET,
   NODES_LAYOUT_STORAGE_KEY,
   nodeWidget,
   type NodesBoardWidget,
-} from '@/components/nodes/widgets/registry'
+} from '@/components/widgets/registries/nodes'
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue'
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue'
 import type { CanBusFrame } from '@/composables/useCanBusStream'
@@ -261,7 +261,7 @@ onMounted(() => {
       </template>
 
       <template #default="{ widget }">
-        <NodeWidget
+        <NodeBody
           v-if="widget.kind === 'node'"
           :node="widget.node"
           :linked-plant="linkedPlant(widget.node)"
@@ -276,8 +276,8 @@ onMounted(() => {
           :can-unavailable="canUnavailable"
           @changed="onNodeChanged"
         />
-        <CanBusTerminal v-else-if="widget.kind === 'can-bus'" />
-        <FirmwareWidget v-else :nodes="nodes" />
+        <CanBusBody v-else-if="widget.kind === 'can-bus'" />
+        <FirmwareBody v-else :nodes="nodes" />
       </template>
     </WidgetBoard>
   </div>

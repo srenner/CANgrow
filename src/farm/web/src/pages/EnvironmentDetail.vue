@@ -3,14 +3,14 @@ import { computed, nextTick, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { Environment as EnvironmentService } from '@/api/sdk.gen';
-import EnvironmentFullView from '@/components/dashboard/widgets/EnvironmentFullView.vue';
-import EnvironmentStatus from '@/components/dashboard/widgets/EnvironmentStatus.vue';
-import EnvironmentLiveSensorsStatus from '@/components/environment/widgets/EnvironmentLiveSensorsStatus.vue';
-import EnvironmentLiveSensorsWidget from '@/components/environment/widgets/EnvironmentLiveSensorsWidget.vue';
-import EnvironmentWidgetIcon from '@/components/environment/widgets/EnvironmentWidgetIcon.vue';
-import { ENVIRONMENT_WIDGETS } from '@/components/environment/widgets/registry';
-import NodeStatus from '@/components/nodes/widgets/NodeStatus.vue';
-import NodeWidget from '@/components/nodes/widgets/NodeWidget.vue';
+import EnvironmentBody from '@/components/widgets/kinds/environment/Body.vue';
+import EnvironmentStatus from '@/components/widgets/kinds/environment/Status.vue';
+import EnvironmentLiveSensorsStatus from '@/components/widgets/kinds/environment-live-sensors/Status.vue';
+import EnvironmentLiveSensorsBody from '@/components/widgets/kinds/environment-live-sensors/Body.vue';
+import EnvironmentWidgetIcon from '@/components/widgets/icons/EnvironmentWidgetIcon.vue';
+import { ENVIRONMENT_WIDGETS } from '@/components/widgets/registries/environment';
+import NodeStatus from '@/components/widgets/kinds/node/Status.vue';
+import NodeBody from '@/components/widgets/kinds/node/Body.vue';
 import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
@@ -193,11 +193,11 @@ async function saveRename(): Promise<void> {
         </template>
 
         <template #default="{ widget }">
-          <EnvironmentFullView
+          <EnvironmentBody
             v-if="widget.kind === 'environment' && environment"
             :environment="environment"
           />
-          <EnvironmentLiveSensorsWidget
+          <EnvironmentLiveSensorsBody
             v-else-if="widget.kind === 'live-sensors'"
             :temperature-chart-data="charts.temperatureChartData.value"
             :temperature-series="charts.temperatureChartSeries"
@@ -209,7 +209,7 @@ async function saveRename(): Promise<void> {
             :x-range="charts.xRange.value"
           />
           <template v-else-if="widget.kind === 'node'">
-            <NodeWidget
+            <NodeBody
               v-if="node"
               :node="node"
               :linked-plant="null"

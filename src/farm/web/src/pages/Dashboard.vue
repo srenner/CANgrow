@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import CanBusTerminal from '@/components/dashboard/widgets/CanBusTerminal.vue';
-import EnvironmentFullView from '@/components/dashboard/widgets/EnvironmentFullView.vue';
-import CanBusStatus from '@/components/dashboard/widgets/CanBusStatus.vue';
-import EnvironmentStatus from '@/components/dashboard/widgets/EnvironmentStatus.vue';
-import WidgetIcon from '@/components/dashboard/widgets/WidgetIcon.vue';
+import CanBusBody from '@/components/widgets/kinds/can-bus/Body.vue';
+import EnvironmentBody from '@/components/widgets/kinds/environment/Body.vue';
+import CanBusStatus from '@/components/widgets/kinds/can-bus/Status.vue';
+import EnvironmentStatus from '@/components/widgets/kinds/environment/Status.vue';
+import DashboardWidgetIcon from '@/components/widgets/icons/DashboardWidgetIcon.vue';
 import {
   CAN_BUS_WIDGET,
   environmentWidget,
   type DashboardWidget,
-} from '@/components/dashboard/widgets/registry';
+} from '@/components/widgets/registries/dashboard';
 import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
@@ -69,7 +69,7 @@ const widgets = computed<DashboardWidget[]>(() => [
       :reconcile-ready="dataLoaded"
     >
       <template #icon="{ widget }">
-        <WidgetIcon :kind="widget.kind" />
+        <DashboardWidgetIcon :kind="widget.kind" />
       </template>
       <template #status="{ widget }">
         <EnvironmentStatus
@@ -80,11 +80,11 @@ const widgets = computed<DashboardWidget[]>(() => [
       </template>
 
       <template #default="{ widget }">
-        <EnvironmentFullView
+        <EnvironmentBody
           v-if="widget.kind === 'environment'"
           :environment="widget.environment"
         />
-        <CanBusTerminal v-else />
+        <CanBusBody v-else />
       </template>
     </WidgetBoard>
   </div>

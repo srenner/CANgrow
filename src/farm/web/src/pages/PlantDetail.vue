@@ -2,16 +2,16 @@
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
-import NodeStatus from '@/components/nodes/widgets/NodeStatus.vue';
-import NodeWidget from '@/components/nodes/widgets/NodeWidget.vue';
-import LiveSensorsStatus from '@/components/plant/widgets/LiveSensorsStatus.vue';
-import LiveSensorsWidget from '@/components/plant/widgets/LiveSensorsWidget.vue';
-import PlantHistoryStatus from '@/components/plant/widgets/PlantHistoryStatus.vue';
-import PlantHistoryWidget from '@/components/plant/widgets/PlantHistoryWidget.vue';
-import PlantSummaryStatus from '@/components/plant/widgets/PlantSummaryStatus.vue';
-import PlantSummaryWidget from '@/components/plant/widgets/PlantSummaryWidget.vue';
-import PlantWidgetIcon from '@/components/plant/widgets/PlantWidgetIcon.vue';
-import { PLANT_WIDGETS } from '@/components/plant/widgets/registry';
+import NodeStatus from '@/components/widgets/kinds/node/Status.vue';
+import NodeBody from '@/components/widgets/kinds/node/Body.vue';
+import PlantLiveSensorsStatus from '@/components/widgets/kinds/plant-live-sensors/Status.vue';
+import PlantLiveSensorsBody from '@/components/widgets/kinds/plant-live-sensors/Body.vue';
+import PlantHistoryStatus from '@/components/widgets/kinds/plant-history/Status.vue';
+import PlantHistoryBody from '@/components/widgets/kinds/plant-history/Body.vue';
+import PlantSummaryStatus from '@/components/widgets/kinds/plant-summary/Status.vue';
+import PlantSummaryBody from '@/components/widgets/kinds/plant-summary/Body.vue';
+import PlantWidgetIcon from '@/components/widgets/icons/PlantWidgetIcon.vue';
+import { PLANT_WIDGETS } from '@/components/widgets/registries/plant';
 import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
@@ -260,7 +260,7 @@ async function saveRename(): Promise<void> {
             :environment-temperature="charts.latestEnvironmentTemperature.value"
             :environment-humidity="charts.latestEnvironmentHumidity.value"
           />
-          <LiveSensorsStatus
+          <PlantLiveSensorsStatus
             v-else-if="widget.kind === 'live-sensors'"
             :latest-environment-temperature="charts.latestEnvironmentTemperature.value"
             :latest-soil-temperature="latestReading?.soil_temperature ?? null"
@@ -285,7 +285,7 @@ async function saveRename(): Promise<void> {
         </template>
 
         <template #default="{ widget }">
-          <PlantSummaryWidget
+          <PlantSummaryBody
             v-if="widget.kind === 'plant-summary'"
             :plant="plant"
             :reading="latestReading"
@@ -296,7 +296,7 @@ async function saveRename(): Promise<void> {
             :environment-temperature-range="environmentTemperatureRange"
             :environment-humidity-range="environmentHumidityRange"
           />
-          <LiveSensorsWidget
+          <PlantLiveSensorsBody
             v-else-if="widget.kind === 'live-sensors'"
             :temperature-chart-data="charts.temperatureChartData.value"
             :temperature-series="charts.temperatureChartSeries"
@@ -309,7 +309,7 @@ async function saveRename(): Promise<void> {
             :x-range="charts.xRange.value"
           />
           <template v-else-if="widget.kind === 'node'">
-            <NodeWidget
+            <NodeBody
               v-if="node"
               :node="node"
               :linked-plant="plant"
@@ -328,7 +328,7 @@ async function saveRename(): Promise<void> {
               No node linked to this plant.
             </p>
           </template>
-          <PlantHistoryWidget
+          <PlantHistoryBody
             v-else
             :records="history.recordsNewestFirst.value"
             :stages="history.stageSummaries.value"
