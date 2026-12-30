@@ -1,12 +1,22 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import { useDashboardLive } from '@/composables/useDashboardLive';
 import EnvironmentLiveValueStatusPart from '@/components/widgets/kinds/environment-live-sensors/parts/ValueStatus.vue';
 
 defineOptions({ name: 'EnvironmentLiveSensorsStatus' });
 
-defineProps<{
-  temperature: number | null;
-  humidity: number | null;
+const props = defineProps<{
+  environmentId: number;
 }>();
+
+const { snapshots } = useDashboardLive(['snapshots']);
+
+const temperature = computed(
+  () => snapshots.value.get(props.environmentId)?.temperature ?? null,
+);
+const humidity = computed(
+  () => snapshots.value.get(props.environmentId)?.humidity ?? null,
+);
 </script>
 
 <template>

@@ -1,34 +1,43 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { NodePublic } from '@/api/types.gen'
+import { computed } from 'vue';
+import StatusChip from '@/components/widgets/StatusChip.vue';
+import WidgetStatusBar from '@/components/widgets/WidgetStatusBar.vue';
+import { useDashboardLive } from '@/composables/useDashboardLive';
 
-defineOptions({ name: 'FirmwareStatus' })
+defineOptions({ name: 'FirmwareStatus' });
 
-const props = defineProps<{
-  nodes: NodePublic[]
-}>()
+const { nodes } = useDashboardLive(['nodes']);
+const nodeList = computed(() => nodes.value ?? []);
 
-const reported = computed(() => props.nodes.filter((node) => node.firmware_version != null).length)
-
-const unknown = computed(() => props.nodes.length - reported.value)
-
-const mixed = computed(() => {
-  const versions = new Map<string, Set<number>>()
-  for (const node of props.nodes) {
-    if (node.firmware_version == null) continue
-    const set = versions.get(node.node_type) ?? new Set<number>()
-    set.add(node.firmware_version)
-    versions.set(node.node_type, set)
+function versionRange(nodeType: 'environment' | 'plant') {
+  const versions = new Set<number>();
+  for (const node of nodeList.value) {
+    if (node.node_type !== nodeType || node.firmware_version == null) continue;
+    versions.add(node.firmware_version);
   }
-  return Array.from(versions.values()).some((set) => set.size > 1)
-})
+  if (versions.size === 0) return { min: null, max: null, mixed: false };
+  const sorted = Array.from(versions).sort((a, b) => a - b);
+  const min = sorted[0]!;
+  const max = sorted[sorted.length - 1]!;
+  return { min, max, mixed: min !== max };
+}
+
+const environmentRange = computed(() => versionRange('environment'));
+const plantRange = computed(() => versionRange('plant'));
+
+function rangeLabel(range: { min: number | null; max: number | null }): string {
+  if (range.min == null || range.max == null) return '—';
+  return range.min === range.max ? `v${range.min}` : `v${range.min}–v${range.max}`;
+}
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
-    <span class="tabular-nums"> {{ reported }} reported · {{ unknown }} unknown </span>
-    <span v-if="mixed" class="font-medium text-amber-700 dark:text-amber-400">
-      Mixed versions by node type
-    </span>
-  </div>
+  <WidgetStatusBar>
+    <StatusChip :tone="environmentRange.mixed ? 'warning' : 'neutral'">
+      Environment {{ rangeLabel(environmentRange) }}
+    </StatusChip>
+    <StatusChip :tone="plantRange.mixed ? 'warning' : 'neutral'">
+      Plant {{ rangeLabel(plantRange) }}
+    </StatusChip>
+  </WidgetStatusBar>
 </template>

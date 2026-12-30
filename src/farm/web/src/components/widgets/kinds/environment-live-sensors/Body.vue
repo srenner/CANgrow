@@ -1,24 +1,27 @@
 <script setup lang="ts">
-import type { AlignedData } from 'uplot';
-import type { LiveChartSeries } from '@/components/LiveChart.vue';
 import RateSlider from '@/components/ui/RateSlider.vue';
-import type { ValueBand } from '@/components/charts/valueBandsPlugin';
-import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
+import { useEnvironmentLiveCharts } from '@/composables/useEnvironmentLiveCharts';
 import { useFeedRate } from '@/composables/useFeedRate';
+import { useScheduleTargets } from '@/composables/useScheduleTargets';
 import EnvironmentLiveChart from '@/components/widgets/kinds/environment-live-sensors/parts/Chart.vue';
 
 defineOptions({ name: 'EnvironmentLiveSensorsBody' });
 
-defineProps<{
-  temperatureChartData: AlignedData;
-  temperatureSeries: LiveChartSeries[];
-  temperatureBands: TimeRegion[];
-  temperatureValueBands: ValueBand[];
-  humidityChartData: AlignedData;
-  humiditySeries: LiveChartSeries[];
-  humidityValueBands: ValueBand[];
-  xRange: [number, number] | null;
+const props = defineProps<{
+  environmentId: number;
 }>();
+
+const { activeTargets } = useScheduleTargets(() => props.environmentId);
+const {
+  temperatureChartData,
+  temperatureChartSeries,
+  relayBands: temperatureBands,
+  temperatureValueBands,
+  humidityChartData,
+  humidityChartSeries,
+  humidityValueBands,
+  xRange,
+} = useEnvironmentLiveCharts(() => props.environmentId, activeTargets);
 
 const {
   feedRate,
@@ -37,7 +40,7 @@ const {
       </h4>
       <EnvironmentLiveChart
         :chart-data="temperatureChartData"
-        :series="temperatureSeries"
+        :series="temperatureChartSeries"
         :bands="temperatureBands"
         :value-bands="temperatureValueBands"
         :x-range="xRange"
@@ -49,7 +52,7 @@ const {
       </h4>
       <EnvironmentLiveChart
         :chart-data="humidityChartData"
-        :series="humiditySeries"
+        :series="humidityChartSeries"
         :value-bands="humidityValueBands"
         :x-range="xRange"
       />

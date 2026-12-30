@@ -44,7 +44,9 @@ const dragging = ref(false);
 const nodeList = computed(() => nodes.value ?? []);
 const environmentList = computed(() => environments.value ?? []);
 const plantList = computed(() => plants.value ?? []);
-const serviceStatusError = computed(() => errors.value['system-status'] ?? null);
+const serviceStatusError = computed(
+  () => errors.value['system-status'] ?? null,
+);
 const environmentContents = computed(() =>
   buildEnvironmentContents(
     environmentList.value,

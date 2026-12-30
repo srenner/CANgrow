@@ -38,11 +38,11 @@ const gaugeStrokeClass = computed(() =>
 
 <template>
   <div
-    class="relative inline-flex size-20 items-center justify-center"
+    class="relative inline-flex size-16 items-center justify-center sm:size-20"
     role="img"
     :aria-label="description"
   >
-    <svg class="size-20 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+    <svg class="size-16 -rotate-90 sm:size-20" viewBox="0 0 36 36" aria-hidden="true">
       <circle
         cx="18"
         cy="18"
@@ -64,10 +64,10 @@ const gaugeStrokeClass = computed(() =>
       />
     </svg>
     <div class="absolute inset-0 flex flex-col items-center justify-center">
-      <span class="text-lg leading-none font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+      <span class="text-base leading-none font-semibold tabular-nums text-gray-900 dark:text-gray-100 sm:text-lg">
         {{ value }}
       </span>
-      <span class="mt-0.5 text-[9px] leading-none font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+      <span class="mt-0.5 text-[8px] leading-none font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400 sm:text-[9px]">
         {{ label }}
       </span>
     </div>

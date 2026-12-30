@@ -3,24 +3,14 @@ import { computed, nextTick, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { Environment as EnvironmentService } from '@/api/sdk.gen';
-import EnvironmentBody from '@/components/widgets/kinds/environment/Body.vue';
-import EnvironmentStatus from '@/components/widgets/kinds/environment/Status.vue';
-import EnvironmentLiveSensorsStatus from '@/components/widgets/kinds/environment-live-sensors/Status.vue';
-import EnvironmentLiveSensorsBody from '@/components/widgets/kinds/environment-live-sensors/Body.vue';
-import EnvironmentWidgetIcon from '@/components/widgets/icons/EnvironmentWidgetIcon.vue';
-import { ENVIRONMENT_WIDGETS } from '@/components/widgets/registries/environment';
-import NodeStatus from '@/components/widgets/kinds/node/Status.vue';
-import NodeBody from '@/components/widgets/kinds/node/Body.vue';
+import { environmentPageWidgets } from '@/components/widgets/registries/environment';
+import type { WidgetInstance } from '@/components/widgets/types';
 import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
-import { useDashboardLive, type DashboardTopic } from '@/composables/useDashboardLive';
-import { useEnvironmentLiveCharts } from '@/composables/useEnvironmentLiveCharts';
 import { useEnvironmentPage } from '@/composables/useEnvironmentPage';
-import { useEnvironmentSchedule } from '@/composables/useEnvironmentSchedule';
 import { apiErrorMessage } from '@/util/apiError';
-import { canBusUnavailableMessage } from '@/util/canBus';
 
 const route = useRoute();
 const id = computed(() => Number.parseInt(route.params.id as string, 10));
@@ -28,26 +18,9 @@ const scopeKey = computed(() => `cangrow.environment.v1:${id.value}`);
 
 const { environment, node, loading, error, reload } = useEnvironmentPage(id);
 
-const schedule = useEnvironmentSchedule(id);
-const charts = useEnvironmentLiveCharts(id, schedule.activeTargets);
-
-const liveTopics = computed<DashboardTopic[]>(() =>
-  node.value ? ['system-status', 'can-node-stats', 'can-frames'] : [],
+const widgets = computed<WidgetInstance[]>(() =>
+  environment.value ? environmentPageWidgets(environment.value, node.value) : [],
 );
-const {
-  canNodeStats,
-  canFrames,
-  systemStatus,
-  errors: liveErrors,
-} = useDashboardLive(liveTopics);
-const canUnavailable = computed(() =>
-  canBusUnavailableMessage(systemStatus.value, liveErrors.value['system-status'] ?? null),
-);
-const canStatsError = computed(() => liveErrors.value['can-node-stats'] ?? null);
-const nodeStats = computed(() =>
-  node.value ? (canNodeStats.value.get(node.value.id) ?? null) : null,
-);
-const nodeEnvironments = computed(() => (environment.value ? [environment.value] : []));
 
 const editingName = ref(false);
 const nameInput = ref('');
@@ -163,73 +136,11 @@ async function saveRename(): Promise<void> {
     <div v-else-if="error">{{ error }}</div>
     <template v-else>
       <WidgetBoard
-        :widgets="ENVIRONMENT_WIDGETS"
+        :widgets="widgets"
         :scope-key="scopeKey"
         :reconcile-ready="!!environment"
-      >
-        <template #icon="{ widget }">
-          <EnvironmentWidgetIcon :kind="widget.kind" />
-        </template>
-        <template #status="{ widget }">
-          <EnvironmentStatus
-            v-if="widget.kind === 'environment' && environment"
-            :environment="environment"
-          />
-          <EnvironmentLiveSensorsStatus
-            v-else-if="widget.kind === 'live-sensors'"
-            :temperature="charts.latestReading.value?.temperature ?? null"
-            :humidity="charts.latestReading.value?.humidity ?? null"
-          />
-          <template v-else-if="widget.kind === 'node'">
-            <NodeStatus
-              v-if="node"
-              :node="node"
-              :stats="nodeStats"
-              :stats-error="canStatsError"
-              :can-unavailable="canUnavailable"
-            />
-            <span v-else class="text-xs text-gray-500 dark:text-gray-400">No node linked</span>
-          </template>
-        </template>
-
-        <template #default="{ widget }">
-          <EnvironmentBody
-            v-if="widget.kind === 'environment' && environment"
-            :environment="environment"
-          />
-          <EnvironmentLiveSensorsBody
-            v-else-if="widget.kind === 'live-sensors'"
-            :temperature-chart-data="charts.temperatureChartData.value"
-            :temperature-series="charts.temperatureChartSeries"
-            :temperature-bands="charts.relayBands.value"
-            :temperature-value-bands="charts.temperatureValueBands.value"
-            :humidity-chart-data="charts.humidityChartData.value"
-            :humidity-series="charts.humidityChartSeries"
-            :humidity-value-bands="charts.humidityValueBands.value"
-            :x-range="charts.xRange.value"
-          />
-          <template v-else-if="widget.kind === 'node'">
-            <NodeBody
-              v-if="node"
-              :node="node"
-              :linked-plant="null"
-              :linked-environment="environment"
-              plant-location="Unplaced"
-              :environments="nodeEnvironments"
-              :plant-sort-order="0"
-              :environment-sort-order="1"
-              :frames="canFrames"
-              :stats="nodeStats"
-              :stats-error="canStatsError"
-              :can-unavailable="canUnavailable"
-              @changed="reload"
-            />
-            <p v-else class="pt-3 text-sm text-gray-500 dark:text-gray-400">
-              No node linked to this environment.
-            </p>
-          </template>
-        </template>
-      </WidgetBoard>
+        @changed="reload"
+      />
     </template>
   </div>
 </template>

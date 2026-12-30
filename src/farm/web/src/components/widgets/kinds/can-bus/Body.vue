@@ -1,58 +1,50 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import NodeMap from '@/components/widgets/kinds/can-bus/parts/NodeMap.vue';
 import CanBusPanel from '@/components/widgets/kinds/can-bus/parts/CanBusPanel.vue';
-import {
-  useDashboardLive,
-  type DashboardTopic,
-} from '@/composables/useDashboardLive';
+import { useDashboardLive } from '@/composables/useDashboardLive';
 import { canBusUnavailableMessage } from '@/util/canBus';
 
 defineOptions({ name: 'CanBusBody' });
 
-const topics = ref<DashboardTopic[]>(['system-status', 'nodes']);
 const {
-  systemStatus,
   nodes,
-  canSummary: summary,
-  canFrames: frames,
-  canFramesPaused: paused,
+  systemStatus,
+  canSummary,
+  canFrames,
+  canFramesPaused,
   errors,
   toggleCanFramesPaused,
   clearCanFrames,
-} = useDashboardLive(topics);
+} = useDashboardLive([
+  'system-status',
+  'can-summary',
+  'nodes',
+  'can-frames',
+]);
 
-const serviceStatusError = computed(() => errors.value['system-status'] ?? null);
+const nodeList = computed(() => nodes.value ?? []);
 const unavailableMessage = computed(() =>
-  canBusUnavailableMessage(systemStatus.value, serviceStatusError.value),
+  canBusUnavailableMessage(
+    systemStatus.value,
+    errors.value['system-status'] ?? null,
+  ),
 );
-
-watch(
-  unavailableMessage,
-  (message) => {
-    topics.value =
-      message === null
-        ? ['system-status', 'nodes', 'can-summary', 'can-frames']
-        : ['system-status'];
-  },
-  { immediate: true },
-);
-
 const summaryError = computed(() => errors.value['can-summary'] ?? null);
 </script>
 
 <template>
   <div class="space-y-3 pt-3">
     <CanBusPanel
-      :summary="summary"
+      :summary="canSummary"
       :system-status="systemStatus"
-      :frames="frames"
-      :nodes="nodes ?? []"
-      :paused="paused"
+      :frames="canFrames"
+      :nodes="nodeList"
+      :paused="canFramesPaused"
       :unavailable-message="unavailableMessage"
       :summary-error="summaryError"
-      @toggle-pause="toggleCanFramesPaused"
-      @clear="clearCanFrames"
+      @toggle-pause="toggleCanFramesPaused()"
+      @clear="clearCanFrames()"
     />
     <section
       aria-labelledby="can-bus-node-map-heading"

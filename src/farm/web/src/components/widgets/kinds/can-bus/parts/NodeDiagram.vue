@@ -131,6 +131,12 @@ const serviceBadge = computed(() =>
 );
 
 const serviceStatusClass = computed(() => SERVICE_STATUS_CLASS[serviceBadge.value.tone]);
+const serviceBadgeLabel = computed(() => {
+  const badge = serviceBadge.value;
+  return badge.transport
+    ? `${badge.label} · ${badge.transport.toUpperCase()}`
+    : badge.label;
+});
 
 const serviceStatusTooltip = computed(() => {
   if (props.serviceStatusError) {
@@ -138,7 +144,7 @@ const serviceStatusTooltip = computed(() => {
   }
   const lastSeenAt = props.serviceStatus?.last_seen_at;
   if (lastSeenAt != null) {
-    return `Farm service ${serviceBadge.value.label} · last heartbeat ${formatDateTime(lastSeenAt)}`;
+    return `${serviceBadgeLabel.value} · last heartbeat ${formatDateTime(lastSeenAt)}`;
   }
   return 'Waiting for the CAN service heartbeat';
 });
@@ -402,7 +408,7 @@ const layout = computed(() => {
         <desc id="node-diagram-desc">
           The farm connects to a CAN bus with all active environment controllers and plant monitors,
           grouped by environment and showing their connectivity status. Farm service status:
-          {{ serviceBadge.label }}.
+          {{ serviceBadgeLabel }}.
         </desc>
 
         <!-- CAN bus: farm terminates the top end -->
@@ -468,7 +474,7 @@ const layout = computed(() => {
             font-size="10"
             font-weight="600"
           >
-            {{ serviceBadge.label }}
+            {{ serviceBadgeLabel }}
           </text>
         </g>
 

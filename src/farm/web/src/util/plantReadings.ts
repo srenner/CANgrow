@@ -7,10 +7,6 @@ export interface PlantLiveReading {
   datetime: number;
 }
 
-export function roundSoilMoisture(value: number): number {
-  return Math.round(value / 25) * 25;
-}
-
 export function formatSoilMoisture(value: number | null | undefined): string {
-  return value == null ? '—' : roundSoilMoisture(value).toString();
+  return value == null ? '—' : Math.round(value).toString();
 }

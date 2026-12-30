@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { CircleStackIcon, CpuChipIcon, SignalIcon } from '@heroicons/vue/24/outline'
-import type { NodesWidgetKind } from '@/components/widgets/registries/nodes'
+import type { WidgetKind } from '@/components/widgets/types'
 
 defineOptions({ name: 'NodesWidgetIcon' })
 
 defineProps<{
-  kind: NodesWidgetKind
+  kind: WidgetKind
 }>()
 </script>
 

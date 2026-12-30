@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/24/outline'
-import type { CanNodeStats, EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
+import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
 import { Node as NodeService } from '@/api/sdk.gen'
 import CanNodeIcon from '@/components/CanNodeIcon.vue'
 import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue'
@@ -10,36 +10,121 @@ import NodeTypeIcon from '@/components/NodeTypeIcon.vue'
 import EnvironmentSetupForm from '@/components/nodes/EnvironmentSetupForm.vue'
 import NodeEditForm from '@/components/nodes/NodeEditForm.vue'
 import PlantSetupForm from '@/components/nodes/PlantSetupForm.vue'
+import {
+  useDashboardLive,
+  type DashboardTopic,
+} from '@/composables/useDashboardLive'
 import { apiErrorMessage } from '@/util/apiError'
+import { canBusUnavailableMessage } from '@/util/canBus'
 import { firmwareVersionLabel, formatAge, protocolVersionLabel } from '@/util/canTelemetry'
-import type { CanBusFrame } from '@/composables/useCanBusStream'
 import { formatDateTime } from '@/util/dates'
 import { connectivityMeta, nodeConnectivity, nodeStatusMeta, nodeTypeLabel } from '@/util/nodes'
 
 defineOptions({ name: 'NodeBody' })
 
 const props = defineProps<{
-  node: NodePublic
-  linkedPlant: PlantPublic | null
-  linkedEnvironment: EnvironmentPublic | null
-  plantLocation: string
-  environments: EnvironmentPublic[]
-  plantSortOrder: number
-  environmentSortOrder: number
-  frames: CanBusFrame[]
-  stats: CanNodeStats | null
-  statsError: string | null
-  canUnavailable: string | null
+  node: NodePublic | null
+  missingNodeMessage?: string
+  linkedPlant?: PlantPublic | null
+  linkedEnvironment?: EnvironmentPublic | null
+  plantLocation?: string
+  environments?: EnvironmentPublic[]
+  plantSortOrder?: number
+  environmentSortOrder?: number
 }>()
 
 const emit = defineEmits<{
   changed: []
 }>()
 
-const connectivity = computed(() => connectivityMeta(nodeConnectivity(props.node.last_seen_at)))
+const topics = computed<DashboardTopic[]>(() => {
+  if (props.node == null) return []
+  const list: DashboardTopic[] = [
+    'nodes',
+    'can-node-stats',
+    'system-status',
+    'can-frames',
+  ]
+  if (
+    props.environments === undefined ||
+    props.linkedPlant === undefined ||
+    props.linkedEnvironment === undefined ||
+    props.plantLocation === undefined
+  ) {
+    list.push('environments', 'plants', 'crops')
+  }
+  return list
+})
+
+const {
+  environments: liveEnvironments,
+  nodes: liveNodes,
+  plants,
+  crops,
+  canFrames,
+  canNodeStats,
+  errors,
+  systemStatus,
+} = useDashboardLive(topics)
+
+const node = computed(
+  () =>
+    (liveNodes.value?.find((item) => item.id === props.node?.id) ??
+      props.node) as NodePublic,
+)
+const environments = computed(
+  () => props.environments ?? liveEnvironments.value ?? [],
+)
+const plantList = computed(() => plants.value ?? [])
+const linkedPlant = computed<PlantPublic | null>(() => {
+  if (props.linkedPlant !== undefined) return props.linkedPlant
+  if (props.node == null) return null
+  return (
+    plantList.value.find((plant) => plant.node_id === props.node?.id) ?? null
+  )
+})
+const linkedEnvironment = computed<EnvironmentPublic | null>(() => {
+  if (props.linkedEnvironment !== undefined) return props.linkedEnvironment
+  if (props.node == null) return null
+  return (
+    environments.value.find((environment) => environment.node_id === props.node?.id) ??
+    null
+  )
+})
+const plantLocation = computed(() => {
+  if (props.plantLocation !== undefined) return props.plantLocation
+  const plant = linkedPlant.value
+  if (!plant) return 'Unplaced'
+  if (plant.crop_id != null) {
+    const crop = (crops.value ?? []).find((item) => item.id === plant.crop_id)
+    return crop?.name ? `Crop: ${crop.name}` : 'In a crop'
+  }
+  if (plant.environment_id != null) {
+    const environment = environments.value.find((item) => item.id === plant.environment_id)
+    return environment?.name ? `Environment: ${environment.name}` : 'In an environment'
+  }
+  return 'Unplaced'
+})
+const plantSortOrder = computed(() => props.plantSortOrder ?? plantList.value.length)
+const environmentSortOrder = computed(
+  () => props.environmentSortOrder ?? environments.value.length + 1,
+)
+const frames = computed(() => canFrames.value)
+const stats = computed(() =>
+  props.node != null ? (canNodeStats.value.get(props.node.id) ?? null) : null,
+)
+const statsError = computed(() => errors.value['can-node-stats'] ?? null)
+const canUnavailable = computed(() =>
+  canBusUnavailableMessage(
+    systemStatus.value,
+    errors.value['system-status'] ?? null,
+  ),
+)
+
+const connectivity = computed(() => connectivityMeta(nodeConnectivity(node.value.last_seen_at)))
 
 const nodeFrames = computed(() =>
-  props.frames.filter((frame) => frame.node_record_id === props.node.id),
+  frames.value.filter((frame) => frame.node_record_id === node.value.id),
 )
 const latestNodeFrame = computed(() => nodeFrames.value.slice(-1))
 
@@ -84,7 +169,7 @@ async function deleteNode(): Promise<void> {
   busy.value = true
   actionError.value = null
   try {
-    const { error: requestError } = await NodeService.deleteNode({ path: { id: props.node.id } })
+    const { error: requestError } = await NodeService.deleteNode({ path: { id: node.value.id } })
     if (requestError) throw requestError
     confirmDelete.value = false
     emit('changed')
@@ -98,6 +183,13 @@ async function deleteNode(): Promise<void> {
 
 <template>
   <div class="space-y-3 pt-3">
+    <p
+      v-if="!node"
+      class="text-sm text-gray-500 dark:text-gray-400"
+    >
+      {{ missingNodeMessage ?? 'No node linked.' }}
+    </p>
+    <template v-else>
     <p
       v-if="actionError"
       class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
@@ -388,5 +480,6 @@ async function deleteNode(): Promise<void> {
       @cancel="environmentSetupOpen = false"
     />
     <NodeEditForm v-if="editing" :node="node" @saved="onFormSaved" @cancel="editing = false" />
+    </template>
   </div>
 </template>

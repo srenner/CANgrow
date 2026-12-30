@@ -1,15 +1,23 @@
 <script setup lang="ts">
+import { usePlantHistoryData } from '@/composables/usePlantHistoryData';
 import { useDateFormatter } from '@/composables/useDateFormatter';
-import type { PlantHistoryRow, StageSummary } from '@/composables/usePlantHistoryData';
 import { formatSoilMoisture } from '@/util/plantReadings';
 import StageSummaryTable from '@/components/widgets/kinds/plant-history/parts/StageSummaryTable.vue';
 
 defineOptions({ name: 'PlantHistoryBody' });
 
-defineProps<{
-  records: PlantHistoryRow[];
-  stages: StageSummary[];
+const props = defineProps<{
+  plantId: number;
+  cropId: number | null;
 }>();
+
+const {
+  recordsNewestFirst: records,
+  stageSummaries: stages,
+} = usePlantHistoryData(
+  () => props.plantId,
+  () => props.cropId,
+);
 
 const { formatDate } = useDateFormatter();
 

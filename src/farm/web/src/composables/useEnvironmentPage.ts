@@ -17,7 +17,6 @@ import {
 } from '@/api/sdk.gen';
 import { recordJsonBytes } from '@/composables/useDataRate';
 import { apiErrorMessage } from '@/util/apiError';
-import { useDashboardLive } from '@/composables/useDashboardLive';
 
 /** Loads an environment, its node, and the crop list used for assignments. */
 export function useEnvironmentPage(environmentId: MaybeRefOrGetter<number | null>) {
@@ -27,14 +26,6 @@ export function useEnvironmentPage(environmentId: MaybeRefOrGetter<number | null
   const loading = ref(false);
   const error = ref<string | null>(null);
   let requestToken = 0;
-  const { nodes: liveNodes } = useDashboardLive(['nodes']);
-
-  function syncLiveNode(): void {
-    const current = node.value;
-    if (!current) return;
-    const live = liveNodes.value?.find((item) => item.id === current.id);
-    if (live) node.value = live;
-  }
 
   const environmentCrops = computed(() =>
     crops.value.filter((crop) => crop.environment_id === environment.value?.id),
@@ -72,7 +63,6 @@ export function useEnvironmentPage(environmentId: MaybeRefOrGetter<number | null
       if (nodeResult && !nodeResult.error) {
         recordJsonBytes(nodeResult.data ?? null);
         node.value = nodeResult.data ?? null;
-        syncLiveNode();
       }
       if (!cropsResult.error) {
         recordJsonBytes(cropsResult.data ?? []);
@@ -93,8 +83,6 @@ export function useEnvironmentPage(environmentId: MaybeRefOrGetter<number | null
     },
     { immediate: true },
   );
-
-  watch(liveNodes, syncLiveNode);
 
   return {
     environment,

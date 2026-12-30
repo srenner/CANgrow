@@ -215,7 +215,6 @@ function applyTopicData(topic: DashboardTopic, data: unknown, initial: boolean):
 }
 
 function handleSocketMessage(raw: unknown): void {
-  recordTextBytes(raw);
   let message: unknown;
   try {
     message = JSON.parse(String(raw));
@@ -224,6 +223,9 @@ function handleSocketMessage(raw: unknown): void {
   }
   if (!isRecord(message) || message.type !== 'topic') return;
   if (typeof message.topic !== 'string' || !isDashboardTopic(message.topic)) return;
+  // Initial topic payloads are catch-up state for a new subscription, not
+  // ongoing stream traffic, so they should not inflate the data-rate badge.
+  if (message.initial !== true) recordTextBytes(raw);
   applyTopicData(message.topic, message.data, message.initial === true);
 }
 
@@ -346,7 +348,7 @@ function ensureFallbackCanSocket(): void {
   };
   ws.onmessage = (event: MessageEvent) => {
     if (fallbackCanSocket !== ws) return;
-    recordTextBytes(event.data);
+    if (!replaceOnNextMessage) recordTextBytes(event.data);
     try {
       const payload: unknown = JSON.parse(String(event.data));
       if (!Array.isArray(payload)) return;

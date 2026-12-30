@@ -1,32 +1,33 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { NodePublic } from '@/api/types.gen'
-import { firmwareVersionLabel, protocolVersionLabel } from '@/util/canTelemetry'
-import { formatDateTime } from '@/util/dates'
-import { nodeTypeLabel } from '@/util/nodes'
+import { computed } from 'vue';
+import { useDashboardLive } from '@/composables/useDashboardLive';
+import { firmwareVersionLabel, protocolVersionLabel } from '@/util/canTelemetry';
+import { formatDateTime } from '@/util/dates';
+import { nodeTypeLabel } from '@/util/nodes';
 
-defineOptions({ name: 'FirmwareBody' })
+defineOptions({ name: 'FirmwareBody' });
 
-const props = defineProps<{
-  nodes: NodePublic[]
-}>()
+const { nodes } = useDashboardLive(['nodes']);
+const nodeList = computed(() => nodes.value ?? []);
 
-const reported = computed(() => props.nodes.filter((node) => node.firmware_version != null).length)
+const reported = computed(() =>
+  nodeList.value.filter((node) => node.firmware_version != null).length,
+);
 
-const unknown = computed(() => props.nodes.length - reported.value)
+const unknown = computed(() => nodeList.value.length - reported.value);
 
 const mixedTypes = computed(() => {
-  const versionsByType = new Map<string, Set<number>>()
-  for (const node of props.nodes) {
-    if (node.firmware_version == null) continue
-    const set = versionsByType.get(node.node_type) ?? new Set<number>()
-    set.add(node.firmware_version)
-    versionsByType.set(node.node_type, set)
+  const versionsByType = new Map<string, Set<number>>();
+  for (const node of nodeList.value) {
+    if (node.firmware_version == null) continue;
+    const set = versionsByType.get(node.node_type) ?? new Set<number>();
+    set.add(node.firmware_version);
+    versionsByType.set(node.node_type, set);
   }
   return Array.from(versionsByType.entries())
     .filter(([, versions]) => versions.size > 1)
-    .map(([nodeType]) => nodeTypeLabel(nodeType))
-})
+    .map(([nodeType]) => nodeTypeLabel(nodeType));
+});
 </script>
 
 <template>
@@ -60,7 +61,7 @@ const mixedTypes = computed(() => {
     </p>
 
     <div
-      v-if="nodes.length"
+      v-if="nodeList.length"
       class="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800"
     >
       <table class="min-w-full text-left text-sm">
@@ -75,7 +76,7 @@ const mixedTypes = computed(() => {
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-          <tr v-for="node in nodes" :key="node.id">
+          <tr v-for="node in nodeList" :key="node.id">
             <td class="px-3 py-2 font-medium text-gray-900 dark:text-gray-100">
               {{ node.name || node.hardware_uid }}
             </td>

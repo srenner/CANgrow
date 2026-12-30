@@ -19,7 +19,6 @@ import {
 } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
 import { recordJsonBytes } from '@/composables/useDataRate';
-import { useDashboardLive } from '@/composables/useDashboardLive';
 
 /** Loads a plant and the metadata needed by its page and widgets. */
 export function usePlantPage(plantId: MaybeRefOrGetter<number | null>) {
@@ -30,28 +29,10 @@ export function usePlantPage(plantId: MaybeRefOrGetter<number | null>) {
   const loading = ref(false);
   const error = ref<string | null>(null);
   let requestToken = 0;
-  const { nodes: liveNodes } = useDashboardLive(['nodes']);
-
-  function syncLiveNode(): void {
-    const current = node.value;
-    if (!current) return;
-    const live = liveNodes.value?.find((item) => item.id === current.id);
-    if (live) node.value = live;
-  }
 
   const environmentId = computed(
     () => plant.value?.environment_id ?? crop.value?.environment_id ?? null,
   );
-
-  const configuredSoilMoistureRange = computed<[number, number] | null>(() => {
-    const fields = plant.value as (PlantPublic & {
-      soil_moisture_min?: number | null;
-      soil_moisture_max?: number | null;
-    }) | null;
-    const min = fields?.soil_moisture_min ?? null;
-    const max = fields?.soil_moisture_max ?? null;
-    return min != null && max != null && max > min ? [min, max] : null;
-  });
 
   async function load(): Promise<void> {
     const id = toValue(plantId);
@@ -87,7 +68,6 @@ export function usePlantPage(plantId: MaybeRefOrGetter<number | null>) {
       if (nodeResult && !nodeResult.error) {
         recordJsonBytes(nodeResult.data ?? null);
         node.value = nodeResult.data ?? null;
-        syncLiveNode();
       }
       if (cropResult && !cropResult.error) {
         recordJsonBytes(cropResult.data ?? null);
@@ -121,15 +101,12 @@ export function usePlantPage(plantId: MaybeRefOrGetter<number | null>) {
     { immediate: true },
   );
 
-  watch(liveNodes, syncLiveNode);
-
   return {
     plant,
     node,
     crop,
     environment,
     environmentId,
-    configuredSoilMoistureRange,
     loading,
     error,
     reload: load,

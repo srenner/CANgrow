@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { CropPublic, EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
 import {
   Crop as CropService,
@@ -7,14 +7,7 @@ import {
   Node as NodeService,
   Plant as PlantService,
 } from '@/api/sdk.gen'
-import CanBusStatus from '@/components/widgets/kinds/can-bus/Status.vue'
-import CanBusBody from '@/components/widgets/kinds/can-bus/Body.vue'
-import FirmwareStatus from '@/components/widgets/kinds/firmware/Status.vue'
-import FirmwareBody from '@/components/widgets/kinds/firmware/Body.vue'
 import NodeAddForm from '@/components/nodes/NodeAddForm.vue'
-import NodeStatus from '@/components/widgets/kinds/node/Status.vue'
-import NodeBody from '@/components/widgets/kinds/node/Body.vue'
-import NodesWidgetIcon from '@/components/widgets/icons/NodesWidgetIcon.vue'
 import {
   CAN_BUS_WIDGET,
   FIRMWARE_WIDGET,
@@ -24,35 +17,14 @@ import {
 } from '@/components/widgets/registries/nodes'
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue'
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue'
-import type { CanBusFrame } from '@/composables/useCanBusStream'
-import { useDashboardLive, type DashboardTopic } from '@/composables/useDashboardLive'
-import type { WidgetState } from '@/composables/useWidgetLayout'
+import { useDashboardLive } from '@/composables/useDashboardLive'
 import { apiErrorMessage } from '@/util/apiError'
-import { canBusUnavailableMessage } from '@/util/canBus'
-
-type StatefulWidget = { id: string; defaultState: WidgetState }
-
-const widgetStates = ref<Record<string, WidgetState>>({})
-const EMPTY_FRAMES: CanBusFrame[] = []
-
-function stateOfWidget(widget: StatefulWidget): WidgetState {
-  return widgetStates.value[widget.id] ?? widget.defaultState
-}
-
-function onWidgetStatesChange(states: Record<string, WidgetState>): void {
-  widgetStates.value = states
-}
-
-const liveTopics = ref<DashboardTopic[]>(['system-status', 'nodes'])
 
 const {
   nodes: liveNodes,
-  canNodeStats,
-  canFrames,
-  systemStatus,
   errors: liveErrors,
   refreshTopics,
-} = useDashboardLive(liveTopics)
+} = useDashboardLive(['nodes'])
 
 const loadedNodes = ref<NodePublic[]>([])
 const environments = ref<EnvironmentPublic[]>([])
@@ -66,11 +38,6 @@ const addOpen = ref(false)
 const nodes = computed(() => liveNodes.value ?? loadedNodes.value)
 
 const pageError = computed(() => error.value ?? liveErrors.value['nodes'] ?? null)
-
-const canUnavailable = computed(() =>
-  canBusUnavailableMessage(systemStatus.value, liveErrors.value['system-status'] ?? null),
-)
-const canStatsError = computed(() => liveErrors.value['can-node-stats'] ?? null)
 
 const boardReady = computed(() => liveNodes.value !== null || nodesReady.value)
 
@@ -101,35 +68,18 @@ const cropNames = computed(
 )
 
 const widgets = computed<NodesBoardWidget[]>(() => [
-  ...nodes.value.map((node) => nodeWidget(node, linkedPlant(node), linkedEnvironment(node))),
+  ...nodes.value.map((node) => {
+    const plant = linkedPlant(node)
+    return nodeWidget(node, plant, linkedEnvironment(node), {
+      plantLocation: plantLocation(plant),
+      environments: environments.value,
+      plantSortOrder: plants.value.length,
+      environmentSortOrder: environments.value.length + 1,
+    })
+  }),
   CAN_BUS_WIDGET,
   FIRMWARE_WIDGET,
 ])
-
-const desiredTopics = computed<DashboardTopic[]>(() => {
-  const topics: DashboardTopic[] = ['system-status', 'nodes']
-  if (canUnavailable.value !== null) return topics
-  const nodeWidgets = widgets.value.filter((widget) => widget.kind === 'node')
-  if (nodeWidgets.some((widget) => stateOfWidget(widget) !== 'dismissed')) {
-    topics.push('can-node-stats')
-  }
-  if (nodeWidgets.some((widget) => stateOfWidget(widget) === 'full')) {
-    topics.push('can-frames')
-  }
-  return topics
-})
-
-watch(
-  desiredTopics,
-  (topics) => {
-    liveTopics.value = topics
-  },
-  { immediate: true },
-)
-
-function framesForNodeWidget(widget: StatefulWidget): CanBusFrame[] {
-  return stateOfWidget(widget) === 'full' ? canFrames.value : EMPTY_FRAMES
-}
 
 function linkedEnvironment(node: NodePublic): EnvironmentPublic | null {
   return environmentByNodeId.value.get(node.id) ?? null
@@ -242,44 +192,8 @@ onMounted(() => {
       :widgets="widgets"
       :scope-key="NODES_LAYOUT_STORAGE_KEY"
       :reconcile-ready="boardReady"
-      @states-change="onWidgetStatesChange"
-    >
-      <template #icon="{ widget }">
-        <NodesWidgetIcon :kind="widget.kind" />
-      </template>
-
-      <template #status="{ widget }">
-        <NodeStatus
-          v-if="widget.kind === 'node'"
-          :node="widget.node"
-          :stats="canNodeStats.get(widget.node.id) ?? null"
-          :stats-error="canStatsError"
-          :can-unavailable="canUnavailable"
-        />
-        <CanBusStatus v-else-if="widget.kind === 'can-bus'" />
-        <FirmwareStatus v-else :nodes="nodes" />
-      </template>
-
-      <template #default="{ widget }">
-        <NodeBody
-          v-if="widget.kind === 'node'"
-          :node="widget.node"
-          :linked-plant="linkedPlant(widget.node)"
-          :linked-environment="linkedEnvironment(widget.node)"
-          :plant-location="plantLocation(linkedPlant(widget.node))"
-          :environments="environments"
-          :plant-sort-order="plants.length"
-          :environment-sort-order="environments.length + 1"
-          :frames="framesForNodeWidget(widget)"
-          :stats="canNodeStats.get(widget.node.id) ?? null"
-          :stats-error="canStatsError"
-          :can-unavailable="canUnavailable"
-          @changed="onNodeChanged"
-        />
-        <CanBusBody v-else-if="widget.kind === 'can-bus'" />
-        <FirmwareBody v-else :nodes="nodes" />
-      </template>
-    </WidgetBoard>
+      @changed="onNodeChanged"
+    />
   </div>
 </template>
 

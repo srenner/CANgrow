@@ -1,13 +1,15 @@
-<script setup lang="ts" generic="T extends BoardWidget">
-import { computed, onMounted, ref, watch } from 'vue';
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import WidgetIcon from '@/components/widgets/WidgetIcon.vue';
 import WidgetShell from '@/components/widgets/WidgetShell.vue';
-import type { BoardWidget } from '@/components/widgets/types';
+import { definitionFor } from '@/components/widgets/registry';
+import type { WidgetInstance } from '@/components/widgets/types';
 import { useWidgetLayout, type WidgetState } from '@/composables/useWidgetLayout';
 
 defineOptions({ name: 'WidgetBoard' });
 
 const props = withDefaults(defineProps<{
-  widgets: readonly T[];
+  widgets: readonly WidgetInstance[];
   scopeKey: string;
   reconcileReady?: boolean;
 }>(), {
@@ -15,7 +17,7 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
-  'states-change': [states: Record<string, WidgetState>];
+  changed: [];
 }>();
 
 const {
@@ -39,27 +41,67 @@ watch(
   { immediate: true },
 );
 
-const orderedWidgets = computed<T[]>(() => {
-  const byId = new Map(props.widgets.map((widget) => [widget.id, widget]));
-  return orderedIds(widgetIds.value)
-    .map((id) => byId.get(id))
-    .filter((widget): widget is T => widget !== undefined);
-});
-
-function widgetState(widget: T): WidgetState {
+function widgetState(widget: WidgetInstance): WidgetState {
   return stateFor(widget.id, widget.defaultState);
 }
 
-const widgetStates = computed<Record<string, WidgetState>>(() => {
-  const states: Record<string, WidgetState> = {};
-  for (const widget of props.widgets) {
-    states[widget.id] = widgetState(widget);
+function statusPropsFor(widget: WidgetInstance): Record<string, unknown> {
+  switch (widget.kind) {
+    case 'environment':
+      return { environment: widget.environment };
+    case 'environment-live-sensors':
+    case 'environment-history':
+      return { environmentId: widget.environmentId };
+    case 'can-bus':
+    case 'firmware':
+      return {};
+    case 'node':
+      return { node: widget.node };
+    case 'plant-summary':
+      return { plant: widget.plant, environment: widget.environment };
+    case 'plant-history':
+      return { plantId: widget.plantId, cropId: widget.cropId };
   }
-  return states;
+}
+
+function bodyPropsFor(widget: WidgetInstance): Record<string, unknown> {
+  switch (widget.kind) {
+    case 'environment':
+      return { environment: widget.environment };
+    case 'environment-live-sensors':
+    case 'environment-history':
+      return { environmentId: widget.environmentId };
+    case 'can-bus':
+    case 'firmware':
+      return {};
+    case 'node':
+      return {
+        node: widget.node,
+        missingNodeMessage: widget.missingNodeMessage,
+        linkedPlant: widget.linkedPlant,
+        linkedEnvironment: widget.linkedEnvironment,
+        plantLocation: widget.plantLocation,
+        environments: widget.environments,
+        plantSortOrder: widget.plantSortOrder,
+        environmentSortOrder: widget.environmentSortOrder,
+      };
+    case 'plant-summary':
+      return { plant: widget.plant, environment: widget.environment };
+    case 'plant-history':
+      return { plantId: widget.plantId, cropId: widget.cropId };
+  }
+}
+
+const orderedWidgets = computed<WidgetInstance[]>(() => {
+  const byId = new Map(props.widgets.map((widget) => [widget.id, widget]));
+  return orderedIds(widgetIds.value)
+    .map((id) => byId.get(id))
+    .filter((widget): widget is WidgetInstance => widget !== undefined);
 });
 
-onMounted(() => emit('states-change', widgetStates.value));
-watch(widgetStates, (states) => emit('states-change', states));
+function onWidgetChanged(): void {
+  emit('changed');
+}
 
 const draggingId = ref<string | null>(null);
 const dropTarget = ref<{ id: string; position: 'before' | 'after' } | null>(null);
@@ -145,12 +187,19 @@ function onDrop(event: DragEvent, targetId: string): void {
       @drop="onDrop($event, widget.id)"
     >
       <template #icon>
-        <slot name="icon" :widget="widget" />
+        <WidgetIcon :kind="widget.kind" />
       </template>
       <template #status>
-        <slot name="status" :widget="widget" />
+        <component
+          :is="definitionFor(widget).status"
+          v-bind="statusPropsFor(widget)"
+        />
       </template>
-      <slot :widget="widget" />
+      <component
+        :is="definitionFor(widget).body"
+        v-bind="bodyPropsFor(widget)"
+        @changed="onWidgetChanged"
+      />
     </WidgetShell>
   </section>
 </template>

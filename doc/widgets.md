@@ -1,477 +1,284 @@
-# Widget Architecture and Catalog
+# Widget Platform Developer Guide
 
-Reference for the Vue widget system in `src/farm/web`. This documents the current
-working tree: shared board infrastructure, the three widget families, every
-widget and supporting component, and review findings.
+Reference for building and maintaining widgets in `src/farm/web`. The widget
+system is **self-sourcing**: a widget's status and body components acquire the
+live data they need through shared composables. Pages provide identity/config
+metadata only.
 
 ## 1. Core model
 
-A **widget** is a card rendered by `WidgetBoard` on one of three pages:
-
-- **Dashboard** (`pages/Dashboard.vue`)
-- **Environment detail** (`pages/EnvironmentDetail.vue`)
-- **Plant detail** (`pages/PlantDetail.vue`)
-
-Each widget has three possible states:
-
-| State | Rendering |
-| --- | --- |
-| `dismissed` | Compact one-line row with icon, title, drag handle, and restore button |
-| `status` | Header plus the always-visible status-summary footer; body hidden |
-| `full` | Header plus body content plus status-summary footer |
-
-Widgets are not data containers. With the exception of the Dashboard widgets,
-pages own data loading and pass props into presentational widget components.
-
-## 2. Architecture
+A widget is an instance on a `WidgetBoard`:
 
 ```text
 Page
-├── data composables / stores (page-specific or shared dashboard store)
+├── page data (entity metadata / page-only UI state)
 └── WidgetBoard
-    ├── useWidgetLayout (localStorage persistence, ordering, reconciliation)
+    ├── useWidgetLayout (order, visibility, localStorage)
     └── WidgetShell × N
-        ├── #icon    slot (family icon component)
-        ├── #status  slot (collapsed summary component)
-        └── default  slot (full-body component, only mounted in `full`)
+        ├── #icon   WidgetIcon
+        ├── #status Status component (mounted in status + full)
+        └── default Body component (mounted only in full)
 ```
 
-### Shared board layer
+Widget states:
 
-- `components/widgets/types.ts` defines `BoardWidget`: `id`, `kind`, `title`,
-  `defaultState`, and optional `primaryLink` (`{ to, label?, ariaLabel? }`) for a
-  widget-level navigation link.
-- `components/widgets/WidgetBoard.vue` renders an ordered vertical list of
-  `WidgetShell`s. It owns:
-  - layout state through `useWidgetLayout(scopeKey)`;
-  - native HTML drag-and-drop reordering using before/after drop indicators;
-  - scoped slots (`icon`, `status`, default) parameterized by the widget.
-- `components/widgets/WidgetShell.vue` owns the card chrome and controls:
-  - drag handle, header/title button, expand/minimize chevron, dismiss button;
-  - dismissed compact row with restore button;
-  - animated body mount/unmount (140 ms height/opacity transition);
-  - status footer always visible while not dismissed.
-- `composables/useWidgetLayout.ts` defines:
-  - `WidgetState = 'dismissed' | 'status' | 'full'`;
-  - persisted shape `{ order, states, restoreStates }`;
-  - safe loading/validation, fallback to empty layout, and localStorage writes;
-  - default order resolution (`orderedIds`), state lookup (`stateFor`), state
-    updates, dismiss, restore, reorder, and `reconcile`.
-- `reconcile()` drops widget IDs no longer present and preserves saved order for
-  remaining IDs. `reconcileReady` prevents pruning before dynamic data loads:
-  - Dashboard: `dataLoaded` (environments, plants, crops loaded).
-  - Environment detail: `!!environment`.
-  - Plant detail: `!!plant`.
-- `components/widgets/DataRateBadge.vue` is page-level telemetry (bytes/second
-  over the last 5 seconds), shown in each page title's action area; it is not a
-  board widget.
-
-### Layout scopes
-
-| Page | Storage key | Notes |
+| State | Mounted components | Subscriptions |
 | --- | --- | --- |
-| Dashboard | `cangrow.dashboard.v1` | Constant `DASHBOARD_LAYOUT_STORAGE_KEY` |
-| Environment detail | `cangrow.environment.v1:<environmentId>` | One saved layout per environment |
-| Plant detail | `cangrow.plant.v1:<plantId>` | One saved layout per plant |
+| `dismissed` | none | none |
+| `status` | `Status` only | summary topics/composables only |
+| `full` | `Status` + `Body` | status topics plus body streams/charts/history |
 
-### Data flow patterns
+The shell enforces mounting:
 
-Two patterns coexist:
+- Dismissed widgets render a compact restore row, not the status/body slots.
+- Status widgets render the header plus the status footer.
+- Full widgets keep `Status` mounted and add `Body` under the header.
 
-1. **Detail-page widgets are page-driven.** The page runs composables
-   (`useEnvironmentPage`, `useEnvironmentSchedule`, `useEnvironmentLiveCharts`,
-   `usePlantPage`, `usePlantHistoryData`, `usePlantLiveCharts`) and passes data
-   into presentational widget components through props. Widgets only emit UI
-   intents (for example, `change-crop`).
-2. **Dashboard widgets self-fetch.** Dashboard widgets subscribe through
-   `useDashboardLive(topics)`, a module-level shared store with refcounted topic
-   subscriptions. It maintains one dashboard WebSocket, sends `set_topics`, and
-   falls back to HTTP polling plus a CAN frame WebSocket when disconnected.
-   Multiple widgets subscribing to the same topic share transport and cached
-   state.
+## 2. Architecture
 
-Chart widgets share a separate singleton `useFeedRate()` (chart density). The
-feed rate survives navigation and resets on reload. `LiveChart.vue` is the only
-place canonical millisecond timestamps are converted to uPlot seconds.
-
-### Directory organization
+### Files
 
 ```text
 src/farm/web/src/
-├── components/
-│   ├── widgets/
-│   │   ├── types.ts
-│   │   ├── WidgetBoard.vue
-│   │   ├── WidgetShell.vue
-│   │   └── DataRateBadge.vue
-│   ├── dashboard/
-│   │   ├── NodeDiagram.vue
-│   │   └── widgets/
-│   │       ├── registry.ts
-│   │       ├── WidgetIcon.vue
-│   │       ├── EnvironmentStatus.vue / EnvironmentFullView.vue
-│   │       ├── NodeMapStatus.vue / NodeMapFullView.vue
-│   │       └── CanBusStatus.vue / CanBusTerminal.vue
-│   ├── environment/widgets/
-│   │   ├── registry.ts
-│   │   ├── EnvironmentWidgetIcon.vue
-│   │   ├── EnvironmentLiveSensorsWidget.vue / EnvironmentLiveSensorsStatus.vue
-│   │   ├── EnvironmentLiveChartWidget.vue
-│   │   └── EnvironmentLiveValueStatus.vue
-│   └── plant/widgets/
-│       ├── registry.ts
-│       ├── PlantWidgetIcon.vue
-│       ├── PlantSummaryWidget.vue / PlantSummaryStatus.vue
-│       ├── LiveSensorsWidget.vue / LiveSensorsStatus.vue
-│       ├── PlantHistoryWidget.vue / PlantHistoryStatus.vue
-│       ├── LiveMoistureWidget.vue / LiveMoistureStatus.vue
-│       ├── LiveTemperatureWidget.vue / LiveTemperatureStatus.vue
-│       └── ReadingsByStageWidget.vue / ReadingsByStageStatus.vue
+├── components/widgets/
+│   ├── types.ts                  widget instance interfaces + WidgetKind
+│   ├── registry.ts               kind -> { status, body } components
+│   ├── WidgetBoard.vue           layout/state + prop mapping
+│   ├── WidgetShell.vue           card chrome and mount transitions
+│   ├── WidgetIcon.vue            icon dispatch by kind
+│   ├── DataRateBadge.vue         page-level aggregate kb/s badge
+│   ├── icons/                    family icon components
+│   ├── registries/
+│   │   ├── dashboard.ts          Dashboard widget factories
+│   │   ├── environment.ts        Environment page widget list
+│   │   ├── nodes.ts              Nodes page widget list
+│   │   └── plant.ts              Plant page widget list
+│   └── kinds/<kind>/
+│       ├── Status.vue            summary component
+│       ├── Body.vue              expanded component
+│       └── parts/                optional presentational children
 └── composables/
-    ├── useWidgetLayout.ts
-    ├── useDashboardLive.ts
-    ├── useFeedRate.ts
-    ├── useEnvironmentLiveCharts.ts / useEnvironmentLiveFeed.ts
-    ├── usePlantLiveCharts.ts / usePlantLiveFeed.ts
-    └── usePlantHistoryData.ts
+    ├── useDashboardLive.ts       shared dashboard WebSocket/topic store
+    ├── useScheduleTargets.ts     schedule topic + active targets helper
+    ├── useEnvironmentLiveFeed.ts per-environment ref-counted live feed
+    ├── useEnvironmentLiveCharts.ts
+    ├── usePlantLiveFeed.ts       per-plant ref-counted live feed
+    ├── usePlantLiveCharts.ts
+    ├── usePlantHistoryData.ts    shared persisted history + polling
+    ├── useFeedRate.ts            shared chart density
+    ├── useWidgetLayout.ts        persistent board layout
+    └── useDataRate.ts            global received-bytes rate
 ```
 
-### Registration and defaults
+### Contracts
 
-The registries hold **metadata only**; component selection still lives in each
-page's template as `v-if`/`v-else-if` branches on `widget.kind`.
+**Registry** (`components/widgets/registry.ts`) maps each `WidgetKind` to a
+status/body component pair only:
 
-| Family | Registry | Widgets | Default states |
+```ts
+export interface WidgetDefinition {
+  status: Component;
+  body: Component;
+}
+```
+
+Do not add resource declarations, data builders, or board-level data contexts to
+the registry.
+
+**Widget instances** (`components/widgets/types.ts`) extend `BoardWidget` with
+the identity/config fields needed by the kind, for example:
+
+- `EnvironmentWidget`: already-loaded `environment` metadata
+- `EnvironmentLiveSensorsWidget`: `environmentId`
+- `NodeWidget`: `node` plus optional linked metadata for forms/display
+- `PlantLiveSensorsWidget`: `plantId`, `environmentId`, `soilMoistureRange`
+- `PlantHistoryWidget`: `plantId`, `cropId`
+
+Live data does not travel as props.
+
+**`WidgetBoard.vue`** owns ordering, drag/drop, dismiss/restore, expand/minimize,
+state visibility, and mounting. It maps widget instance config fields to component
+props through `statusPropsFor()` and `bodyPropsFor()`. Adding a kind requires
+updating both switches.
+
+**`Status.vue` / `Body.vue`** take explicit typed config props, call shared
+composables for live data, and keep markup in the component (extract pure
+presentational children where useful). They never open sockets, timers, or
+polling loops directly.
+
+## 3. Data sourcing
+
+### Dashboard topics
+
+`useDashboardLive(topics)` is a module-level singleton connection/store. All
+consumers share one dashboard WebSocket and cached state. Topic subscriptions are
+ref-counted; the socket sends a complete `set_topics` list and closes when no
+consumer remains.
+
+Available topics:
+
+```ts
+'environments' | 'plants' | 'crops' | 'nodes' | 'snapshots' |
+'plant-snapshots' | 'system-status' | 'can-summary' | 'can-frames' |
+'can-node-stats' | `schedule:${number}`
+```
+
+Pass a computed topic list when topics depend on props:
+
+```ts
+const topics = computed<DashboardTopic[]>(() =>
+  props.node == null
+    ? []
+    : ['nodes', 'can-node-stats', 'system-status'],
+);
+const { nodes, canNodeStats, errors, systemStatus } = useDashboardLive(topics);
+```
+
+`useDashboardLive` also exposes shared controls such as `refreshTopics`,
+`canFramesPaused`, `toggleCanFramesPaused`, and `clearCanFrames`.
+
+For an environment schedule, prefer `useScheduleTargets(() => props.environmentId)`.
+It subscribes to `schedule:${id}` and returns `schedule`, `activeTargets`, and
+`scheduleError`.
+
+### Entity live feeds
+
+- `useEnvironmentLiveCharts(environmentId, activeTargets)` builds environment
+  temperature/humidity chart data and bands. Internally it uses
+  `useEnvironmentLiveFeed`.
+- `usePlantLiveCharts(plantId, environmentId, activeTargets)` joins plant and
+  environment live feeds into chart datasets. Internally it uses
+  `usePlantLiveFeed` and `useEnvironmentLiveFeed`.
+
+Both feed composables:
+
+- keep one ref-counted feed per entity ID at module scope;
+- share one WebSocket and one initial history bootstrap across consumers;
+- release/close the socket when the last consumer unmounts;
+- accept `MaybeRefOrGetter` IDs, so props must be passed as getters when they can
+  change.
+
+### Persisted plant history
+
+`usePlantHistoryData(plantId, cropId)` shares one fetch/entry and one 60-second
+polling timer per plant/crop key. `PlantHistoryStatus` and `PlantHistoryBody`
+both call it; they share the same entry instead of double-fetching or
+double-polling.
+
+### Data-rate accounting
+
+- `useDataRate()` is global; the page header renders one aggregate
+  `DataRateBadge`. Do not add per-widget badges.
+- Record bytes in the shared transport/composable that receives the data, never
+  per consumer.
+- Live socket messages are recorded once per received message.
+- Initial/catch-up payloads (`initial: true` dashboard topics, history bootstrap,
+  persisted history fetches/polls) are excluded from the rate so expanding a
+  widget or reconnecting does not spike the badge.
+- New shared streams must preserve this behavior.
+
+### Chart/time convention
+
+Keep epoch milliseconds canonical in data and composables. `LiveChart.vue` is the
+single conversion point to uPlot seconds. Chart density uses shared
+`useFeedRate()`.
+
+## 4. Wiring a widget
+
+1. **Define the instance type** in `components/widgets/types.ts` and add it to
+   `WidgetInstance`/`WidgetKind`.
+2. **Create components** under `components/widgets/kinds/<kind>/`:
+   - `Status.vue`: summary props, summary topics only.
+   - `Body.vue`: expanded props, extra streams/charts/history.
+   - Optional presentational `parts/`.
+3. **Register components** in `components/widgets/registry.ts`.
+4. **Map props** in `WidgetBoard.vue` (`statusPropsFor` and `bodyPropsFor`).
+5. **Add icon dispatch** in `WidgetIcon.vue` and the relevant family icon.
+6. **Create instances** in the page registry under `components/widgets/registries/`
+   or add the kind to the page widget list/factory.
+7. **Verify** types and lint on touched files (`npm run type-check`, ESLint).
+   Ask before running tests/build or regenerating the API client.
+
+### Component skeleton
+
+```vue
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { EnvironmentPublic } from '@/api/types.gen';
+import { useDashboardLive } from '@/composables/useDashboardLive';
+
+defineOptions({ name: 'ExampleStatus' });
+
+const props = defineProps<{
+  environment: EnvironmentPublic;
+}>();
+
+const { snapshots } = useDashboardLive(['snapshots']);
+const snapshot = computed(() => snapshots.value.get(props.environment.id) ?? null);
+</script>
+
+<template>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+    {{ snapshot?.temperature ?? '—' }}
+  </div>
+</template>
+```
+
+## 5. Pages and layout
+
+| Page | Layout key | Widgets | Reconcile ready |
 | --- | --- | --- | --- |
-| Dashboard | `dashboard/widgets/registry.ts` | Dynamic `environment` widgets plus `node-map`, `can-bus` | environment: `status`; node-map: `full`; can-bus: `dismissed` |
-| Environment | `environment/widgets/registry.ts` | `environment`, `live-sensors`, `node` | All `full` |
-| Plant | `plant/widgets/registry.ts` | `plant-summary`, `live-sensors`, `plant-history`, `node` | All `full` |
+| Dashboard | `cangrow.dashboard.v1` | dynamic environment widgets + CAN bus | inventory loaded |
+| Environment detail | `cangrow.environment.v1:<id>` | environment, live sensors, node | environment loaded |
+| Plant detail | `cangrow.plant.v1:<id>` | plant summary, live sensors, plant history, node | plant loaded |
+| Nodes | `cangrow.nodes.v1` | dynamic node widgets + CAN bus + firmware | board data loaded |
 
-Dashboard environment widgets are created only for active environments that
-contain at least one plant. Their IDs are `environment:<id>`.
+`useWidgetLayout` persists `{ order, states, restoreStates }` and supports
+reconcile. `reconcileReady` prevents pruning saved widget IDs before dynamic page
+data has loaded. Keep existing storage keys, widget IDs, titles, default states,
+and primary links unless intentionally migrating UX.
 
-## 3. Shared component details
+`WidgetBoard` emits `changed`; `Body` components that mutate persisted state emit
+`changed` to trigger page reloads. Dashboard actions that need fresh topic data
+call `refreshTopics` from their shared composable.
 
-### `WidgetBoard.vue`
+Current layout limitations (known behavior, not bugs introduced by new widgets):
 
-- Props: `widgets: readonly T[]`, `scopeKey: string`, `reconcileReady?: boolean`.
-- Watches `[reconcileReady, widgetIdsKey]` and calls `reconcile()` when ready.
-- Computes display order by filtering the persisted order to currently supplied
-  IDs, then appending new IDs in registry order.
-- Implements drag start/end, drag-over position detection (top/bottom half of the
-  hovered widget), drag leave containment checks, and drop reordering.
-- Passes state and drag props into each `WidgetShell`; translates shell events to
-  `useWidgetLayout` operations.
+- `restore()` restores a dismissed widget to `status`.
+- Reordering has a drag handle only; there is no keyboard alternative yet.
 
-### `WidgetShell.vue`
+## 6. Current widget kinds
 
-- Props: `widgetId`, `title`, `state`, optional `primaryLink`, `dragging`, and
-  `dropPosition`. When `primaryLink` is set, an external-link icon button appears
-  in the header and dismissed row; an optional `label` renders as text beside it.
-- Emits: `expand`, `minimize`, `dismiss`, `restore`, `drag-start`, `drag-end`.
-- Header title and chevron both toggle between `status` and `full`.
-- Body slot is rendered only in `full`; status slot is always rendered for
-  `status` and `full`; icon slot is reused in the dismissed row.
-- Accessibility tradeoff noted in code: reordering is mouse drag-handle only,
-  with no keyboard alternative.
+| Kind | Status/Body | Main data sources |
+| --- | --- | --- |
+| `environment` | `kinds/environment` | dashboard `snapshots`, `nodes`, `crops`, `plants`, `plant-snapshots`, schedule |
+| `environment-live-sensors` | `kinds/environment-live-sensors` | dashboard `snapshots`, schedule; environment live charts/feed |
+| `can-bus` | `kinds/can-bus` | dashboard `system-status`, `can-summary`, `nodes`, `can-frames`, inventory topics; NodeMap parts self-source |
+| `node` | `kinds/node` | dashboard `nodes`, `can-node-stats`, `system-status`, `can-frames`, optional inventory topics |
+| `firmware` | `kinds/firmware` | dashboard `nodes` |
+| `plant-summary` | `kinds/plant-summary` | dashboard `plant-snapshots`, `snapshots`, schedule |
+| `plant-live-sensors` | `kinds/plant-live-sensors` | dashboard `plant-snapshots`, `snapshots`, schedule; plant/environment live charts/feeds |
+| `plant-history` | `kinds/plant-history` | shared `usePlantHistoryData` |
 
-### `useWidgetLayout.ts`
+## 7. Durability rules
 
-- `stateFor(id, defaultState)` falls back to registry default.
-- `setState()` updates state and records non-dismissed state in `restoreStates`.
-- `dismiss(id, defaultState)` captures the current non-dismissed state into
-  `restoreStates`, then sets `dismissed`.
-- `restore(id)` currently always sets `status` (see review findings).
-- `orderedIds()` preserves saved order, ignores unknown/stale IDs, de-duplicates,
-  and appends missing IDs in default order.
-- `reconcile()` rewrites order and deletes state entries for IDs no longer
-  supplied, persisting if anything changed.
-
-## 4. Dashboard widgets
-
-Dashboard widgets live in `components/dashboard/widgets/`. The page dynamically
-builds the widget list, renders `WidgetIcon` by kind, and switches between status
-and full components.
-
-### `environment:<id>` — Environment
-
-- **Kind / title / default:** `environment`; environment name; `status`.
-- **Primary link:** links to the environment detail page (`/environment/<id>`).
-- **Files:** `EnvironmentStatus.vue` (status), `EnvironmentFullView.vue` (full),
-  `WidgetIcon.vue` (icon).
-- **Data:** self-subscribes through `useDashboardLive`.
-- **Icon:** raw greenhouse SVG asset (`assets/ai/placeholder-greenhouse.svg`).
-- **Status view:**
-  - Topics: `snapshots`, `nodes`, `crops`, `plants`,
-    `schedule:<environmentId>`.
-  - Shows node connectivity dot/label, temperature and humidity with `RangeBar`
-    against active stage target tolerance, light and heat on/off dots, plant
-    count, and a consolidated live error.
-- **Full view:**
-  - Topics: `crops`, `plants`, `nodes`, `plant-snapshots`,
-    `schedule:<environmentId>`.
-  - Shows today's and tomorrow's light schedule via `LightScheduleBar`.
-  - Embeds `EnvironmentCard` with `embedded`.
-  - Renders a grid of plant links with connectivity icon, moisture, and soil
-    temperature; `—` while waiting or on sensor fault.
-  - Runs a local 1-second clock to age node `last_seen_at` connectivity.
-  - Links to plant detail pages and receives plant contents from
-    `buildEnvironmentContents`.
-- **Notes:** status and full views independently subscribe to overlapping topics;
-  refcounting in `useDashboardLive` deduplicates the underlying transport.
-
-### `node-map` — Node map
-
-- **Kind / title / default:** `node-map`; `Node map`; `full`.
-- **Files:** `NodeMapStatus.vue`, `NodeMapFullView.vue`, `WidgetIcon.vue`, plus
-  supporting `components/dashboard/NodeDiagram.vue`.
-- **Data:** self-subscribes through `useDashboardLive`.
-- **Icon:** inline custom SVG node diagram glyph.
-- **Status view:**
-  - Topics: `nodes`, `system-status`.
-  - Shows service status badge/dot, active node count and online count,
-    discovered count, empty state, and live errors.
-- **Full view:**
-  - Topics: `nodes`, `environments`, `plants`, `crops`, `system-status`.
-  - Renders `NodeDiagram` and handles its actions:
-    - `place-plant`: creates a plant via `PlantService.createPlant`, marks a
-      discovered node assigned via `NodeService.updateNode`, then refreshes
-      topics.
-    - `create-environment`: creates an environment via
-      `EnvironmentService.createEnvironment`, marks a discovered node assigned,
-      then refreshes topics.
-  - Tracks busy/error state for actions.
-  - Freezes displayed data while dragging (`watchEffect` skips updates when
-    `dragging` is true) so live heartbeats do not re-render and cancel a drag.
-
-### `can-bus` — CAN bus
-
-- **Kind / title / default:** `can-bus`; `CAN bus`; `dismissed`.
-- **Files:** `CanBusStatus.vue`, `CanBusTerminal.vue`, `WidgetIcon.vue`.
-- **Data:** self-subscribes through `useDashboardLive`; availability is derived
-  from `system-status` via `canBusUnavailableMessage`.
-- **Icon:** `CanChipGlyph` inline SVG.
-- **Status view:**
-  - Always subscribes to `system-status`; adds `can-summary` only while the CAN
-    service is available.
-  - Shows online dot, frames per second, or unavailable message; shows summary
-    error when present.
-- **Full view (`CanBusTerminal.vue`):**
-  - Starts with `system-status`, `nodes`; adds `can-frames` only while available.
-  - Displays a scrollable monospace log of CAN frames with timestamp, hardware
-    UID, priority, decoded payload summary, and label.
-  - Resolves the node from `node_record_id` or the CAN ID node field.
-  - Auto-follows the tail unless the user scrolls up; provides "Jump to latest".
-  - Toolbar: copy formatted frames, pause/resume (`toggleCanFramesPaused`),
-    clear (`clearCanFrames`).
-  - Pause/clear/frame buffer state lives in the shared dashboard store (max frame
-    buffer is capped by `MAX_CAN_BUS_FRAMES`).
-  - Keeps row striping stable across trimming with a `WeakMap` keyed by frame.
-
-## 5. Environment detail widgets
-
-Static registry order and defaults are in
-`components/environment/widgets/registry.ts`. Scope key is
-`cangrow.environment.v1:<environmentId>`. The page supplies all data props.
-
-### `environment` — Environment
-
-- **Kind / default:** `environment`; `full`.
-- **Icon:** `EnvironmentWidgetIcon` uses `HomeModernIcon`.
-- **Full (`EnvironmentFullView.vue`):** reuses the dashboard environment widget
-  with light schedule bars and the embedded `EnvironmentCard` plant grid.
-- **Status (`EnvironmentStatus.vue`):** reuses the dashboard status bar with
-  connectivity, temperature/humidity ranges, light/heat state, and plant count.
-- **Data:** `EnvironmentFullView` and `EnvironmentStatus` subscribe to their own
-  dashboard live topics using the environment prop.
-
-### `live-sensors` — Live Sensors
-
-- **Kind / default:** `live-sensors`; `full`.
-- **Icon:** `SignalIcon`.
-- **Full (`EnvironmentLiveSensorsWidget.vue`):**
-  - Props: temperature chart data/series/time-region bands/value bands; humidity
-    chart data/series/value bands; shared `xRange`.
-  - Two chart sections (Temperature with relay bands; Humidity without time
-    bands), each using `EnvironmentLiveChartWidget`.
-  - Bottom `RateSlider` bound to shared `useFeedRate`.
-- **Status (`EnvironmentLiveSensorsStatus.vue`):**
-  - Renders `EnvironmentLiveValueStatus` for temperature and humidity; displays
-    one decimal or `—`.
-- **Supporting components:**
-  - `EnvironmentLiveChartWidget.vue`: thin wrapper around `LiveChart` with
-    pass-through props and default `maxHeight: 200`.
-  - `EnvironmentLiveValueStatus.vue`: reusable `label value unit` formatter.
-- **Data:** page passes `useEnvironmentLiveCharts` output (live feed bootstrap +
-  WebSocket, downsampling, target value bands, relay bands) and shared feed rate.
-
-### `node` — Node
-
-- **Kind / default:** `node`; `full`.
-- **Icon:** `CpuChipIcon`.
-- Reuses the shared `NodeStatus` and `NodeWidget` components for the linked
-  environment node, including firmware, CAN node statistics, and recent frames.
-- Shows a "No node linked" fallback when the environment has no node.
-
-## 6. Plant detail widgets
-
-Static registry order and defaults are in `components/plant/widgets/registry.ts`.
-Scope key is `cangrow.plant.v1:<plantId>`. The page supplies all data props.
-
-### `plant-summary` — Plant Summary
-
-- **Kind / default:** `plant-summary`; `full`.
-- **Icon:** `PlantWidgetIcon` uses `InformationCircleIcon`.
-- **Full (`PlantSummaryWidget.vue`):**
-  - Props: latest `reading`, linked `environment`, `node`,
-    `environmentTemperature`, `environmentHumidity`.
-  - Shows environment link, CAN connectivity pill via `CanNodeIcon` and
-    `nodeConnectivity`, soil moisture (formatted + raw tooltip), soil
-    temperature, environment temperature, environment humidity, and sensor
-    fault badge.
-  - Shows waiting message when no plant reading exists.
-- **Status (`PlantSummaryStatus.vue`):**
-  - One-line environment name, soil moisture, soil temperature, environment
-    temperature/humidity, and sensor fault notice.
-- **Data:** page passes latest live plant reading or latest persisted history
-  fallback, plus values from `usePlantLiveCharts`.
-
-### `live-sensors` — Live Sensors
-
-- **Kind / default:** `live-sensors`; `full`.
-- **Icon:** `SignalIcon`.
-- **Full (`LiveSensorsWidget.vue`):**
-  - Props: temperature chart data/series/time bands/value bands; moisture chart
-    data/series/value bands; optional moisture axis ranges; shared `xRange`.
-  - Temperature section uses `LiveTemperatureWidget`; Moisture section uses
-    `LiveMoistureWidget`; bottom `RateSlider` bound to shared `useFeedRate`.
-- **Status (`LiveSensorsStatus.vue`):**
-  - Composes `LiveTemperatureStatus` and `LiveMoistureStatus` showing latest
-    environment temperature/humidity and soil temperature/moisture.
-- **Supporting components:**
-  - `LiveTemperatureWidget.vue`: `LiveChart` wrapper passing `bands` and
-    `valueBands`.
-  - `LiveMoistureWidget.vue`: `LiveChart` wrapper passing `valueBands` and
-    `axisRanges` (used for configured moisture axis range).
-  - `LiveTemperatureStatus.vue`: env temp / soil temp formatted text.
-  - `LiveMoistureStatus.vue`: env humidity / soil moisture formatted text.
-- **Data:** page passes `usePlantLiveCharts` output, which joins plant and
-  environment live feeds by nearest timestamp (within 5 s), applies shared
-  downsampling/feed rate, and computes target bands and relay bands. Page also
-  computes the moisture axis range from configured soil range or live data.
-
-### `plant-history` — Plant History
-
-- **Kind / default:** `plant-history`; `full`.
-- **Icon:** `ClockIcon`.
-- **Full (`PlantHistoryWidget.vue`):**
-  - Props: `records` newest-first, aggregated `stages`.
-  - "Readings by stage" section renders `ReadingsByStageWidget`.
-  - "History" section renders a scrollable table (max height 20rem) with sticky
-    header: time, soil moisture, soil temperature.
-  - Empty state when no persisted history exists.
-- **Status (`PlantHistoryStatus.vue`):**
-  - Composes `ReadingsByStageStatus` (stage count) plus reading count.
-- **Supporting components:**
-  - `ReadingsByStageWidget.vue`: table of stage name, period, reading count,
-    moisture average/min/max, soil temperature average/min/max.
-  - `ReadingsByStageStatus.vue`: stage count label.
-- **Data:** page passes `usePlantHistoryData`, which loads plant history
-  (limit 5000) and crop stage history, computes stage summaries by timestamp
-  window, provides latest history fallback, and refreshes every 60 seconds.
-
-### `node` — Node
-
-- **Kind / default:** `node`; `full`.
-- **Icon:** `CpuChipIcon`.
-- Reuses the shared `NodeStatus` and `NodeWidget` components for the linked
-  plant node, including firmware, CAN node statistics, and recent frames.
-- Shows a "No node linked" fallback when the plant has no node.
-
-## 7. Icons and conventions
-
-- Dashboard `WidgetIcon` switches on `WidgetKind`: greenhouse SVG, inline node
-  map SVG, or `CanChipGlyph`.
-- Environment `EnvironmentWidgetIcon` switches on `EnvironmentWidgetKind`:
-  home, signal, or chip.
-- Plant `PlantWidgetIcon` switches on `PlantWidgetKind`: information, signal,
-  clock, or chip.
-- Full-body content convention: widgets add their own top padding (`pt-4`) or
-  spacing wrappers because `WidgetShell` supplies horizontal/bottom padding only.
-- Status footers use a shared wrapping flex-row style: label/value pairs with
-  `gap-x-4 gap-y-1`, muted gray text, tabular numerals for readings.
-- Detail widgets are presentational and take explicit props; no widget calls the
-  API directly except Dashboard's `NodeMapFullView` (node assignment actions).
-- Dark mode is handled with paired Tailwind `dark:` classes; icons and chart
-  colors use CSS variables where applicable.
-
-## 8. Review findings and recommendations
-
-Observations only; no code changes were made as part of this document.
-
-### Strengths
-
-- Shared `WidgetBoard`/`WidgetShell`/`useWidgetLayout` give all three pages the
-  same collapse, dismiss, restore, reorder, and persistence behavior.
-- Scoped layout keys isolate saved layouts per environment/plant.
-- `reconcileReady` avoids deleting saved layout state while dynamic data loads.
-- Detail-page widgets are mostly pure and prop-driven, which keeps data loading
-  and widget rendering separate.
-- Shared dashboard topics, refcounted subscriptions, WebSocket fallback, and
-  shared chart feed rate avoid duplicate transport connections.
-
-### Gaps and inconsistencies
-
-1. **Restore ignores saved previous state.** `dismiss()` persists the prior state
-   in `restoreStates`, but `restore()` always calls `setState(id, 'status')`.
-   A dismissed `full` widget restores collapsed; `restoreStates` is effectively
-   write-only. Either restore the saved state or remove the unused field.
-2. **Naming diverges between dashboard and detail widgets.** Dashboard uses
-   `*Status` + `*FullView` (and `CanBusTerminal` instead of `CanBusFullView`)
-   and defines a kind-definition map in its registry. Environment/plant use
-   `*Widget` + `*Status` and plain metadata arrays. Standardizing naming would
-   make the families easier to scan.
-3. **Component mapping is duplicated in page templates.** Registries do not
-   resolve components; every page repeats an icon dispatch and `v-if`/`v-else`
-   component ladder. Adding a widget requires editing registry, page template,
-   and icon component. A central definition map could remove drift, though the
-   current explicit approach is easy to follow.
-4. **Two data-loading architectures coexist.** Dashboard widgets self-subscribe
-   via `useDashboardLive`; detail widgets receive props from page composables.
-   This is defensible (dashboard widgets are independently composed, detail
-   pages own one entity), but it means dashboard status and full components
-   maintain separate projections of overlapping data (for example,
-   `EnvironmentStatus` and `EnvironmentFullView`). Refcounted topics share
-   transport, not derived state or error reporting.
-5. **Thin pass-through wrappers add indirection.** `EnvironmentLiveChartWidget`,
-   `LiveTemperatureWidget`, and `LiveMoistureWidget` mostly forward props to
-   `LiveChart`. They enforce consistent chart configuration/axis behavior, but
-   could be consolidated or renamed as chart preset components.
-6. **Inconsistent error surfacing outside the dashboard store.** Detail data
-   composables generally log errors (`console.error`) and show fallback/empty
-   state, while dashboard widgets surface `errors` in status/footer text. For
-   example, plant history and schedule load failures are not shown in the
-   widget UI.
-7. **Accessibility gap in reordering.** Drag handles are mouse/touch oriented;
-   the shell comment acknowledges there is no keyboard reorder alternative.
-8. **No widget-specific tests.** The only web test is the template
-   `App.spec.ts`; layout reconciliation, state transitions, and widget renders
-   are untested.
-9. **Icon dispatch is repetitive.** Each family has its own icon switch, and
-   dashboard uses a `v-html` raw SVG for the environment glyph. Works today, but
-   adding widget kinds requires keeping three icon components and the dashboard
-   registry in sync.
-
-## 9. Adding a widget checklist
-
-1. Add metadata (`id`, `kind`, `title`, `defaultState`) to the family registry;
-   for dashboard, add the kind definition and widget descriptor.
-2. Create full (`*Widget`/`*FullView`) and collapsed (`*Status`) components.
-3. Add an icon branch to the family icon component.
-4. Wire the page's `#status` and default slots for the new kind.
-5. If dashboard-backed, subscribe only to the topics the widget needs via
-   `useDashboardLive`; if page-backed, add/extend a composable and pass props.
-6. Follow the chart time rule: keep milliseconds in data/composables and let
-   `LiveChart.vue` convert to seconds once.
-7. Confirm layout persistence, dismissal/restore, drag reorder, empty/loading
-   states, dark mode, and accessible labels.
+- **No live data in page/container props.** Pages supply entity identity/config;
+  widgets acquire live data.
+- **No page-level live subscriptions** unless the page UI itself displays that
+  live data. Otherwise a dismissed board keeps streams alive.
+- **Use ref-counted shared composables** for any new shared connection, poll, or
+  history resource. Key module-level entries by entity ID and release on last
+  unmount; guard async results after release or ID changes.
+- **Do not duplicate fetches/polls** between status and body for the same key.
+- **Do not call `record*Bytes` per consumer.** Record once in the shared
+  transport/handler.
+- **Keep connections bounded.** Current pages use a shared dashboard socket plus
+  at most one plant and one environment feed. If a future board can show many
+  expanded widgets for distinct live entities, prefer moving entity streams onto
+  the shared topic socket rather than letting sockets scale per widget.
+- **Handle loading/empty/error states locally.** Dashboard errors come from the
+  shared `errors` map; composables log unexpected failures and widgets show
+  fallbacks.
+- **Preserve API boundaries.** Use generated SDK only; never edit `src/api/**/*.gen.ts`.
+- **Follow repo rules.** Read `AGENTS.md` and `src/farm/web/AGENTS.md`; ask before
+  tests/build, dependency changes, client regeneration, or git state changes.
