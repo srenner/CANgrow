@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watchEffect } from 'vue';
 import type {
+  CropPublic,
   EnvironmentPublic,
   NodePublic,
   PlantPublic,
@@ -12,7 +13,7 @@ import {
   Plant as PlantService,
 } from '@/api/sdk.gen';
 import NodeDiagram from '@/components/widgets/kinds/can-bus/parts/NodeDiagram.vue';
-import { useDashboardLive } from '@/composables/useDashboardLive';
+import type { DashboardTopic } from '@/composables/useDashboardLive';
 import { apiErrorMessage } from '@/util/apiError';
 import {
   buildEnvironmentContents,
@@ -21,34 +22,28 @@ import {
 
 defineOptions({ name: 'NodeMap' });
 
-const {
-  nodes,
-  environments,
-  plants,
-  crops,
-  systemStatus,
-  errors,
-  refreshTopics,
-} = useDashboardLive([
-  'nodes',
-  'environments',
-  'plants',
-  'crops',
-  'system-status',
-]);
+const props = defineProps<{
+  nodes: NodePublic[];
+  environments: EnvironmentPublic[];
+  plants: PlantPublic[];
+  crops: CropPublic[];
+  systemStatus: SystemStatusPublic | null;
+  serviceStatusError: string | null;
+  refreshTopics: (topics: DashboardTopic[]) => void;
+}>();
 
 const actionBusy = ref(false);
 const actionError = ref<string | null>(null);
 const dragging = ref(false);
 
-const nodeList = computed(() => nodes.value ?? []);
-const environmentList = computed(() => environments.value ?? []);
-const plantList = computed(() => plants.value ?? []);
-const serviceStatusError = computed(() => errors.value['system-status'] ?? null);
+const nodeList = computed(() => props.nodes);
+const environmentList = computed(() => props.environments);
+const plantList = computed(() => props.plants);
+const serviceStatusError = computed(() => props.serviceStatusError);
 const environmentContents = computed(() =>
   buildEnvironmentContents(
     environmentList.value,
-    crops.value ?? [],
+    props.crops,
     plantList.value,
   ),
 );
@@ -68,7 +63,7 @@ watchEffect(() => {
   displayEnvironments.value = environmentList.value;
   displayPlants.value = plantList.value;
   displayContents.value = environmentContents.value;
-  displayServiceStatus.value = systemStatus.value;
+  displayServiceStatus.value = props.systemStatus;
   displayServiceStatusError.value = serviceStatusError.value;
 });
 
@@ -102,7 +97,7 @@ async function placePlant(node: NodePublic, environmentId: number): Promise<void
     });
     if (result.error) throw result.error;
     await markNodeAssigned(node);
-    refreshTopics(['environments', 'plants', 'crops', 'nodes']);
+    props.refreshTopics(['environments', 'plants', 'crops', 'nodes']);
   } catch (err) {
     actionError.value = apiErrorMessage(err, 'Unable to place the plant node.');
   } finally {
@@ -124,7 +119,7 @@ async function createEnvironment(node: NodePublic): Promise<void> {
     });
     if (result.error) throw result.error;
     await markNodeAssigned(node);
-    refreshTopics(['environments', 'plants', 'crops', 'nodes']);
+    props.refreshTopics(['environments', 'plants', 'crops', 'nodes']);
   } catch (err) {
     actionError.value = apiErrorMessage(err, 'Unable to create the environment.');
   } finally {

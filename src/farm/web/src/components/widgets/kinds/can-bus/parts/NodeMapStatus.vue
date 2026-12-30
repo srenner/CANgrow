@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useDashboardLive } from '@/composables/useDashboardLive';
+import type { NodePublic, SystemStatusPublic } from '@/api/types.gen';
 import { nodeConnectivity } from '@/util/nodes';
 import { getServiceStatusBadge } from '@/util/serviceStatus';
 
 defineOptions({ name: 'NodeMapStatus' });
 
-const { nodes, systemStatus, errors } = useDashboardLive(['nodes', 'system-status']);
+const props = defineProps<{
+  nodes: NodePublic[] | null;
+  systemStatus: SystemStatusPublic | null;
+  systemStatusError: string | null;
+  nodesError: string | null;
+}>();
 
-const activeNodes = computed(() => (nodes.value ?? []).filter((node) => node.is_active));
+const activeNodes = computed(() => (props.nodes ?? []).filter((node) => node.is_active));
 
 const onlineCount = computed(
   () => activeNodes.value.filter((node) => nodeConnectivity(node.last_seen_at) === 'online').length,
@@ -18,11 +23,11 @@ const discoveredCount = computed(
   () => activeNodes.value.filter((node) => node.status === 'discovered').length,
 );
 
-const serviceStatusError = computed(() => errors.value['system-status'] ?? null);
-const liveError = computed(() => serviceStatusError.value ?? errors.value.nodes ?? null);
+const serviceStatusError = computed(() => props.systemStatusError);
+const liveError = computed(() => serviceStatusError.value ?? props.nodesError);
 
 const badge = computed(() =>
-  getServiceStatusBadge(systemStatus.value, serviceStatusError.value),
+  getServiceStatusBadge(props.systemStatus, serviceStatusError.value),
 );
 
 const toneClass = computed(() => {

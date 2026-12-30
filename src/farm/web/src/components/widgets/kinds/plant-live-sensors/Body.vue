@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import type { AlignedData } from 'uplot';
-import type { LiveChartAxisRanges, LiveChartSeries } from '@/components/LiveChart.vue';
+import type { PlantLiveSensorsFullData } from '@/components/widgets/data/types';
 import RateSlider from '@/components/ui/RateSlider.vue';
-import type { ValueBand } from '@/components/charts/valueBandsPlugin';
-import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
 import { useFeedRate } from '@/composables/useFeedRate';
 import MoistureChart from '@/components/widgets/kinds/plant-live-sensors/parts/MoistureChart.vue';
 import TemperatureChart from '@/components/widgets/kinds/plant-live-sensors/parts/TemperatureChart.vue';
@@ -11,15 +8,7 @@ import TemperatureChart from '@/components/widgets/kinds/plant-live-sensors/part
 defineOptions({ name: 'PlantLiveSensorsBody' });
 
 defineProps<{
-  temperatureChartData: AlignedData;
-  temperatureSeries: LiveChartSeries[];
-  temperatureBands: TimeRegion[];
-  temperatureValueBands: ValueBand[];
-  moistureChartData: AlignedData;
-  moistureSeries: LiveChartSeries[];
-  moistureValueBands: ValueBand[];
-  moistureAxisRanges?: LiveChartAxisRanges;
-  xRange: [number, number] | null;
+  data: PlantLiveSensorsFullData;
 }>();
 
 const {
@@ -38,11 +27,11 @@ const {
         Temperature
       </h4>
       <TemperatureChart
-        :chart-data="temperatureChartData"
-        :series="temperatureSeries"
-        :bands="temperatureBands"
-        :value-bands="temperatureValueBands"
-        :x-range="xRange"
+        :chart-data="data.temperatureChartData"
+        :series="data.temperatureSeries"
+        :bands="data.temperatureBands"
+        :value-bands="data.temperatureValueBands"
+        :x-range="data.xRange"
       />
     </section>
     <section>
@@ -50,11 +39,11 @@ const {
         Moisture
       </h4>
       <MoistureChart
-        :chart-data="moistureChartData"
-        :series="moistureSeries"
-        :value-bands="moistureValueBands"
-        :axis-ranges="moistureAxisRanges"
-        :x-range="xRange"
+        :chart-data="data.moistureChartData"
+        :series="data.moistureSeries"
+        :value-bands="data.moistureValueBands"
+        :axis-ranges="data.moistureAxisRanges"
+        :x-range="data.xRange"
       />
     </section>
     <RateSlider

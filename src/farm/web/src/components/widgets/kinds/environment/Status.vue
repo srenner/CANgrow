@@ -1,45 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { EnvironmentPublic } from '@/api/types.gen';
-import { useDashboardLive, type DashboardTopic } from '@/composables/useDashboardLive';
-import { buildEnvironmentContents } from '@/util/environmentContents';
+import type { EnvironmentStatusData } from '@/components/widgets/data/types';
 import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
 
 defineOptions({ name: 'EnvironmentStatus' });
 
 const props = defineProps<{
-  environment: EnvironmentPublic;
+  data: EnvironmentStatusData;
 }>();
 
-const topics = computed<DashboardTopic[]>(() => [
-  'snapshots',
-  'nodes',
-  'crops',
-  'plants',
-]);
-
-const { snapshots, nodes, crops, plants, errors } =
-  useDashboardLive(topics);
-
-const snapshot = computed(() => snapshots.value.get(props.environment.id));
-const node = computed(() => {
-  if (props.environment.node_id == null) return null;
-  return nodes.value?.find((item) => item.id === props.environment.node_id) ?? null;
-});
-const plantCount = computed(() => {
-  const contents = buildEnvironmentContents(
-    [props.environment],
-    crops.value ?? [],
-    plants.value ?? [],
-  );
-  return contents.get(props.environment.id)?.plants.length ?? 0;
-});
-const liveError = computed(
-  () =>
-    errors.value.snapshots ??
-    errors.value.nodes ??
-    null,
-);
+const snapshot = computed(() => props.data.snapshot);
+const node = computed(() => props.data.node);
+const plantCount = computed(() => props.data.plantCount);
+const liveError = computed(() => props.data.liveError);
 const connectivity = computed(() => nodeConnectivity(node.value?.last_seen_at ?? null));
 const connectivityLabel = computed(() => connectivityMeta(connectivity.value).label);
 const connectivityDotClass = computed(() => {

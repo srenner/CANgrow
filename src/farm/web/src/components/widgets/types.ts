@@ -1,4 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router';
+import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen';
 import type { WidgetState } from '@/composables/useWidgetLayout';
 
 export interface WidgetPrimaryLink {
@@ -17,3 +18,65 @@ export interface BoardWidget {
   /** Navigation target rendered as a link in the widget shell. */
   primaryLink?: WidgetPrimaryLink;
 }
+
+export interface EnvironmentWidget extends BoardWidget {
+  kind: 'environment';
+  environment: EnvironmentPublic;
+}
+
+export interface EnvironmentLiveSensorsWidget extends BoardWidget {
+  kind: 'environment-live-sensors';
+  environmentId: number;
+}
+
+export interface CanBusWidget extends BoardWidget {
+  kind: 'can-bus';
+}
+
+export interface NodeWidget extends BoardWidget {
+  kind: 'node';
+  node: NodePublic | null;
+  missingNodeMessage?: string;
+  linkedPlant?: PlantPublic | null;
+  linkedEnvironment?: EnvironmentPublic | null;
+  plantLocation?: string;
+  environments?: EnvironmentPublic[];
+  plantSortOrder?: number;
+  environmentSortOrder?: number;
+}
+
+export interface FirmwareWidget extends BoardWidget {
+  kind: 'firmware';
+}
+
+export interface PlantSummaryWidget extends BoardWidget {
+  kind: 'plant-summary';
+  plant: PlantPublic;
+  environment: EnvironmentPublic | null;
+  node: NodePublic | null;
+}
+
+export interface PlantLiveSensorsWidget extends BoardWidget {
+  kind: 'plant-live-sensors';
+  plantId: number;
+  environmentId: number | null;
+  soilMoistureRange?: [number, number] | null;
+}
+
+export interface PlantHistoryWidget extends BoardWidget {
+  kind: 'plant-history';
+  plantId: number;
+  cropId: number | null;
+}
+
+export type WidgetInstance =
+  | EnvironmentWidget
+  | EnvironmentLiveSensorsWidget
+  | CanBusWidget
+  | NodeWidget
+  | FirmwareWidget
+  | PlantSummaryWidget
+  | PlantLiveSensorsWidget
+  | PlantHistoryWidget;
+
+export type WidgetKind = WidgetInstance['kind'];

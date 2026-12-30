@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import type { EnvironmentLiveSensorsStatusData } from '@/components/widgets/data/types';
 import EnvironmentLiveValueStatusPart from '@/components/widgets/kinds/environment-live-sensors/parts/ValueStatus.vue';
 
 defineOptions({ name: 'EnvironmentLiveSensorsStatus' });
 
-defineProps<{
-  temperature: number | null;
-  humidity: number | null;
+const props = defineProps<{
+  data: EnvironmentLiveSensorsStatusData;
 }>();
+
+const temperature = computed(() => props.data.temperature);
+const humidity = computed(() => props.data.humidity);
 </script>
 
 <template>

@@ -1,36 +1,46 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { CanNodeStats, NodePublic } from '@/api/types.gen'
-import { connectivityMeta, nodeConnectivity } from '@/util/nodes'
-import { firmwareVersionLabel } from '@/util/canTelemetry'
+import { computed } from 'vue';
+import type { NodeStatusData } from '@/components/widgets/data/types';
+import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
+import { firmwareVersionLabel } from '@/util/canTelemetry';
 
-defineOptions({ name: 'NodeStatus' })
+defineOptions({ name: 'NodeStatus' });
 
 const props = defineProps<{
-  node: NodePublic
-  stats: CanNodeStats | null
-  statsError: string | null
-  canUnavailable: string | null
-}>()
+  data: NodeStatusData;
+}>();
 
-const connectivity = computed(() => connectivityMeta(nodeConnectivity(props.node.last_seen_at)))
+const node = computed(() => props.data.node);
+
+const connectivity = computed(() =>
+  node.value ? connectivityMeta(nodeConnectivity(node.value.last_seen_at)) : null,
+);
 
 const trafficLabel = computed(() => {
-  if (props.canUnavailable) return props.canUnavailable
-  if (props.statsError) return 'CAN stats unavailable'
-  if (!props.stats) return 'No CAN traffic'
-  if (props.stats.stale) return 'CAN stats stale'
-  return `RX ${props.stats.rx_frames} · TX ${props.stats.tx_frames} · ${props.stats.frames_per_second.toFixed(1)} fps`
-})
+  if (props.data.canUnavailable) return props.data.canUnavailable;
+  if (props.data.statsError) return 'CAN stats unavailable';
+  if (!props.data.stats) return 'No CAN traffic';
+  if (props.data.stats.stale) return 'CAN stats stale';
+  return `RX ${props.data.stats.rx_frames} · TX ${props.data.stats.tx_frames} · ${props.data.stats.frames_per_second.toFixed(1)} fps`;
+});
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+  <span
+    v-if="!node"
+    class="text-xs text-gray-500 dark:text-gray-400"
+  >
+    No node linked
+  </span>
+  <div
+    v-else
+    class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400"
+  >
     <span
       class="inline-flex items-center rounded-full px-2 py-0.5 font-medium"
-      :class="connectivity.badgeClass"
+      :class="connectivity?.badgeClass"
     >
-      {{ connectivity.label }}
+      {{ connectivity?.label }}
     </span>
     <span class="whitespace-nowrap"> CAN {{ node.node_id ?? '—' }} </span>
     <span class="whitespace-nowrap"> FW {{ firmwareVersionLabel(node) }} </span>

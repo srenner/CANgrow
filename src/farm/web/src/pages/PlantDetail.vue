@@ -2,28 +2,15 @@
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
-import NodeStatus from '@/components/widgets/kinds/node/Status.vue';
-import NodeBody from '@/components/widgets/kinds/node/Body.vue';
-import PlantLiveSensorsStatus from '@/components/widgets/kinds/plant-live-sensors/Status.vue';
-import PlantLiveSensorsBody from '@/components/widgets/kinds/plant-live-sensors/Body.vue';
-import PlantHistoryStatus from '@/components/widgets/kinds/plant-history/Status.vue';
-import PlantHistoryBody from '@/components/widgets/kinds/plant-history/Body.vue';
-import PlantSummaryStatus from '@/components/widgets/kinds/plant-summary/Status.vue';
-import PlantSummaryBody from '@/components/widgets/kinds/plant-summary/Body.vue';
-import PlantWidgetIcon from '@/components/widgets/icons/PlantWidgetIcon.vue';
-import { PLANT_WIDGETS } from '@/components/widgets/registries/plant';
+import { plantPageWidgets } from '@/components/widgets/registries/plant';
+import type { WidgetInstance } from '@/components/widgets/types';
 import EntityIcon from '@/components/ui/EntityIcon.vue';
 import PageTitle from '@/components/ui/PageTitle.vue';
 import DataRateBadge from '@/components/widgets/DataRateBadge.vue';
 import WidgetBoard from '@/components/widgets/WidgetBoard.vue';
-import { useDashboardLive, type DashboardTopic } from '@/composables/useDashboardLive';
-import { useEnvironmentSchedule } from '@/composables/useEnvironmentSchedule';
-import { usePlantHistoryData } from '@/composables/usePlantHistoryData';
-import { usePlantLiveCharts } from '@/composables/usePlantLiveCharts';
 import { usePlantPage } from '@/composables/usePlantPage';
 import { apiErrorMessage } from '@/util/apiError';
 import { API_HTTP_BASE } from '@/util/apiBase';
-import { canBusUnavailableMessage } from '@/util/canBus';
 
 const route = useRoute();
 const id = computed(() => Number.parseInt(route.params.id as string, 10));
@@ -41,53 +28,6 @@ const {
   reload,
 } = usePlantPage(id);
 
-const history = usePlantHistoryData(
-  id,
-  computed(() => plant.value?.crop_id ?? null),
-);
-
-const schedule = useEnvironmentSchedule(environmentId);
-
-function expectedRange(
-  target: number | null | undefined,
-  tolerance: number | null | undefined,
-): { min: number; max: number } | null {
-  if (target == null || tolerance == null) return null;
-  return { min: target - tolerance, max: target + tolerance };
-}
-
-const environmentTemperatureRange = computed(() =>
-  expectedRange(
-    schedule.activeTargets.value?.target_temperature,
-    schedule.activeTargets.value?.temperature_tolerance,
-  ),
-);
-const environmentHumidityRange = computed(() =>
-  expectedRange(
-    schedule.activeTargets.value?.target_humidity,
-    schedule.activeTargets.value?.humidity_tolerance,
-  ),
-);
-
-const charts = usePlantLiveCharts(id, environmentId, schedule.activeTargets);
-
-const liveTopics = computed<DashboardTopic[]>(() =>
-  node.value ? ['system-status', 'can-node-stats', 'can-frames'] : [],
-);
-const {
-  canNodeStats,
-  canFrames,
-  systemStatus,
-  errors: liveErrors,
-} = useDashboardLive(liveTopics);
-const canUnavailable = computed(() =>
-  canBusUnavailableMessage(systemStatus.value, liveErrors.value['system-status'] ?? null),
-);
-const canStatsError = computed(() => liveErrors.value['can-node-stats'] ?? null);
-const nodeStats = computed(() =>
-  node.value ? (canNodeStats.value.get(node.value.id) ?? null) : null,
-);
-const nodeEnvironments = computed(() => (environment.value ? [environment.value] : []));
 const plantLocation = computed(() => {
   if (!plant.value) return 'Unplaced';
   if (plant.value.crop_id != null) {
@@ -99,24 +39,17 @@ const plantLocation = computed(() => {
   return 'Unplaced';
 });
 
-const moistureAxisRange = computed<[number, number]>(() => {
-  if (configuredSoilMoistureRange.value) return configuredSoilMoistureRange.value;
-  let min = Infinity;
-  let max = -Infinity;
-  for (const reading of charts.plantLive.items.value) {
-    if (reading.soil_moisture == null) continue;
-    min = Math.min(min, reading.soil_moisture);
-    max = Math.max(max, reading.soil_moisture);
-  }
-  if (!Number.isFinite(min) || !Number.isFinite(max)) return [200, 2000];
-  const mid = (min + max) / 2;
-  const halfSpan = Math.max((max - min) * 0.7, 100);
-  return [mid - halfSpan, mid + halfSpan];
+const widgets = computed<WidgetInstance[]>(() => {
+  if (!plant.value) return [];
+  return plantPageWidgets({
+    plant: plant.value,
+    node: node.value,
+    environment: environment.value,
+    environmentId: environmentId.value,
+    soilMoistureRange: configuredSoilMoistureRange.value,
+    plantLocation: plantLocation.value,
+  });
 });
-
-const latestReading = computed(
-  () => charts.latestPlantReading.value ?? history.latestFromHistory.value,
-);
 
 const editingName = ref(false);
 const nameInput = ref('');
@@ -245,96 +178,11 @@ async function saveRename(): Promise<void> {
     <div v-else-if="error">{{ error }}</div>
     <template v-else>
       <WidgetBoard
-        :widgets="PLANT_WIDGETS"
+        :widgets="widgets"
         :scope-key="scopeKey"
         :reconcile-ready="!!plant"
-      >
-        <template #icon="{ widget }">
-          <PlantWidgetIcon :kind="widget.kind" />
-        </template>
-        <template #status="{ widget }">
-          <PlantSummaryStatus
-            v-if="widget.kind === 'plant-summary'"
-            :reading="latestReading"
-            :environment="environment"
-            :environment-temperature="charts.latestEnvironmentTemperature.value"
-            :environment-humidity="charts.latestEnvironmentHumidity.value"
-          />
-          <PlantLiveSensorsStatus
-            v-else-if="widget.kind === 'live-sensors'"
-            :latest-environment-temperature="charts.latestEnvironmentTemperature.value"
-            :latest-soil-temperature="latestReading?.soil_temperature ?? null"
-            :latest-environment-humidity="charts.latestEnvironmentHumidity.value"
-            :latest-soil-moisture="latestReading?.soil_moisture ?? null"
-          />
-          <template v-else-if="widget.kind === 'node'">
-            <NodeStatus
-              v-if="node"
-              :node="node"
-              :stats="nodeStats"
-              :stats-error="canStatsError"
-              :can-unavailable="canUnavailable"
-            />
-            <span v-else class="text-xs text-gray-500 dark:text-gray-400">No node linked</span>
-          </template>
-          <PlantHistoryStatus
-            v-else
-            :count="history.records.value.length"
-            :stage-count="history.stageSummaries.value.length"
-          />
-        </template>
-
-        <template #default="{ widget }">
-          <PlantSummaryBody
-            v-if="widget.kind === 'plant-summary'"
-            :plant="plant"
-            :reading="latestReading"
-            :environment="environment"
-            :node="node"
-            :environment-temperature="charts.latestEnvironmentTemperature.value"
-            :environment-humidity="charts.latestEnvironmentHumidity.value"
-            :environment-temperature-range="environmentTemperatureRange"
-            :environment-humidity-range="environmentHumidityRange"
-          />
-          <PlantLiveSensorsBody
-            v-else-if="widget.kind === 'live-sensors'"
-            :temperature-chart-data="charts.temperatureChartData.value"
-            :temperature-series="charts.temperatureChartSeries"
-            :temperature-bands="charts.temperatureRelayBands.value"
-            :temperature-value-bands="charts.temperatureValueBands.value"
-            :moisture-chart-data="charts.moistureChartData.value"
-            :moisture-series="charts.moistureChartSeries"
-            :moisture-value-bands="charts.moistureValueBands.value"
-            :moisture-axis-ranges="{ right: moistureAxisRange }"
-            :x-range="charts.xRange.value"
-          />
-          <template v-else-if="widget.kind === 'node'">
-            <NodeBody
-              v-if="node"
-              :node="node"
-              :linked-plant="plant"
-              :linked-environment="environment"
-              :plant-location="plantLocation"
-              :environments="nodeEnvironments"
-              :plant-sort-order="0"
-              :environment-sort-order="1"
-              :frames="canFrames"
-              :stats="nodeStats"
-              :stats-error="canStatsError"
-              :can-unavailable="canUnavailable"
-              @changed="reload"
-            />
-            <p v-else class="pt-3 text-sm text-gray-500 dark:text-gray-400">
-              No node linked to this plant.
-            </p>
-          </template>
-          <PlantHistoryBody
-            v-else
-            :records="history.recordsNewestFirst.value"
-            :stages="history.stageSummaries.value"
-          />
-        </template>
-      </WidgetBoard>
+        @changed="reload"
+      />
     </template>
   </div>
 </template>

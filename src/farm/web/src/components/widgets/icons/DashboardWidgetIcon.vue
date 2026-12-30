@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import greenhouseIcon from '@/assets/ai/placeholder-greenhouse.svg?raw';
 import CanChipGlyph from '@/components/CanChipGlyph.vue';
-import type { WidgetKind } from '@/components/widgets/registries/dashboard';
+import type { WidgetKind } from '@/components/widgets/types';
 
 defineOptions({ name: 'DashboardWidgetIcon' });
 

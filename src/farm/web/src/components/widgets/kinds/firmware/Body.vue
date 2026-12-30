@@ -1,32 +1,36 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { NodePublic } from '@/api/types.gen'
-import { firmwareVersionLabel, protocolVersionLabel } from '@/util/canTelemetry'
-import { formatDateTime } from '@/util/dates'
-import { nodeTypeLabel } from '@/util/nodes'
+import { computed } from 'vue';
+import type { FirmwareData } from '@/components/widgets/data/types';
+import { firmwareVersionLabel, protocolVersionLabel } from '@/util/canTelemetry';
+import { formatDateTime } from '@/util/dates';
+import { nodeTypeLabel } from '@/util/nodes';
 
-defineOptions({ name: 'FirmwareBody' })
+defineOptions({ name: 'FirmwareBody' });
 
 const props = defineProps<{
-  nodes: NodePublic[]
-}>()
+  data: FirmwareData;
+}>();
 
-const reported = computed(() => props.nodes.filter((node) => node.firmware_version != null).length)
+const nodes = computed(() => props.data.nodes);
 
-const unknown = computed(() => props.nodes.length - reported.value)
+const reported = computed(() =>
+  nodes.value.filter((node) => node.firmware_version != null).length,
+);
+
+const unknown = computed(() => nodes.value.length - reported.value);
 
 const mixedTypes = computed(() => {
-  const versionsByType = new Map<string, Set<number>>()
-  for (const node of props.nodes) {
-    if (node.firmware_version == null) continue
-    const set = versionsByType.get(node.node_type) ?? new Set<number>()
-    set.add(node.firmware_version)
-    versionsByType.set(node.node_type, set)
+  const versionsByType = new Map<string, Set<number>>();
+  for (const node of nodes.value) {
+    if (node.firmware_version == null) continue;
+    const set = versionsByType.get(node.node_type) ?? new Set<number>();
+    set.add(node.firmware_version);
+    versionsByType.set(node.node_type, set);
   }
   return Array.from(versionsByType.entries())
     .filter(([, versions]) => versions.size > 1)
-    .map(([nodeType]) => nodeTypeLabel(nodeType))
-})
+    .map(([nodeType]) => nodeTypeLabel(nodeType));
+});
 </script>
 
 <template>

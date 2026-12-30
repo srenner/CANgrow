@@ -1,10 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import CanBusBody from '@/components/widgets/kinds/can-bus/Body.vue';
-import EnvironmentBody from '@/components/widgets/kinds/environment/Body.vue';
-import CanBusStatus from '@/components/widgets/kinds/can-bus/Status.vue';
-import EnvironmentStatus from '@/components/widgets/kinds/environment/Status.vue';
-import DashboardWidgetIcon from '@/components/widgets/icons/DashboardWidgetIcon.vue';
 import {
   CAN_BUS_WIDGET,
   environmentWidget,
@@ -67,26 +62,7 @@ const widgets = computed<DashboardWidget[]>(() => [
       :widgets="widgets"
       :scope-key="DASHBOARD_LAYOUT_STORAGE_KEY"
       :reconcile-ready="dataLoaded"
-    >
-      <template #icon="{ widget }">
-        <DashboardWidgetIcon :kind="widget.kind" />
-      </template>
-      <template #status="{ widget }">
-        <EnvironmentStatus
-          v-if="widget.kind === 'environment'"
-          :environment="widget.environment"
-        />
-        <CanBusStatus v-else />
-      </template>
-
-      <template #default="{ widget }">
-        <EnvironmentBody
-          v-if="widget.kind === 'environment'"
-          :environment="widget.environment"
-        />
-        <CanBusBody v-else />
-      </template>
-    </WidgetBoard>
+    />
   </div>
 </template>
 

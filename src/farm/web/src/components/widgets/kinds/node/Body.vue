@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/24/outline'
-import type { CanNodeStats, EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
+import type { NodePublic } from '@/api/types.gen'
 import { Node as NodeService } from '@/api/sdk.gen'
 import CanNodeIcon from '@/components/CanNodeIcon.vue'
 import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue'
@@ -10,36 +10,38 @@ import NodeTypeIcon from '@/components/NodeTypeIcon.vue'
 import EnvironmentSetupForm from '@/components/nodes/EnvironmentSetupForm.vue'
 import NodeEditForm from '@/components/nodes/NodeEditForm.vue'
 import PlantSetupForm from '@/components/nodes/PlantSetupForm.vue'
+import type { NodeFullData } from '@/components/widgets/data/types'
 import { apiErrorMessage } from '@/util/apiError'
 import { firmwareVersionLabel, formatAge, protocolVersionLabel } from '@/util/canTelemetry'
-import type { CanBusFrame } from '@/composables/useCanBusStream'
 import { formatDateTime } from '@/util/dates'
 import { connectivityMeta, nodeConnectivity, nodeStatusMeta, nodeTypeLabel } from '@/util/nodes'
 
 defineOptions({ name: 'NodeBody' })
 
 const props = defineProps<{
-  node: NodePublic
-  linkedPlant: PlantPublic | null
-  linkedEnvironment: EnvironmentPublic | null
-  plantLocation: string
-  environments: EnvironmentPublic[]
-  plantSortOrder: number
-  environmentSortOrder: number
-  frames: CanBusFrame[]
-  stats: CanNodeStats | null
-  statsError: string | null
-  canUnavailable: string | null
+  data: NodeFullData
 }>()
 
 const emit = defineEmits<{
   changed: []
 }>()
 
-const connectivity = computed(() => connectivityMeta(nodeConnectivity(props.node.last_seen_at)))
+const node = computed(() => props.data.node as NodePublic)
+const linkedPlant = computed(() => props.data.linkedPlant)
+const linkedEnvironment = computed(() => props.data.linkedEnvironment)
+const plantLocation = computed(() => props.data.plantLocation)
+const environments = computed(() => props.data.environments)
+const plantSortOrder = computed(() => props.data.plantSortOrder)
+const environmentSortOrder = computed(() => props.data.environmentSortOrder)
+const frames = computed(() => props.data.frames)
+const stats = computed(() => props.data.stats)
+const statsError = computed(() => props.data.statsError)
+const canUnavailable = computed(() => props.data.canUnavailable)
+
+const connectivity = computed(() => connectivityMeta(nodeConnectivity(node.value.last_seen_at)))
 
 const nodeFrames = computed(() =>
-  props.frames.filter((frame) => frame.node_record_id === props.node.id),
+  frames.value.filter((frame) => frame.node_record_id === node.value.id),
 )
 const latestNodeFrame = computed(() => nodeFrames.value.slice(-1))
 
@@ -84,7 +86,7 @@ async function deleteNode(): Promise<void> {
   busy.value = true
   actionError.value = null
   try {
-    const { error: requestError } = await NodeService.deleteNode({ path: { id: props.node.id } })
+    const { error: requestError } = await NodeService.deleteNode({ path: { id: node.value.id } })
     if (requestError) throw requestError
     confirmDelete.value = false
     emit('changed')
@@ -98,6 +100,13 @@ async function deleteNode(): Promise<void> {
 
 <template>
   <div class="space-y-3 pt-3">
+    <p
+      v-if="!data.node"
+      class="text-sm text-gray-500 dark:text-gray-400"
+    >
+      {{ data.missingNodeMessage ?? 'No node linked.' }}
+    </p>
+    <template v-else>
     <p
       v-if="actionError"
       class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
@@ -388,5 +397,6 @@ async function deleteNode(): Promise<void> {
       @cancel="environmentSetupOpen = false"
     />
     <NodeEditForm v-if="editing" :node="node" @saved="onFormSaved" @cancel="editing = false" />
+    </template>
   </div>
 </template>

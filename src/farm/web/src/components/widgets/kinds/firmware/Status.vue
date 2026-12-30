@@ -1,27 +1,29 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { NodePublic } from '@/api/types.gen'
+import { computed } from 'vue';
+import type { FirmwareData } from '@/components/widgets/data/types';
 
-defineOptions({ name: 'FirmwareStatus' })
+defineOptions({ name: 'FirmwareStatus' });
 
 const props = defineProps<{
-  nodes: NodePublic[]
-}>()
+  data: FirmwareData;
+}>();
 
-const reported = computed(() => props.nodes.filter((node) => node.firmware_version != null).length)
+const reported = computed(() =>
+  props.data.nodes.filter((node) => node.firmware_version != null).length,
+);
 
-const unknown = computed(() => props.nodes.length - reported.value)
+const unknown = computed(() => props.data.nodes.length - reported.value);
 
 const mixed = computed(() => {
-  const versions = new Map<string, Set<number>>()
-  for (const node of props.nodes) {
-    if (node.firmware_version == null) continue
-    const set = versions.get(node.node_type) ?? new Set<number>()
-    set.add(node.firmware_version)
-    versions.set(node.node_type, set)
+  const versions = new Map<string, Set<number>>();
+  for (const node of props.data.nodes) {
+    if (node.firmware_version == null) continue;
+    const set = versions.get(node.node_type) ?? new Set<number>();
+    set.add(node.firmware_version);
+    versions.set(node.node_type, set);
   }
-  return Array.from(versions.values()).some((set) => set.size > 1)
-})
+  return Array.from(versions.values()).some((set) => set.size > 1);
+});
 </script>
 
 <template>

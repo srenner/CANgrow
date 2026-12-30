@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import type { AlignedData } from 'uplot';
-import type { LiveChartSeries } from '@/components/LiveChart.vue';
+import { computed } from 'vue';
 import RateSlider from '@/components/ui/RateSlider.vue';
-import type { ValueBand } from '@/components/charts/valueBandsPlugin';
-import type { TimeRegion } from '@/components/charts/timeRegionsPlugin';
+import type { EnvironmentLiveSensorsFullData } from '@/components/widgets/data/types';
 import { useFeedRate } from '@/composables/useFeedRate';
 import EnvironmentLiveChart from '@/components/widgets/kinds/environment-live-sensors/parts/Chart.vue';
 
 defineOptions({ name: 'EnvironmentLiveSensorsBody' });
 
-defineProps<{
-  temperatureChartData: AlignedData;
-  temperatureSeries: LiveChartSeries[];
-  temperatureBands: TimeRegion[];
-  temperatureValueBands: ValueBand[];
-  humidityChartData: AlignedData;
-  humiditySeries: LiveChartSeries[];
-  humidityValueBands: ValueBand[];
-  xRange: [number, number] | null;
+const props = defineProps<{
+  data: EnvironmentLiveSensorsFullData;
 }>();
+
+const temperatureChartData = computed(() => props.data.temperatureChartData);
+const temperatureSeries = computed(() => props.data.temperatureSeries);
+const temperatureBands = computed(() => props.data.temperatureBands);
+const temperatureValueBands = computed(() => props.data.temperatureValueBands);
+const humidityChartData = computed(() => props.data.humidityChartData);
+const humiditySeries = computed(() => props.data.humiditySeries);
+const humidityValueBands = computed(() => props.data.humidityValueBands);
+const xRange = computed(() => props.data.xRange);
 
 const {
   feedRate,

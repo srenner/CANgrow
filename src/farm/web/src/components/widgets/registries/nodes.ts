@@ -1,35 +1,25 @@
-import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
-import type { BoardWidget } from '@/components/widgets/types'
+import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen';
+import type {
+  CanBusWidget,
+  FirmwareWidget,
+  NodeWidget,
+} from '@/components/widgets/types';
 
-export type NodesWidgetKind = 'node' | 'can-bus' | 'firmware'
+export const NODES_LAYOUT_STORAGE_KEY = 'cangrow.nodes.v1';
 
-export const NODES_LAYOUT_STORAGE_KEY = 'cangrow.nodes.v1'
-
-export interface NodeBoardWidget extends BoardWidget {
-  kind: 'node'
-  node: NodePublic
+export interface NodeWidgetContext {
+  plantLocation: string;
+  environments: EnvironmentPublic[];
+  plantSortOrder: number;
+  environmentSortOrder: number;
 }
-
-export interface CanBusBoardWidget extends BoardWidget {
-  id: 'nodes-can-bus'
-  kind: 'can-bus'
-}
-
-export interface FirmwareBoardWidget extends BoardWidget {
-  id: 'nodes-firmware'
-  kind: 'firmware'
-}
-
-export type NodesBoardWidget =
-  | NodeBoardWidget
-  | CanBusBoardWidget
-  | FirmwareBoardWidget
 
 export function nodeWidget(
   node: NodePublic,
   linkedPlant: PlantPublic | null,
   linkedEnvironment: EnvironmentPublic | null,
-): NodeBoardWidget {
+  context?: NodeWidgetContext,
+): NodeWidget {
   const primaryLink = linkedPlant
     ? {
         to: `/plant/${linkedPlant.id}`,
@@ -40,7 +30,7 @@ export function nodeWidget(
           to: `/environment/${linkedEnvironment.id}`,
           ariaLabel: `View details for ${linkedEnvironment.name}`,
         }
-      : undefined
+      : undefined;
   return {
     id: `node:${node.id}`,
     kind: 'node',
@@ -48,19 +38,27 @@ export function nodeWidget(
     defaultState: 'full',
     primaryLink,
     node,
-  }
+    linkedPlant,
+    linkedEnvironment,
+    plantLocation: context?.plantLocation,
+    environments: context?.environments,
+    plantSortOrder: context?.plantSortOrder,
+    environmentSortOrder: context?.environmentSortOrder,
+  };
 }
 
-export const CAN_BUS_WIDGET: CanBusBoardWidget = {
+export const CAN_BUS_WIDGET: CanBusWidget = {
   id: 'nodes-can-bus',
   kind: 'can-bus',
   title: 'CAN bus',
   defaultState: 'full',
-}
+};
 
-export const FIRMWARE_WIDGET: FirmwareBoardWidget = {
+export const FIRMWARE_WIDGET: FirmwareWidget = {
   id: 'nodes-firmware',
   kind: 'firmware',
   title: 'Firmware',
   defaultState: 'full',
-}
+};
+
+export type NodesBoardWidget = NodeWidget | CanBusWidget | FirmwareWidget;

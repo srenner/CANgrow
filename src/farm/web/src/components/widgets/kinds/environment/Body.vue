@@ -1,46 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { EnvironmentPublic, PlantPublic } from '@/api/types.gen';
+import type { PlantPublic } from '@/api/types.gen';
 import EnvironmentCard from '@/components/EnvironmentCard.vue';
 import LightScheduleBar from '@/components/LightScheduleBar.vue';
 import PlantCard from '@/components/PlantCard.vue';
-import {
-  useDashboardLive,
-  type DashboardTopic,
-} from '@/composables/useDashboardLive';
-import { buildEnvironmentContents } from '@/util/environmentContents';
+import type { EnvironmentFullData } from '@/components/widgets/data/types';
 import { nodeConnectivity, type NodeConnectivityValue } from '@/util/nodes';
 import type { PlantLiveReading } from '@/util/plantReadings';
 
 defineOptions({ name: 'EnvironmentBody' });
 
 const props = defineProps<{
-  environment: EnvironmentPublic;
+  data: EnvironmentFullData;
 }>();
 
-const topics = computed<DashboardTopic[]>(() => [
-  'crops',
-  'plants',
-  'nodes',
-  'plant-snapshots',
-  `schedule:${props.environment.id}`,
-]);
-
-const { crops, plants, nodes, plantSnapshots, schedules, errors } =
-  useDashboardLive(topics);
-
-const contents = computed(() => {
-  const map = buildEnvironmentContents(
-    [props.environment],
-    crops.value ?? [],
-    plants.value ?? [],
-  );
-  return map.get(props.environment.id);
-});
-
-const environmentPlants = computed(() => contents.value?.plants ?? []);
-
-const schedule = computed(() => schedules.value.get(props.environment.id) ?? null);
+const environment = computed(() => props.data.environment);
+const environmentPlants = computed(() => props.data.plants);
+const nodes = computed(() => props.data.nodes);
+const plantSnapshots = computed(() => props.data.plantSnapshots);
+const schedule = computed(() => props.data.schedule);
+const fullError = computed(() => props.data.fullError);
 
 const todayDay = computed(() => schedule.value?.active?.day ?? null);
 const tomorrowDay = computed(() =>
@@ -57,16 +36,6 @@ function lightBandsForDay(day: number | null) {
 
 const todayLightBands = computed(() => lightBandsForDay(todayDay.value));
 const tomorrowLightBands = computed(() => lightBandsForDay(tomorrowDay.value));
-
-const fullError = computed(
-  () =>
-    errors.value.crops ??
-    errors.value.plants ??
-    errors.value.nodes ??
-    errors.value['plant-snapshots'] ??
-    errors.value[`schedule:${props.environment.id}`] ??
-    null,
-);
 
 const nowMs = ref(Date.now());
 let nowTimer: ReturnType<typeof setInterval> | null = null;
@@ -86,7 +55,7 @@ onBeforeUnmount(() => {
 
 function nodeForPlant(plant: PlantPublic) {
   if (plant.node_id == null) return null;
-  return (nodes.value ?? []).find((node) => node.id === plant.node_id) ?? null;
+  return nodes.value.find((node) => node.id === plant.node_id) ?? null;
 }
 
 function plantConnectivity(plant: PlantPublic): NodeConnectivityValue {
