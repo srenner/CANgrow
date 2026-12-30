@@ -5,6 +5,7 @@ import { ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
 import type { EnvironmentPublic, PlantPublic } from '@/api/types.gen';
 import type { LiveChartAxisRanges, LiveChartSeries } from '@/components/LiveChart.vue';
 import LiveChart from '@/components/LiveChart.vue';
+import LightScheduleDays from '@/components/LightScheduleDays.vue';
 import PlantGauges from '@/components/plant/PlantGauges.vue';
 import CircleGauge from '@/components/ui/CircleGauge.vue';
 import {
@@ -32,7 +33,7 @@ const topics = computed<DashboardTopic[]>(() =>
     : ['plant-snapshots'],
 );
 const { plantSnapshots, snapshots } = useDashboardLive(topics);
-const { activeTargets } = useScheduleTargets(
+const { schedule, activeTargets } = useScheduleTargets(
   () => props.environment?.id ?? null,
 );
 const {
@@ -165,6 +166,12 @@ const environmentHumidityAriaLabel = computed(() => {
         {{ environment.name }}
       </RouterLink>
     </p>
+    <LightScheduleDays
+      v-if="environment"
+      class="mb-3"
+      :schedule="schedule"
+      :label="environment.name"
+    />
     <div v-if="reading?.sensor_fault || !reading" class="flex flex-wrap items-center gap-3">
       <span
         v-if="reading?.sensor_fault"

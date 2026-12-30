@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { EnvironmentPublic, PlantPublic } from '@/api/types.gen';
 import EnvironmentCard from '@/components/EnvironmentCard.vue';
-import LightScheduleBar from '@/components/LightScheduleBar.vue';
+import LightScheduleDays from '@/components/LightScheduleDays.vue';
 import PlantCard from '@/components/PlantCard.vue';
 import { useDashboardLive } from '@/composables/useDashboardLive';
 import { useScheduleTargets } from '@/composables/useScheduleTargets';
@@ -46,22 +46,6 @@ const fullError = computed(
     null,
 );
 
-const todayDay = computed(() => schedule.value?.active?.day ?? null);
-const tomorrowDay = computed(() =>
-  todayDay.value == null ? null : (todayDay.value + 1) % 7,
-);
-
-function lightBandsForDay(day: number | null) {
-  const activeSchedule = schedule.value;
-  if (!activeSchedule || day == null) return [];
-  return (activeSchedule.bands ?? []).filter(
-    (band) => band.kind === 'light' && band.day === day,
-  );
-}
-
-const todayLightBands = computed(() => lightBandsForDay(todayDay.value));
-const tomorrowLightBands = computed(() => lightBandsForDay(tomorrowDay.value));
-
 const nowMs = ref(Date.now());
 let nowTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -98,22 +82,11 @@ function readingFor(plant: PlantPublic): PlantLiveReading | null {
     <p v-if="fullError" class="mb-2 text-xs text-amber-700 dark:text-amber-400">
       {{ fullError }}
     </p>
-    <div v-if="todayDay != null" class="mb-3 w-full space-y-1.5">
-      <LightScheduleBar
-        :bands="todayLightBands"
-        :now-minute="schedule?.active?.minute ?? null"
-        :label="`${environment.name} today light schedule`"
-        day-label="Today"
-        show-axis
-        compact
-      />
-      <LightScheduleBar
-        :bands="tomorrowLightBands"
-        :label="`${environment.name} tomorrow light schedule`"
-        day-label="Tomorrow"
-        compact
-      />
-    </div>
+    <LightScheduleDays
+      class="mb-3"
+      :schedule="schedule"
+      :label="environment.name"
+    />
     <EnvironmentCard
       embedded
       :env="environment"

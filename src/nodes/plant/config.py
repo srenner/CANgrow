@@ -9,7 +9,7 @@ NODE_TYPE = "plant"
 NODE_TYPE_CODE = 0x02
 NODE_ID = 0  # bench override; 0 = ask the farm for an assignment
 PROTOCOL_VERSION = 1
-FW_VERSION = 2
+FW_VERSION = 3
 
 CAN_BITRATE = 500_000
 CAN_CRYSTAL_HZ = 16_000_000
@@ -24,6 +24,7 @@ PULSES_PER_LITER = 450.0  # Adafruit 828 (1/2" flow meter)
 READ_INTERVAL_MS = 250
 REPORT_INTERVAL_MS = 500
 SOIL_TEMPERATURE_SMOOTHING = 0.125  # weight of each new reading (1/8)
+SOIL_MOISTURE_SMOOTHING = 0.125  # weight of each new reading (1/8)
 HEARTBEAT_INTERVAL_MS = 5_000
 FLOW_SAMPLE_MS = 1_000
 HELLO_TX_JITTER_MS = 250

@@ -52,7 +52,7 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
       Soil {{ formatMeasurement(reading?.soil_temperature, 0) }} °C
     </span>
     <span class="text-gray-600 dark:text-gray-400">
-      Environment {{ formatMeasurement(environmentTemperature, 0) }} °C /
+      Air {{ formatMeasurement(environmentTemperature, 0) }} °C /
       {{ formatMeasurement(environmentHumidity, 0) }} %
     </span>
     <span v-if="reading?.sensor_fault" class="text-xs text-amber-700 dark:text-amber-400">

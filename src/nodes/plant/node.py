@@ -32,6 +32,7 @@ from config import (
     READ_INTERVAL_MS,
     REPORT_INTERVAL_MS,
     SENSOR_FAIL_LIMIT,
+    SOIL_MOISTURE_SMOOTHING,
     SOIL_TEMPERATURE_SMOOTHING,
 )
 
@@ -56,6 +57,7 @@ class Node:
         self.soil_moisture = None
         self.soil_temperature = None
         self._temperature_filter_ready = False
+        self._moisture_filter_ready = False
         self.sensor_fault = False
         self.sensor_fail_count = 0
         self.flow_stalled = False
@@ -187,6 +189,7 @@ class Node:
         self.provisioned = True
         self.override = False
         self._temperature_filter_ready = False
+        self._moisture_filter_ready = False
         self.next_read = 0.0
         self.next_report = 0.0
         self.next_heartbeat = now
@@ -397,6 +400,7 @@ class Node:
             if not self.sensor_fault:
                 self.sensor_fault = True
                 self._temperature_filter_ready = False
+                self._moisture_filter_ready = False
                 self._close_valve()
             return
 
@@ -407,12 +411,19 @@ class Node:
             if self.sensor_fail_count >= SENSOR_FAIL_LIMIT:
                 self.sensor_fault = True
                 self._temperature_filter_ready = False
+                self._moisture_filter_ready = False
                 self._close_valve()
             return
 
         self.sensor_fail_count = 0
         self.sensor_fault = False
-        self.soil_moisture = moisture
+        if self._moisture_filter_ready:
+            self.soil_moisture += (
+                moisture - self.soil_moisture
+            ) * SOIL_MOISTURE_SMOOTHING
+        else:
+            self.soil_moisture = moisture
+            self._moisture_filter_ready = True
         if self._temperature_filter_ready:
             self.soil_temperature += (
                 temperature - self.soil_temperature

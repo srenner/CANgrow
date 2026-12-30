@@ -88,9 +88,9 @@ missing; in that case moisture and temperature read 0 and bit1 is set. The
 environment node stays silent without a sensor, but a plant still needs to
 report valve state and flow.
 
-Soil temperature is smoothed: every reading moves the reported value 1/8 of the
-way toward the new value. The filter restarts from the first good reading after
-boot, reprovisioning, or a sensor fault.
+Soil temperature and soil moisture are smoothed: every reading moves the
+reported value 1/8 of the way toward the new value. Each filter restarts from
+the first good reading after boot, reprovisioning, or a sensor fault.
 
 ## Safety
 
