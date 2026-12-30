@@ -28,3 +28,35 @@ export function formatAge(ageMs: number | null | undefined): string {
   if (ageMs < 3_600_000) return `${Math.floor(ageMs / 60_000)}m ago`
   return `${Math.floor(ageMs / 3_600_000)}h ago`
 }
+
+export const CAN_BUS_BITRATE = 500_000
+export const CAN_BUS_WINDOW_MS = 5_000
+// Classic CAN base frame: 47 bits standard, 67 bits extended, plus 8 bits per payload byte.
+const CAN_STANDARD_FRAME_BITS = 47
+const CAN_EXTENDED_FRAME_BITS = 67
+// Approximate worst-case bit stuffing overhead (a stuff bit after five identical bits).
+const CAN_STUFFING_FACTOR = 1.2
+
+export function estimateCanFrameBits(canId: number, dataHex: string): number {
+  const dataBytes = Math.min(8, Math.floor(dataHex.length / 2))
+  const baseBits = canId > 0x7ff ? CAN_EXTENDED_FRAME_BITS : CAN_STANDARD_FRAME_BITS
+  return (baseBits + dataBytes * 8) * CAN_STUFFING_FACTOR
+}
+
+export function estimateCanBusUtilizationPercent(
+  frames: ReadonlyArray<{ timestamp: number; can_id: number; data: string }>,
+  framesPerSecond: number,
+  nowMs: number,
+): number {
+  if (framesPerSecond <= 0) return 0
+  const cutoff = nowMs - CAN_BUS_WINDOW_MS
+  const recent = frames.filter((frame) => frame.timestamp >= cutoff)
+  if (recent.length === 0) return 0
+  const totalBits = recent.reduce(
+    (sum, frame) => sum + estimateCanFrameBits(frame.can_id, frame.data),
+    0,
+  )
+  const averageFrameBits = totalBits / recent.length
+  const utilization = ((framesPerSecond * averageFrameBits) / CAN_BUS_BITRATE) * 100
+  return Math.min(100, Math.max(0, utilization))
+}

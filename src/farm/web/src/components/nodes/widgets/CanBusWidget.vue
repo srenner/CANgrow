@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -10,7 +10,11 @@ import {
 import type { CanBusSummary, NodePublic, SystemStatusPublic } from '@/api/types.gen'
 import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue'
 import type { CanBusFrame } from '@/composables/useCanBusStream'
-import { formatAge, formatCanId } from '@/util/canTelemetry'
+import {
+  estimateCanBusUtilizationPercent,
+  formatAge,
+  formatCanId,
+} from '@/util/canTelemetry'
 
 defineOptions({ name: 'CanBusWidget' })
 
@@ -31,6 +35,35 @@ const emit = defineEmits<{
 
 const selectedNode = ref('all')
 const framesExpanded = ref(false)
+const nowMs = ref(Date.now())
+
+let ticker: number | null = null
+
+onMounted(() => {
+  ticker = window.setInterval(() => {
+    if (!props.paused) nowMs.value = Date.now()
+  }, 1000)
+})
+
+onBeforeUnmount(() => {
+  if (ticker !== null) window.clearInterval(ticker)
+})
+
+const busUtilization = computed(() => {
+  if (!props.summary) return null
+  return estimateCanBusUtilizationPercent(
+    props.frames,
+    props.summary.frames_per_second,
+    nowMs.value,
+  )
+})
+
+const busUtilizationBarClass = computed(() => {
+  const value = busUtilization.value ?? 0
+  if (value >= 80) return 'bg-red-500'
+  if (value >= 50) return 'bg-amber-500'
+  return 'bg-emerald-500'
+})
 
 const heartbeatAge = computed(() => {
   const lastSeen = props.systemStatus?.last_seen_at
@@ -131,6 +164,29 @@ const emptyText = computed(() => {
         </dd>
       </div>
     </dl>
+
+    <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
+      <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+        <span>Bus utilization (est.)</span>
+        <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+          {{ busUtilization != null ? `${busUtilization.toFixed(1)}%` : '—' }}
+        </span>
+      </div>
+      <div
+        class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+        role="progressbar"
+        aria-label="Estimated CAN bus utilization"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="busUtilization != null ? Math.round(busUtilization) : 0"
+      >
+        <div
+          class="h-full rounded-full transition-[width] duration-500"
+          :class="busUtilizationBarClass"
+          :style="{ width: `${busUtilization ?? 0}%` }"
+        ></div>
+      </div>
+    </div>
 
     <template v-if="!unavailableMessage">
       <div class="flex flex-wrap items-end justify-between gap-2 border-t border-gray-200 pt-3 dark:border-gray-800">
