@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CpuChipIcon } from '@heroicons/vue/24/outline';
 import type { NodePublic } from '@/api/types.gen';
+import BandwidthBlocks from '@/components/widgets/BandwidthBlocks.vue';
+import StatusChip from '@/components/widgets/StatusChip.vue';
+import WidgetStatusBar from '@/components/widgets/WidgetStatusBar.vue';
 import {
   useDashboardLive,
   type DashboardTopic,
@@ -26,11 +30,17 @@ const node = computed<NodePublic | null>(() => {
   return nodes.value?.find((item) => item.id === current.id) ?? current;
 });
 
-const connectivity = computed(() =>
-  node.value
-    ? connectivityMeta(nodeConnectivity(node.value.last_seen_at))
-    : null,
+const connectivityState = computed(() =>
+  node.value ? nodeConnectivity(node.value.last_seen_at) : null,
 );
+const connectivity = computed(() =>
+  connectivityState.value ? connectivityMeta(connectivityState.value) : null,
+);
+const connectivityTone = computed(() => {
+  if (connectivityState.value === 'online') return 'success';
+  if (connectivityState.value === 'offline') return 'danger';
+  return 'neutral';
+});
 
 const stats = computed(() =>
   node.value != null ? (canNodeStats.value.get(node.value.id) ?? null) : null,
@@ -43,36 +53,49 @@ const canUnavailable = computed(() =>
   ),
 );
 
-const trafficLabel = computed(() => {
-  if (canUnavailable.value) return canUnavailable.value;
-  if (statsError.value) return 'CAN stats unavailable';
-  if (!stats.value) return 'No CAN traffic';
-  if (stats.value.stale) return 'CAN stats stale';
-  return `RX ${stats.value.rx_frames} · TX ${stats.value.tx_frames} · ${stats.value.frames_per_second.toFixed(1)} fps`;
+const trafficMessage = computed<{ label: string; tone: 'warning' | 'neutral' } | null>(() => {
+  if (canUnavailable.value) return { label: canUnavailable.value, tone: 'warning' };
+  if (statsError.value) return { label: 'CAN stats unavailable', tone: 'warning' };
+  if (!stats.value) return { label: 'No CAN traffic', tone: 'neutral' };
+  if (stats.value.stale) return { label: 'CAN stats stale', tone: 'warning' };
+  return null;
 });
+const rxTxLabel = computed(() =>
+  stats.value ? `RX ${stats.value.rx_frames} · TX ${stats.value.tx_frames}` : '',
+);
+const fpsLabel = computed(() =>
+  stats.value ? `${stats.value.frames_per_second.toFixed(1)} fps` : '',
+);
 </script>
 
 <template>
-  <span
-    v-if="!node"
-    class="text-xs text-gray-500 dark:text-gray-400"
-  >
-    No node linked
-  </span>
-  <div
-    v-else
-    class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400"
-  >
-    <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 font-medium"
-      :class="connectivity?.badgeClass"
+  <StatusChip v-if="!node">No node linked</StatusChip>
+  <WidgetStatusBar v-else>
+    <StatusChip
+      :tone="connectivityTone"
+      :dot="connectivityState === 'unknown'"
     >
       {{ connectivity?.label }}
-    </span>
-    <span class="whitespace-nowrap"> CAN {{ node.node_id ?? '—' }} </span>
-    <span class="whitespace-nowrap"> FW {{ firmwareVersionLabel(node) }} </span>
-    <span class="whitespace-nowrap tabular-nums">
-      {{ trafficLabel }}
-    </span>
-  </div>
+    </StatusChip>
+    <StatusChip
+      :aria-label="`CAN node ${node.node_id ?? 'unknown'}`"
+      :title="`CAN node ${node.node_id ?? '—'}`"
+    >
+      <template #icons>
+        <CpuChipIcon class="size-4 shrink-0" aria-hidden="true" />
+      </template>
+      {{ node.node_id ?? '—' }}
+    </StatusChip>
+    <StatusChip>FW {{ firmwareVersionLabel(node) }}</StatusChip>
+    <StatusChip v-if="trafficMessage" :tone="trafficMessage.tone">
+      {{ trafficMessage.label }}
+    </StatusChip>
+    <template v-else>
+      <StatusChip>{{ rxTxLabel }}</StatusChip>
+      <StatusChip>
+        <BandwidthBlocks :fps="stats?.frames_per_second ?? null" />
+        {{ fpsLabel }}
+      </StatusChip>
+    </template>
+  </WidgetStatusBar>
 </template>
