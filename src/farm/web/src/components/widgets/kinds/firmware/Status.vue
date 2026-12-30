@@ -1,22 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { FirmwareData } from '@/components/widgets/data/types';
+import { useDashboardLive } from '@/composables/useDashboardLive';
 
 defineOptions({ name: 'FirmwareStatus' });
 
-const props = defineProps<{
-  data: FirmwareData;
-}>();
+const { nodes } = useDashboardLive(['nodes']);
+const nodeList = computed(() => nodes.value ?? []);
 
 const reported = computed(() =>
-  props.data.nodes.filter((node) => node.firmware_version != null).length,
+  nodeList.value.filter((node) => node.firmware_version != null).length,
 );
 
-const unknown = computed(() => props.data.nodes.length - reported.value);
+const unknown = computed(() => nodeList.value.length - reported.value);
 
 const mixed = computed(() => {
   const versions = new Map<string, Set<number>>();
-  for (const node of props.data.nodes) {
+  for (const node of nodeList.value) {
     if (node.firmware_version == null) continue;
     const set = versions.get(node.node_type) ?? new Set<number>();
     set.add(node.firmware_version);

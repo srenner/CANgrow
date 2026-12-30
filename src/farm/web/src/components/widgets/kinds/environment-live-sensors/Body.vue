@@ -1,24 +1,27 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import RateSlider from '@/components/ui/RateSlider.vue';
-import type { EnvironmentLiveSensorsFullData } from '@/components/widgets/data/types';
+import { useEnvironmentLiveCharts } from '@/composables/useEnvironmentLiveCharts';
 import { useFeedRate } from '@/composables/useFeedRate';
+import { useScheduleTargets } from '@/composables/useScheduleTargets';
 import EnvironmentLiveChart from '@/components/widgets/kinds/environment-live-sensors/parts/Chart.vue';
 
 defineOptions({ name: 'EnvironmentLiveSensorsBody' });
 
 const props = defineProps<{
-  data: EnvironmentLiveSensorsFullData;
+  environmentId: number;
 }>();
 
-const temperatureChartData = computed(() => props.data.temperatureChartData);
-const temperatureSeries = computed(() => props.data.temperatureSeries);
-const temperatureBands = computed(() => props.data.temperatureBands);
-const temperatureValueBands = computed(() => props.data.temperatureValueBands);
-const humidityChartData = computed(() => props.data.humidityChartData);
-const humiditySeries = computed(() => props.data.humiditySeries);
-const humidityValueBands = computed(() => props.data.humidityValueBands);
-const xRange = computed(() => props.data.xRange);
+const { activeTargets } = useScheduleTargets(() => props.environmentId);
+const {
+  temperatureChartData,
+  temperatureChartSeries,
+  relayBands: temperatureBands,
+  temperatureValueBands,
+  humidityChartData,
+  humidityChartSeries,
+  humidityValueBands,
+  xRange,
+} = useEnvironmentLiveCharts(() => props.environmentId, activeTargets);
 
 const {
   feedRate,
@@ -37,7 +40,7 @@ const {
       </h4>
       <EnvironmentLiveChart
         :chart-data="temperatureChartData"
-        :series="temperatureSeries"
+        :series="temperatureChartSeries"
         :bands="temperatureBands"
         :value-bands="temperatureValueBands"
         :x-range="xRange"
@@ -49,7 +52,7 @@ const {
       </h4>
       <EnvironmentLiveChart
         :chart-data="humidityChartData"
-        :series="humiditySeries"
+        :series="humidityChartSeries"
         :value-bands="humidityValueBands"
         :x-range="xRange"
       />

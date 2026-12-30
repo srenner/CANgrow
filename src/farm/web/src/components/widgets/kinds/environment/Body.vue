@@ -1,25 +1,50 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { PlantPublic } from '@/api/types.gen';
+import type { EnvironmentPublic, PlantPublic } from '@/api/types.gen';
 import EnvironmentCard from '@/components/EnvironmentCard.vue';
 import LightScheduleBar from '@/components/LightScheduleBar.vue';
 import PlantCard from '@/components/PlantCard.vue';
-import type { EnvironmentFullData } from '@/components/widgets/data/types';
+import { useDashboardLive } from '@/composables/useDashboardLive';
+import { useScheduleTargets } from '@/composables/useScheduleTargets';
+import { buildEnvironmentContents } from '@/util/environmentContents';
 import { nodeConnectivity, type NodeConnectivityValue } from '@/util/nodes';
 import type { PlantLiveReading } from '@/util/plantReadings';
 
 defineOptions({ name: 'EnvironmentBody' });
 
 const props = defineProps<{
-  data: EnvironmentFullData;
+  environment: EnvironmentPublic;
 }>();
 
-const environment = computed(() => props.data.environment);
-const environmentPlants = computed(() => props.data.plants);
-const nodes = computed(() => props.data.nodes);
-const plantSnapshots = computed(() => props.data.plantSnapshots);
-const schedule = computed(() => props.data.schedule);
-const fullError = computed(() => props.data.fullError);
+const { crops, plants, nodes, plantSnapshots, errors } = useDashboardLive([
+  'crops',
+  'plants',
+  'nodes',
+  'plant-snapshots',
+]);
+const { schedule, scheduleError } = useScheduleTargets(
+  () => props.environment.id,
+);
+
+const environment = computed(() => props.environment);
+const environmentPlants = computed(
+  () =>
+    buildEnvironmentContents(
+      [props.environment],
+      crops.value ?? [],
+      plants.value ?? [],
+    ).get(props.environment.id)?.plants ?? [],
+);
+const nodeList = computed(() => nodes.value ?? []);
+const fullError = computed(
+  () =>
+    errors.value.crops ??
+    errors.value.plants ??
+    errors.value.nodes ??
+    errors.value['plant-snapshots'] ??
+    scheduleError.value ??
+    null,
+);
 
 const todayDay = computed(() => schedule.value?.active?.day ?? null);
 const tomorrowDay = computed(() =>
@@ -55,7 +80,7 @@ onBeforeUnmount(() => {
 
 function nodeForPlant(plant: PlantPublic) {
   if (plant.node_id == null) return null;
-  return nodes.value.find((node) => node.id === plant.node_id) ?? null;
+  return nodeList.value.find((node) => node.id === plant.node_id) ?? null;
 }
 
 function plantConnectivity(plant: PlantPublic): NodeConnectivityValue {

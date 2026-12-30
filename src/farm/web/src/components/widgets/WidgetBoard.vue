@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue';
 import WidgetIcon from '@/components/widgets/WidgetIcon.vue';
 import WidgetShell from '@/components/widgets/WidgetShell.vue';
 import { definitionFor } from '@/components/widgets/registry';
-import { useWidgetBoardData } from '@/components/widgets/data/useWidgetBoardData';
 import type { WidgetInstance } from '@/components/widgets/types';
 import { useWidgetLayout, type WidgetState } from '@/composables/useWidgetLayout';
 
@@ -46,10 +45,58 @@ function widgetState(widget: WidgetInstance): WidgetState {
   return stateFor(widget.id, widget.defaultState);
 }
 
-const { statusDataFor, fullDataFor, refresh } = useWidgetBoardData(
-  () => props.widgets,
-  widgetState,
-);
+function statusPropsFor(widget: WidgetInstance): Record<string, unknown> {
+  switch (widget.kind) {
+    case 'environment':
+      return { environment: widget.environment };
+    case 'environment-live-sensors':
+      return { environmentId: widget.environmentId };
+    case 'can-bus':
+    case 'firmware':
+      return {};
+    case 'node':
+      return { node: widget.node };
+    case 'plant-summary':
+      return { plant: widget.plant, environment: widget.environment };
+    case 'plant-live-sensors':
+      return { plantId: widget.plantId, environmentId: widget.environmentId };
+    case 'plant-history':
+      return { plantId: widget.plantId, cropId: widget.cropId };
+  }
+}
+
+function bodyPropsFor(widget: WidgetInstance): Record<string, unknown> {
+  switch (widget.kind) {
+    case 'environment':
+      return { environment: widget.environment };
+    case 'environment-live-sensors':
+      return { environmentId: widget.environmentId };
+    case 'can-bus':
+    case 'firmware':
+      return {};
+    case 'node':
+      return {
+        node: widget.node,
+        missingNodeMessage: widget.missingNodeMessage,
+        linkedPlant: widget.linkedPlant,
+        linkedEnvironment: widget.linkedEnvironment,
+        plantLocation: widget.plantLocation,
+        environments: widget.environments,
+        plantSortOrder: widget.plantSortOrder,
+        environmentSortOrder: widget.environmentSortOrder,
+      };
+    case 'plant-summary':
+      return { plant: widget.plant, environment: widget.environment };
+    case 'plant-live-sensors':
+      return {
+        plantId: widget.plantId,
+        environmentId: widget.environmentId,
+        soilMoistureRange: widget.soilMoistureRange,
+      };
+    case 'plant-history':
+      return { plantId: widget.plantId, cropId: widget.cropId };
+  }
+}
 
 const orderedWidgets = computed<WidgetInstance[]>(() => {
   const byId = new Map(props.widgets.map((widget) => [widget.id, widget]));
@@ -59,7 +106,6 @@ const orderedWidgets = computed<WidgetInstance[]>(() => {
 });
 
 function onWidgetChanged(): void {
-  refresh();
   emit('changed');
 }
 
@@ -152,12 +198,12 @@ function onDrop(event: DragEvent, targetId: string): void {
       <template #status>
         <component
           :is="definitionFor(widget).status"
-          :data="statusDataFor(widget)"
+          v-bind="statusPropsFor(widget)"
         />
       </template>
       <component
         :is="definitionFor(widget).body"
-        :data="fullDataFor(widget)"
+        v-bind="bodyPropsFor(widget)"
         @changed="onWidgetChanged"
       />
     </WidgetShell>

@@ -1,28 +1,34 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import NodeMapStatus from '@/components/widgets/kinds/can-bus/parts/NodeMapStatus.vue';
 import CanBusStatusView from '@/components/widgets/kinds/can-bus/parts/CanBusSummaryStatus.vue';
-import type { CanBusStatusData } from '@/components/widgets/data/types';
+import { useDashboardLive } from '@/composables/useDashboardLive';
+import { canBusUnavailableMessage } from '@/util/canBus';
 
 defineOptions({ name: 'CanBusStatus' });
 
-defineProps<{
-  data: CanBusStatusData;
-}>();
+const { systemStatus, canSummary, canFramesPaused, errors } = useDashboardLive([
+  'system-status',
+  'can-summary',
+]);
+
+const unavailableMessage = computed(() =>
+  canBusUnavailableMessage(
+    systemStatus.value,
+    errors.value['system-status'] ?? null,
+  ),
+);
+const summaryError = computed(() => errors.value['can-summary'] ?? null);
 </script>
 
 <template>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-    <NodeMapStatus
-      :nodes="data.nodes"
-      :system-status="data.systemStatus"
-      :system-status-error="data.systemStatusError"
-      :nodes-error="data.nodesError"
-    />
+    <NodeMapStatus />
     <CanBusStatusView
-      :summary="data.summary"
-      :paused="data.paused"
-      :unavailable-message="data.unavailableMessage"
-      :summary-error="data.summaryError"
+      :summary="canSummary"
+      :paused="canFramesPaused"
+      :unavailable-message="unavailableMessage"
+      :summary-error="summaryError"
     />
   </div>
 </template>

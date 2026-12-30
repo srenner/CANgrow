@@ -1,27 +1,50 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import NodeMap from '@/components/widgets/kinds/can-bus/parts/NodeMap.vue';
 import CanBusPanel from '@/components/widgets/kinds/can-bus/parts/CanBusPanel.vue';
-import type { CanBusFullData } from '@/components/widgets/data/types';
+import { useDashboardLive } from '@/composables/useDashboardLive';
+import { canBusUnavailableMessage } from '@/util/canBus';
 
 defineOptions({ name: 'CanBusBody' });
 
-defineProps<{
-  data: CanBusFullData;
-}>();
+const {
+  nodes,
+  systemStatus,
+  canSummary,
+  canFrames,
+  canFramesPaused,
+  errors,
+  toggleCanFramesPaused,
+  clearCanFrames,
+} = useDashboardLive([
+  'system-status',
+  'can-summary',
+  'nodes',
+  'can-frames',
+]);
+
+const nodeList = computed(() => nodes.value ?? []);
+const unavailableMessage = computed(() =>
+  canBusUnavailableMessage(
+    systemStatus.value,
+    errors.value['system-status'] ?? null,
+  ),
+);
+const summaryError = computed(() => errors.value['can-summary'] ?? null);
 </script>
 
 <template>
   <div class="space-y-3 pt-3">
     <CanBusPanel
-      :summary="data.summary"
-      :system-status="data.systemStatus"
-      :frames="data.frames"
-      :nodes="data.nodes ?? []"
-      :paused="data.paused"
-      :unavailable-message="data.unavailableMessage"
-      :summary-error="data.summaryError"
-      @toggle-pause="data.togglePause()"
-      @clear="data.clearFrames()"
+      :summary="canSummary"
+      :system-status="systemStatus"
+      :frames="canFrames"
+      :nodes="nodeList"
+      :paused="canFramesPaused"
+      :unavailable-message="unavailableMessage"
+      :summary-error="summaryError"
+      @toggle-pause="toggleCanFramesPaused()"
+      @clear="clearCanFrames()"
     />
     <section
       aria-labelledby="can-bus-node-map-heading"
@@ -33,15 +56,7 @@ defineProps<{
       >
         Node map
       </h4>
-      <NodeMap
-        :nodes="data.nodes ?? []"
-        :environments="data.environments"
-        :plants="data.plants"
-        :crops="data.crops"
-        :system-status="data.systemStatus"
-        :service-status-error="data.systemStatusError"
-        :refresh-topics="data.refreshTopics"
-      />
+      <NodeMap />
     </section>
   </div>
 </template>

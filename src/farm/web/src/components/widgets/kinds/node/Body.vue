@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/24/outline'
-import type { NodePublic } from '@/api/types.gen'
+import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen'
 import { Node as NodeService } from '@/api/sdk.gen'
 import CanNodeIcon from '@/components/CanNodeIcon.vue'
 import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue'
@@ -10,8 +10,12 @@ import NodeTypeIcon from '@/components/NodeTypeIcon.vue'
 import EnvironmentSetupForm from '@/components/nodes/EnvironmentSetupForm.vue'
 import NodeEditForm from '@/components/nodes/NodeEditForm.vue'
 import PlantSetupForm from '@/components/nodes/PlantSetupForm.vue'
-import type { NodeFullData } from '@/components/widgets/data/types'
+import {
+  useDashboardLive,
+  type DashboardTopic,
+} from '@/composables/useDashboardLive'
 import { apiErrorMessage } from '@/util/apiError'
+import { canBusUnavailableMessage } from '@/util/canBus'
 import { firmwareVersionLabel, formatAge, protocolVersionLabel } from '@/util/canTelemetry'
 import { formatDateTime } from '@/util/dates'
 import { connectivityMeta, nodeConnectivity, nodeStatusMeta, nodeTypeLabel } from '@/util/nodes'
@@ -19,24 +23,97 @@ import { connectivityMeta, nodeConnectivity, nodeStatusMeta, nodeTypeLabel } fro
 defineOptions({ name: 'NodeBody' })
 
 const props = defineProps<{
-  data: NodeFullData
+  node: NodePublic | null
+  missingNodeMessage?: string
+  linkedPlant?: PlantPublic | null
+  linkedEnvironment?: EnvironmentPublic | null
+  plantLocation?: string
+  environments?: EnvironmentPublic[]
+  plantSortOrder?: number
+  environmentSortOrder?: number
 }>()
 
 const emit = defineEmits<{
   changed: []
 }>()
 
-const node = computed(() => props.data.node as NodePublic)
-const linkedPlant = computed(() => props.data.linkedPlant)
-const linkedEnvironment = computed(() => props.data.linkedEnvironment)
-const plantLocation = computed(() => props.data.plantLocation)
-const environments = computed(() => props.data.environments)
-const plantSortOrder = computed(() => props.data.plantSortOrder)
-const environmentSortOrder = computed(() => props.data.environmentSortOrder)
-const frames = computed(() => props.data.frames)
-const stats = computed(() => props.data.stats)
-const statsError = computed(() => props.data.statsError)
-const canUnavailable = computed(() => props.data.canUnavailable)
+const topics = computed<DashboardTopic[]>(() => {
+  if (props.node == null) return []
+  const list: DashboardTopic[] = [
+    'can-node-stats',
+    'system-status',
+    'can-frames',
+  ]
+  if (
+    props.environments === undefined ||
+    props.linkedPlant === undefined ||
+    props.linkedEnvironment === undefined ||
+    props.plantLocation === undefined
+  ) {
+    list.push('environments', 'plants', 'crops')
+  }
+  return list
+})
+
+const {
+  environments: liveEnvironments,
+  plants,
+  crops,
+  canFrames,
+  canNodeStats,
+  errors,
+  systemStatus,
+} = useDashboardLive(topics)
+
+const node = computed(() => props.node as NodePublic)
+const environments = computed(
+  () => props.environments ?? liveEnvironments.value ?? [],
+)
+const plantList = computed(() => plants.value ?? [])
+const linkedPlant = computed<PlantPublic | null>(() => {
+  if (props.linkedPlant !== undefined) return props.linkedPlant
+  if (props.node == null) return null
+  return (
+    plantList.value.find((plant) => plant.node_id === props.node?.id) ?? null
+  )
+})
+const linkedEnvironment = computed<EnvironmentPublic | null>(() => {
+  if (props.linkedEnvironment !== undefined) return props.linkedEnvironment
+  if (props.node == null) return null
+  return (
+    environments.value.find((environment) => environment.node_id === props.node?.id) ??
+    null
+  )
+})
+const plantLocation = computed(() => {
+  if (props.plantLocation !== undefined) return props.plantLocation
+  const plant = linkedPlant.value
+  if (!plant) return 'Unplaced'
+  if (plant.crop_id != null) {
+    const crop = (crops.value ?? []).find((item) => item.id === plant.crop_id)
+    return crop?.name ? `Crop: ${crop.name}` : 'In a crop'
+  }
+  if (plant.environment_id != null) {
+    const environment = environments.value.find((item) => item.id === plant.environment_id)
+    return environment?.name ? `Environment: ${environment.name}` : 'In an environment'
+  }
+  return 'Unplaced'
+})
+const plantSortOrder = computed(() => props.plantSortOrder ?? plantList.value.length)
+const environmentSortOrder = computed(
+  () => props.environmentSortOrder ?? environments.value.length + 1,
+)
+const frames = computed(() => canFrames.value)
+const stats = computed(() =>
+  props.node != null ? (canNodeStats.value.get(props.node.id) ?? null) : null,
+)
+const statsError = computed(() => errors.value['can-node-stats'] ?? null)
+const canUnavailable = computed(() =>
+  canBusUnavailableMessage(
+    systemStatus.value,
+    errors.value['system-status'] ?? null,
+  ),
+)
 
 const connectivity = computed(() => connectivityMeta(nodeConnectivity(node.value.last_seen_at)))
 
@@ -101,10 +178,10 @@ async function deleteNode(): Promise<void> {
 <template>
   <div class="space-y-3 pt-3">
     <p
-      v-if="!data.node"
+      v-if="!node"
       class="text-sm text-gray-500 dark:text-gray-400"
     >
-      {{ data.missingNodeMessage ?? 'No node linked.' }}
+      {{ missingNodeMessage ?? 'No node linked.' }}
     </p>
     <template v-else>
     <p

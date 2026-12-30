@@ -1,27 +1,48 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { NodeStatusData } from '@/components/widgets/data/types';
+import type { NodePublic } from '@/api/types.gen';
+import {
+  useDashboardLive,
+  type DashboardTopic,
+} from '@/composables/useDashboardLive';
 import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
 import { firmwareVersionLabel } from '@/util/canTelemetry';
+import { canBusUnavailableMessage } from '@/util/canBus';
 
 defineOptions({ name: 'NodeStatus' });
 
 const props = defineProps<{
-  data: NodeStatusData;
+  node: NodePublic | null;
 }>();
 
-const node = computed(() => props.data.node);
+const topics = computed<DashboardTopic[]>(() =>
+  props.node == null ? [] : ['can-node-stats', 'system-status'],
+);
+const { canNodeStats, errors, systemStatus } = useDashboardLive(topics);
 
 const connectivity = computed(() =>
-  node.value ? connectivityMeta(nodeConnectivity(node.value.last_seen_at)) : null,
+  props.node
+    ? connectivityMeta(nodeConnectivity(props.node.last_seen_at))
+    : null,
+);
+
+const stats = computed(() =>
+  props.node != null ? (canNodeStats.value.get(props.node.id) ?? null) : null,
+);
+const statsError = computed(() => errors.value['can-node-stats'] ?? null);
+const canUnavailable = computed(() =>
+  canBusUnavailableMessage(
+    systemStatus.value,
+    errors.value['system-status'] ?? null,
+  ),
 );
 
 const trafficLabel = computed(() => {
-  if (props.data.canUnavailable) return props.data.canUnavailable;
-  if (props.data.statsError) return 'CAN stats unavailable';
-  if (!props.data.stats) return 'No CAN traffic';
-  if (props.data.stats.stale) return 'CAN stats stale';
-  return `RX ${props.data.stats.rx_frames} · TX ${props.data.stats.tx_frames} · ${props.data.stats.frames_per_second.toFixed(1)} fps`;
+  if (canUnavailable.value) return canUnavailable.value;
+  if (statsError.value) return 'CAN stats unavailable';
+  if (!stats.value) return 'No CAN traffic';
+  if (stats.value.stale) return 'CAN stats stale';
+  return `RX ${stats.value.rx_frames} · TX ${stats.value.tx_frames} · ${stats.value.frames_per_second.toFixed(1)} fps`;
 });
 </script>
 
