@@ -113,10 +113,5 @@ const mixedTypes = computed(() => {
       No nodes to report firmware for yet.
     </p>
 
-    <p class="text-xs text-gray-500 dark:text-gray-400">
-      Nodes report firmware in VERSION frames. A node that has not sent VERSION since firmware
-      reporting was added shows Not reported. Mixed versions are informational, not an update
-      warning.
-    </p>
   </div>
 </template>
