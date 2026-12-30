@@ -2,7 +2,7 @@ import type { EnvironmentPublic } from '@/api/types.gen';
 import type { BoardWidget } from '@/components/widgets/types';
 import type { WidgetState } from '@/composables/useWidgetLayout';
 
-export type WidgetKind = 'environment' | 'node-map' | 'can-bus';
+export type WidgetKind = 'environment' | 'can-bus';
 
 export interface WidgetKindDefinition {
   defaultState: WidgetState;
@@ -11,8 +11,7 @@ export interface WidgetKindDefinition {
 /** Each widget kind registers its own first-boot state here. */
 export const WIDGET_KINDS: Record<WidgetKind, WidgetKindDefinition> = {
   environment: { defaultState: 'status' },
-  'node-map': { defaultState: 'full' },
-  'can-bus': { defaultState: 'dismissed' },
+  'can-bus': { defaultState: 'full' },
 };
 
 export interface EnvironmentWidget extends BoardWidget {
@@ -20,17 +19,12 @@ export interface EnvironmentWidget extends BoardWidget {
   environment: EnvironmentPublic;
 }
 
-export interface NodeMapWidget extends BoardWidget {
-  id: 'node-map';
-  kind: 'node-map';
-}
-
 export interface CanBusWidget extends BoardWidget {
   id: 'can-bus';
   kind: 'can-bus';
 }
 
-export type DashboardWidget = EnvironmentWidget | NodeMapWidget | CanBusWidget;
+export type DashboardWidget = EnvironmentWidget | CanBusWidget;
 
 export function environmentWidget(environment: EnvironmentPublic): EnvironmentWidget {
   return {
@@ -45,13 +39,6 @@ export function environmentWidget(environment: EnvironmentPublic): EnvironmentWi
     environment,
   };
 }
-
-export const NODE_MAP_WIDGET: NodeMapWidget = {
-  id: 'node-map',
-  kind: 'node-map',
-  title: 'Node map',
-  defaultState: WIDGET_KINDS['node-map'].defaultState,
-};
 
 export const CAN_BUS_WIDGET: CanBusWidget = {
   id: 'can-bus',

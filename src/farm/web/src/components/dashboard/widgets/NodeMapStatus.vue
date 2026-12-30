@@ -33,7 +33,7 @@ const toneClass = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+  <div class="contents">
     <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span class="size-2 rounded-full" :class="toneClass" aria-hidden="true"></span>
       <span class="font-medium text-gray-900 dark:text-gray-100">{{ badge.label }}</span>

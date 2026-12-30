@@ -420,6 +420,13 @@ class NodeRegistry:
     def has_active_node(self, node_id: int) -> bool:
         return self.active_node_record_id(node_id) is not None
 
+    def node_type_for_record(self, node_record_id: int) -> str | None:
+        with self._lock:
+            node = self._nodes_by_id.get(node_record_id)
+            if node is None or not node.is_active:
+                return None
+            return node.node_type
+
     def active_node_record_id(self, node_id: int) -> int | None:
         with self._lock:
             node = self._nodes_by_can_id.get(node_id)

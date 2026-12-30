@@ -258,10 +258,9 @@ and full components.
     error when present.
 - **Full view (`CanBusTerminal.vue`):**
   - Starts with `system-status`, `nodes`; adds `can-frames` only while available.
-  - Displays a scrollable monospace log of RX/TX frames with timestamp, sender,
-    CAN ID, DLC, data bytes, and label.
-  - Resolves senders from node `node_id` and highlights new-node registration
-    frames (`frameClass 0`, `subtype 1`) with the token hash.
+  - Displays a scrollable monospace log of CAN frames with timestamp, hardware
+    UID, priority, decoded payload summary, and label.
+  - Resolves the node from `node_record_id` or the CAN ID node field.
   - Auto-follows the tail unless the user scrolls up; provides "Jump to latest".
   - Toolbar: copy formatted frames, pause/resume (`toggleCanFramesPaused`),
     clear (`clearCanFrames`).

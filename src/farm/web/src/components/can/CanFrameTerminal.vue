@@ -2,7 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import type { NodePublic } from '@/api/types.gen'
 import type { CanBusFrame } from '@/composables/useCanBusStream'
-import { formatCanId, formatFrameTime } from '@/util/canTelemetry'
+import { formatFrameTime } from '@/util/canTelemetry'
 
 defineOptions({ name: 'CanFrameTerminal' })
 
@@ -65,6 +65,10 @@ function followTail(): void {
   void nextTick(() => scrollToBottom())
 }
 
+function priorityOf(canId: number): number {
+  return (canId >>> 26) & 0x7
+}
+
 function parseCanId(canId: number): {
   frameClass: number
   nodeField: number
@@ -78,24 +82,22 @@ function parseCanId(canId: number): {
   }
 }
 
-function senderLabel(frame: CanBusFrame): string {
-  if (frame.direction === 'tx') return 'Farm'
-  const { frameClass, nodeField, subtype } = parseCanId(frame.can_id)
-  if (frameClass === 0 && subtype === 1) {
-    const tokenHash = nodeField.toString(16).toUpperCase().padStart(4, '0')
-    return `New node (token ${tokenHash})`
+function frameNode(frame: CanBusFrame): NodePublic | undefined {
+  const nodes = props.nodes ?? []
+  if (frame.node_record_id != null) {
+    const byRecord = nodes.find((item) => item.id === frame.node_record_id)
+    if (byRecord) return byRecord
   }
-  const node = (props.nodes ?? []).find((item) => item.node_id === nodeField)
-  if (node) return node.name || node.hardware_uid
-  return `Unknown node ${nodeField}`
+  const { nodeField } = parseCanId(frame.can_id)
+  return nodes.find((item) => item.node_id === nodeField)
 }
 
-function formatData(data: string): string {
-  return (data.match(/.{1,2}/g) ?? []).join(' ')
+function nodeUidLabel(frame: CanBusFrame): string {
+  return frameNode(frame)?.hardware_uid ?? '—'
 }
 
-function dataLength(frame: CanBusFrame): number {
-  return Math.floor(frame.data.length / 2)
+function frameSummary(frame: CanBusFrame): string {
+  return frame.summary?.trim() ? frame.summary : '—'
 }
 </script>
 
@@ -116,26 +118,20 @@ function dataLength(frame: CanBusFrame): number {
       <div
         v-for="(frame, index) in frames"
         :key="index"
-        class="flex gap-3 whitespace-nowrap"
+        class="grid grid-cols-[6rem_11rem_2rem_22rem_15rem] gap-x-3 whitespace-nowrap"
         :class="frameStripeClass(frame)"
       >
-        <span class="text-gray-500">{{ formatFrameTime(frame.timestamp) }}</span>
-        <span
-          class="w-5 font-semibold"
-          :class="frame.direction === 'rx' ? 'text-sky-400' : 'text-amber-400'"
-        >
-          {{ frame.direction.toUpperCase() }}
+        <span class="text-gray-500 tabular-nums">{{ formatFrameTime(frame.timestamp) }}</span>
+        <span class="truncate text-gray-400" :title="nodeUidLabel(frame)">
+          {{ nodeUidLabel(frame) }}
         </span>
-        <span
-          class="w-40 shrink-0 truncate font-semibold text-amber-200"
-          :title="senderLabel(frame)"
-        >
-          {{ senderLabel(frame) }}
+        <span class="text-gray-400">P{{ priorityOf(frame.can_id) }}</span>
+        <span class="truncate text-gray-100" :title="frameSummary(frame)">
+          {{ frameSummary(frame) }}
         </span>
-        <span class="text-gray-200">{{ formatCanId(frame.can_id) }}</span>
-        <span class="text-gray-500">[{{ dataLength(frame) }}]</span>
-        <span class="text-gray-100">{{ formatData(frame.data) }}</span>
-        <span class="text-emerald-300">{{ frame.label }}</span>
+        <span class="truncate text-emerald-300" :title="frame.label">
+          {{ frame.label }}
+        </span>
       </div>
     </div>
     <button

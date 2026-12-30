@@ -7,6 +7,7 @@ export interface CanBusFrame {
   can_id: number;
   data: string;
   label: string;
+  summary?: string;
   node_record_id?: number | null;
 }
 
@@ -23,6 +24,7 @@ function isCanBusFrame(value: unknown): value is CanBusFrame {
     typeof frame.can_id === 'number' &&
     typeof frame.data === 'string' &&
     typeof frame.label === 'string' &&
+    (frame.summary === undefined || typeof frame.summary === 'string') &&
     (frame.node_record_id === undefined ||
       frame.node_record_id === null ||
       typeof frame.node_record_id === 'number')

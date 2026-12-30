@@ -240,6 +240,11 @@ class CanWorker:
     ) -> None:
         if self._tap is None:
             return
+        node_type = (
+            self._registry.node_type_for_record(node_record_id)
+            if node_record_id is not None
+            else None
+        )
         try:
             self._tap.publish(
                 direction,
@@ -247,6 +252,7 @@ class CanWorker:
                 data,
                 label,
                 node_record_id=node_record_id,
+                node_type=node_type,
             )
         except Exception:
             logger.exception("Failed to publish CAN frame to tap")

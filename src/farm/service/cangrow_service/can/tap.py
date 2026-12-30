@@ -42,6 +42,19 @@ _COMMAND_LABELS = {
 
 logger = logging.getLogger(__name__)
 
+_STATUS_LABELS = {
+    protocol.STATUS_OK: "ok",
+    protocol.STATUS_UNKNOWN_NODE: "unknown node",
+    protocol.STATUS_ID_CONFLICT: "id conflict",
+    protocol.STATUS_REJECTED: "rejected",
+    protocol.STATUS_REASSIGN: "reassign",
+    protocol.STATUS_REVOKE: "revoke",
+}
+
+
+def _status_label(status: int) -> str:
+    return _STATUS_LABELS.get(status, f"status {status}")
+
 
 def frame_label(can_id: int) -> str:
     """Return a short decoded label for a CAN ID, or ``UNKNOWN``."""
@@ -59,6 +72,105 @@ def frame_label(can_id: int) -> str:
     if frame_class == protocol.CLASS_TELEMETRY and subtype == protocol.SUBTYPE_TELEMETRY:
         return "TELEMETRY"
     return "UNKNOWN"
+
+
+def frame_summary(
+    can_id: int,
+    data: bytes,
+    node_type: str | None = None,
+) -> str:
+    """Return a human-readable summary of a frame payload, or ``""``."""
+    parsed = protocol.parse_id(can_id)
+    if parsed is None:
+        return ""
+    _priority, frame_class, _node_field, subtype = parsed
+
+    if frame_class == protocol.CLASS_DISCOVERY:
+        if subtype == protocol.SUBTYPE_HELLO:
+            decoded = protocol.decode_hello(data)
+            if decoded is None:
+                return ""
+            token, node_type_code, protocol_version = decoded
+            type_label = protocol.NODE_TYPE_NAMES.get(
+                node_type_code, f"type 0x{node_type_code:02X}"
+            )
+            return (
+                f"token {protocol.token_to_string(token)}, {type_label}, "
+                f"protocol v{protocol_version}"
+            )
+        if subtype == protocol.SUBTYPE_ASSIGN:
+            decoded = protocol.decode_assign(data)
+            if decoded is None:
+                return ""
+            token, status, assigned_id = decoded
+            return (
+                f"token {protocol.token_to_string(token)}, "
+                f"{_status_label(status)}, node {assigned_id}"
+            )
+        if subtype == protocol.SUBTYPE_ASSIGN_ACK:
+            decoded = protocol.decode_assign_ack(data)
+            if decoded is None:
+                return ""
+            token, assigned_id, status = decoded
+            return (
+                f"token {protocol.token_to_string(token)}, node {assigned_id}, "
+                f"{_status_label(status)}"
+            )
+        if subtype == protocol.SUBTYPE_HEARTBEAT:
+            token = protocol.decode_heartbeat(data)
+            if token is None:
+                return ""
+            return f"token {protocol.token_to_string(token)}"
+        return ""
+
+    if frame_class == protocol.CLASS_COMMAND:
+        if subtype == protocol.CMD_SET_HEARTBEAT:
+            decoded = protocol.decode_heartbeat_interval(data)
+            if decoded is None:
+                return ""
+            interval_ms, seq = decoded
+            return f"interval {interval_ms} ms, #{seq}"
+        decoded = protocol.decode_command(data)
+        if decoded is None:
+            return ""
+        arg, seq = decoded
+        return f"arg {arg}, #{seq}"
+
+    if frame_class == protocol.CLASS_CONFIG:
+        if subtype == protocol.SUBTYPE_VERSION:
+            decoded = protocol.decode_version(data)
+            if decoded is None:
+                return ""
+            fw_version, protocol_version, build_id = decoded
+            return (
+                f"fw v{fw_version}, protocol v{protocol_version}, "
+                f"build {build_id}"
+            )
+        return ""
+
+    if frame_class == protocol.CLASS_TELEMETRY:
+        if subtype != protocol.SUBTYPE_TELEMETRY:
+            return ""
+        if node_type == "environment":
+            decoded = protocol.decode_telemetry(data)
+            if decoded is None:
+                return ""
+            temperature_centi, humidity_centi, gas_kohm, flags, seq = decoded
+            return (
+                f"{temperature_centi / 100:.2f} °C, "
+                f"{humidity_centi / 100:.2f} % RH, {gas_kohm} kΩ, "
+                f"flags 0x{flags:02X}, #{seq}"
+            )
+        if node_type == "plant":
+            decoded = protocol.decode_plant_telemetry(data)
+            if decoded is None:
+                return ""
+            soil_temp_centi, moisture_raw, flow_ml_per_min, flags, seq = decoded
+            return (
+                f"{soil_temp_centi / 100:.2f}°C, m{moisture_raw}, "
+                f"{flow_ml_per_min}mL/min, 0x{flags:02X}, #{seq}"
+            )
+    return ""
 
 
 class CanFrameTap:
@@ -115,6 +227,7 @@ class CanFrameTap:
         data: bytes,
         label: str | None = None,
         node_record_id: int | None = None,
+        node_type: str | None = None,
     ) -> None:
         timestamp = int(time.time() * 1000)
         frame = CanFrameMessage(
@@ -123,6 +236,7 @@ class CanFrameTap:
             can_id=can_id,
             data=bytes(data).hex().upper(),
             label=label or frame_label(can_id),
+            summary=frame_summary(can_id, bytes(data), node_type),
             node_record_id=node_record_id,
         )
         if node_record_id is not None:

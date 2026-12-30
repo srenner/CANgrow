@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import CanBusTerminal from '@/components/dashboard/widgets/CanBusTerminal.vue';
-import NodeMapFullView from '@/components/dashboard/widgets/NodeMapFullView.vue';
 import EnvironmentFullView from '@/components/dashboard/widgets/EnvironmentFullView.vue';
 import CanBusStatus from '@/components/dashboard/widgets/CanBusStatus.vue';
 import EnvironmentStatus from '@/components/dashboard/widgets/EnvironmentStatus.vue';
-import NodeMapStatus from '@/components/dashboard/widgets/NodeMapStatus.vue';
 import WidgetIcon from '@/components/dashboard/widgets/WidgetIcon.vue';
 import {
   CAN_BUS_WIDGET,
-  NODE_MAP_WIDGET,
   environmentWidget,
   type DashboardWidget,
 } from '@/components/dashboard/widgets/registry';
@@ -48,7 +45,6 @@ const activeEnvironments = computed(() => {
 
 const widgets = computed<DashboardWidget[]>(() => [
   ...activeEnvironments.value.map(environmentWidget),
-  NODE_MAP_WIDGET,
   CAN_BUS_WIDGET,
 ]);
 </script>
@@ -80,7 +76,6 @@ const widgets = computed<DashboardWidget[]>(() => [
           v-if="widget.kind === 'environment'"
           :environment="widget.environment"
         />
-        <NodeMapStatus v-else-if="widget.kind === 'node-map'" />
         <CanBusStatus v-else />
       </template>
 
@@ -89,7 +84,6 @@ const widgets = computed<DashboardWidget[]>(() => [
           v-if="widget.kind === 'environment'"
           :environment="widget.environment"
         />
-        <NodeMapFullView v-else-if="widget.kind === 'node-map'" />
         <CanBusTerminal v-else />
       </template>
     </WidgetBoard>

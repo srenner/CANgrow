@@ -7,8 +7,8 @@ import {
   Node as NodeService,
   Plant as PlantService,
 } from '@/api/sdk.gen'
-import CanBusStatus from '@/components/nodes/widgets/CanBusStatus.vue'
-import CanBusWidget from '@/components/nodes/widgets/CanBusWidget.vue'
+import CanBusStatus from '@/components/dashboard/widgets/CanBusStatus.vue'
+import CanBusTerminal from '@/components/dashboard/widgets/CanBusTerminal.vue'
 import FirmwareStatus from '@/components/nodes/widgets/FirmwareStatus.vue'
 import FirmwareWidget from '@/components/nodes/widgets/FirmwareWidget.vue'
 import NodeAddForm from '@/components/nodes/NodeAddForm.vue'
@@ -47,14 +47,10 @@ const liveTopics = ref<DashboardTopic[]>(['system-status', 'nodes'])
 
 const {
   nodes: liveNodes,
-  canSummary,
   canNodeStats,
   canFrames,
-  canFramesPaused,
   systemStatus,
   errors: liveErrors,
-  toggleCanFramesPaused,
-  clearCanFrames,
   refreshTopics,
 } = useDashboardLive(liveTopics)
 
@@ -74,7 +70,6 @@ const pageError = computed(() => error.value ?? liveErrors.value['nodes'] ?? nul
 const canUnavailable = computed(() =>
   canBusUnavailableMessage(systemStatus.value, liveErrors.value['system-status'] ?? null),
 )
-const canSummaryError = computed(() => liveErrors.value['can-summary'] ?? null)
 const canStatsError = computed(() => liveErrors.value['can-node-stats'] ?? null)
 
 const boardReady = computed(() => liveNodes.value !== null || nodesReady.value)
@@ -115,18 +110,11 @@ const desiredTopics = computed<DashboardTopic[]>(() => {
   const topics: DashboardTopic[] = ['system-status', 'nodes']
   if (canUnavailable.value !== null) return topics
   const nodeWidgets = widgets.value.filter((widget) => widget.kind === 'node')
-  const busWidget = widgets.value.find((widget) => widget.kind === 'can-bus')
   if (nodeWidgets.some((widget) => stateOfWidget(widget) !== 'dismissed')) {
     topics.push('can-node-stats')
   }
-  if (
-    nodeWidgets.some((widget) => stateOfWidget(widget) === 'full') ||
-    (busWidget !== undefined && stateOfWidget(busWidget) === 'full')
-  ) {
+  if (nodeWidgets.some((widget) => stateOfWidget(widget) === 'full')) {
     topics.push('can-frames')
-  }
-  if (busWidget !== undefined && stateOfWidget(busWidget) !== 'dismissed') {
-    topics.push('can-summary')
   }
   return topics
 })
@@ -268,13 +256,7 @@ onMounted(() => {
           :stats-error="canStatsError"
           :can-unavailable="canUnavailable"
         />
-        <CanBusStatus
-          v-else-if="widget.kind === 'can-bus'"
-          :summary="canSummary"
-          :paused="canFramesPaused"
-          :unavailable-message="canUnavailable"
-          :summary-error="canSummaryError"
-        />
+        <CanBusStatus v-else-if="widget.kind === 'can-bus'" />
         <FirmwareStatus v-else :nodes="nodes" />
       </template>
 
@@ -294,18 +276,7 @@ onMounted(() => {
           :can-unavailable="canUnavailable"
           @changed="onNodeChanged"
         />
-        <CanBusWidget
-          v-else-if="widget.kind === 'can-bus'"
-          :summary="canSummary"
-          :system-status="systemStatus"
-          :frames="canFrames"
-          :nodes="nodes"
-          :paused="canFramesPaused"
-          :unavailable-message="canUnavailable"
-          :summary-error="canSummaryError"
-          @toggle-pause="toggleCanFramesPaused"
-          @clear="clearCanFrames"
-        />
+        <CanBusTerminal v-else-if="widget.kind === 'can-bus'" />
         <FirmwareWidget v-else :nodes="nodes" />
       </template>
     </WidgetBoard>

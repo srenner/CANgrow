@@ -125,6 +125,7 @@ function isCanBusFrame(value: unknown): value is CanBusFrame {
     typeof value.can_id === 'number' &&
     typeof value.data === 'string' &&
     typeof value.label === 'string' &&
+    (value.summary === undefined || typeof value.summary === 'string') &&
     (value.node_record_id === undefined ||
       value.node_record_id === null ||
       typeof value.node_record_id === 'number')

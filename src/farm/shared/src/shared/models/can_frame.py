@@ -13,6 +13,7 @@ class CanFrameMessage(SQLModel):
     can_id: int
     data: str  # uppercase hex bytes without separators
     label: str
+    summary: str = ""
     node_record_id: int | None = None
 
 
