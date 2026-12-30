@@ -38,7 +38,7 @@ installer:
 
 ```bash
 python3 src/nodes/tools/build_release.py
-# output: dist/cangrow-env-v1.zip
+# output: dist/cangrow-env-v2.zip
 ```
 
 The first build downloads the pinned Adafruit CircuitPython bundle into
@@ -52,10 +52,13 @@ The BME688 sits on the STEMMA/QT I2C bus at address `0x77`. CAN chip select,
 reset, standby, and the SPI bus are the Feather's internal wiring; no external
 pins are configured for CAN.
 
-Relay pins and polarity are unset in `config.py` until the hardware review. With
-`RELAY_ACTIVE_LOW = None`, the relay bank stays inert, commands are ignored, and
-telemetry reports the relays-disabled flag. Set the polarity and each pin
-together before connecting the relays.
+Light and heat are configured in `config.py` for active-high relay inputs:
+light on D5 (GPIO5), heat on D6 (GPIO6). Humidity stays disabled with a `None`
+pin; D9-D12 on the same header block are reserved for humidity, AC,
+dehumidifier, and blower. Fit pulldown resistors on the relay inputs so they
+stay off while the RP2040 pins are high-impedance during reset. With
+`RELAY_ACTIVE_LOW = None` the whole bank stays inert; a `None` pin disables only
+that output.
 
 ## Bus
 

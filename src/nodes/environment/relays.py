@@ -9,6 +9,7 @@ ignored. A pin that is None disables only that output. Disabled outputs always
 read as off.
 """
 
+import board
 import digitalio
 
 import protocol
@@ -51,6 +52,8 @@ class RelayBank:
         if pin is None:
             self.any_output_disabled = True
             return None
+        if isinstance(pin, str):
+            pin = getattr(board, pin)
         output = digitalio.DigitalInOut(pin)
         output.switch_to_output(value=RELAY_ACTIVE_LOW)
         return output

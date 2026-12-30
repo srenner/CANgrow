@@ -1,24 +1,27 @@
 """Environment node configuration.
 
-Relay pins and polarity are placeholders until the hardware review. Leaving a
-pin as None disables that output; leaving RELAY_ACTIVE_LOW as None disables the
-whole relay bank, so firmware can be flashed before the wiring is decided.
+Leaving a pin as None disables that output; leaving RELAY_ACTIVE_LOW as None
+disables the whole relay bank.
+
+Relay pins are board pin names (resolved in relays.py) so this module stays
+host-importable. Light and heat use the right-header block D5, D6, D9-D12;
+D9-D12 stay free for the planned humidity, AC, dehumidifier, and blower outputs.
 """
 
 NODE_TYPE = "env"
 NODE_TYPE_CODE = 0x01
 NODE_ID = 0  # bench override; 0 = ask the farm for an assignment
 PROTOCOL_VERSION = 1
-FW_VERSION = 1
+FW_VERSION = 2
 REQUIRE_ACK_FOR_COMMANDS = False  # reserved; commands work with any node ID
 
 CAN_BITRATE = 500_000
 CAN_CRYSTAL_HZ = 16_000_000
 
-RELAY_ACTIVE_LOW = None  # TODO before hardware connection
-LIGHT_RELAY_PIN = None
-HEAT_RELAY_PIN = None
-HUMIDITY_RELAY_PIN = None
+RELAY_ACTIVE_LOW = False  # active-high relay inputs
+LIGHT_RELAY_PIN = "D5"  # GPIO5
+HEAT_RELAY_PIN = "D6"  # GPIO6
+HUMIDITY_RELAY_PIN = None  # reserved D9; D10-D12 reserved for AC/dehumidifier/blower
 
 BME688_ADDRESS = 0x77
 

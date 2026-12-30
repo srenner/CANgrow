@@ -45,8 +45,8 @@ NODE_SPECS = {
         ),
         "hardware_note": "BME688 sensor and CAN adapter for an environment node",
         "disabled_note": (
-            "Relay outputs are disabled by default until relay pins and polarity "
-            "are configured in config.py."
+            "Light and heat relay pins are configured in config.py; humidity "
+            "remains disabled until its pin is wired."
         ),
     },
     "plant": {

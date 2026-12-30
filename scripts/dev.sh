@@ -240,7 +240,13 @@ DEV_PORT="$3"
 SOCAT_BIN="$4"
 FIREWALL_PORTS="$5"
 AVAHI_PID=""
+SOCAT_PID=""
 cleanup() {
+  trap - EXIT INT TERM HUP
+  if [[ -n "$SOCAT_PID" ]]; then
+    kill "$SOCAT_PID" 2>/dev/null || true
+    wait "$SOCAT_PID" 2>/dev/null || true
+  fi
   if [[ -n "$AVAHI_PID" ]]; then
     kill "$AVAHI_PID" 2>/dev/null || true
     wait "$AVAHI_PID" 2>/dev/null || true
@@ -257,7 +263,9 @@ cleanup() {
 trap cleanup EXIT INT TERM HUP
 avahi-publish -a -R cangrow.local "$LAN_IP" >/dev/null 2>&1 &
 AVAHI_PID=$!
-"$SOCAT_BIN" "TCP-LISTEN:$LAN_PORT,bind=0.0.0.0,fork,reuseaddr" "TCP:127.0.0.1:$DEV_PORT"
+"$SOCAT_BIN" "TCP-LISTEN:$LAN_PORT,bind=0.0.0.0,fork,reuseaddr" "TCP:127.0.0.1:$DEV_PORT" &
+SOCAT_PID=$!
+wait "$SOCAT_PID"
 EOF
 )
   printf -v LAN_CMD 'bash -c %q _ %q %q %q %q %q' \
