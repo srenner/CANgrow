@@ -100,7 +100,7 @@ function onHandleDragStart(event: DragEvent): void {
       <span
         draggable="true"
         title="Drag to reorder"
-        class="inline-flex min-w-0 cursor-grab touch-none items-center gap-2 self-center text-sm font-medium text-gray-500 select-none hover:text-gray-600 active:cursor-grabbing dark:text-gray-400 dark:hover:text-gray-300"
+        class="inline-flex min-w-0 cursor-grab touch-none items-center gap-2 self-center text-sm leading-5 font-mono font-medium text-gray-500 select-none hover:text-gray-600 active:cursor-grabbing dark:text-gray-400 dark:hover:text-gray-300"
         @dragstart="onHandleDragStart"
         @dragend="emit('drag-end')"
       >
@@ -151,7 +151,7 @@ function onHandleDragStart(event: DragEvent): void {
           <h3
             draggable="true"
             title="Drag to reorder"
-            class="inline-flex min-w-0 cursor-grab touch-none items-center gap-2 text-sm font-semibold text-gray-900 select-none active:cursor-grabbing dark:text-gray-100"
+            class="inline-flex min-w-0 cursor-grab touch-none items-center gap-2 text-sm leading-5 font-mono font-medium text-gray-900 select-none active:cursor-grabbing dark:text-gray-100"
             @dragstart="onHandleDragStart"
             @dragend="emit('drag-end')"
           >
