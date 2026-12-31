@@ -53,9 +53,12 @@ function cropName(crop: CropPublic): string {
   return crop.name?.trim() || `Crop ${crop.id}`;
 }
 
-function environmentName(crop: CropPublic): string {
-  if (crop.environment_id == null) return 'Unplaced';
-  return environmentNames.value.get(crop.environment_id) ?? `Environment ${crop.environment_id}`;
+function environmentFor(crop: CropPublic): { id: number; name: string } | null {
+  if (crop.environment_id == null) return null;
+  return {
+    id: crop.environment_id,
+    name: environmentNames.value.get(crop.environment_id) ?? `Environment ${crop.environment_id}`,
+  };
 }
 </script>
 
@@ -104,10 +107,20 @@ function environmentName(crop: CropPublic): string {
                 No stage
               </span>
             </div>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {{ environmentName(crop) }}
-              · {{ plantCountByCrop.get(crop.id) ?? 0 }}
-              {{ (plantCountByCrop.get(crop.id) ?? 0) === 1 ? 'plant' : 'plants' }}
+            <p class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
+              <RouterLink
+                v-if="environmentFor(crop)"
+                :to="`/environment/${crop.environment_id}`"
+                class="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                {{ environmentFor(crop)?.name }}
+              </RouterLink>
+              <span v-else class="italic">Unplaced</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {{ plantCountByCrop.get(crop.id) ?? 0 }}
+                {{ (plantCountByCrop.get(crop.id) ?? 0) === 1 ? 'plant' : 'plants' }}
+              </span>
             </p>
           </div>
           <RouterLink

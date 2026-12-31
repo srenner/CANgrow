@@ -6,11 +6,7 @@ import { useDashboardLive } from '@/composables/useDashboardLive';
 
 defineOptions({ name: 'ActiveCropsStatus' });
 
-const { crops, plants, environments, errors } = useDashboardLive([
-  'crops',
-  'plants',
-  'environments',
-]);
+const { crops, plants, errors } = useDashboardLive(['crops', 'plants']);
 
 const loading = computed(() => crops.value === null);
 const activeCrops = computed(
@@ -28,19 +24,8 @@ const cropPlantCount = computed(
         activeCropIds.value.has(plant.crop_id),
     ).length,
 );
-const placedCount = computed(
-  () =>
-    activeCrops.value.filter(
-      (crop) =>
-        crop.environment_id != null &&
-        (environments.value ?? []).some(
-          (environment) =>
-            environment.id === crop.environment_id && environment.is_active,
-        ),
-    ).length,
-);
 const liveError = computed(
-  () => errors.value.crops ?? errors.value.plants ?? errors.value.environments ?? null,
+  () => errors.value.crops ?? errors.value.plants ?? null,
 );
 </script>
 
@@ -53,9 +38,6 @@ const liveError = computed(
       </StatusChip>
       <StatusChip v-if="activeCrops.length">
         {{ cropPlantCount }} {{ cropPlantCount === 1 ? 'plant' : 'plants' }}
-      </StatusChip>
-      <StatusChip v-if="activeCrops.length">
-        {{ placedCount }} placed
       </StatusChip>
     </template>
     <StatusChip v-if="liveError" tone="warning">{{ liveError }}</StatusChip>
