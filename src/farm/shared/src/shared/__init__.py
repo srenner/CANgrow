@@ -44,7 +44,17 @@ from .models.firmware import (
     NodeInstallerRequest,
     PwmOutputConfig,
 )
-from .models.node import Node, NodeCreate, NodeLiveState, NodePatch, NodePublic, NodeStatus, NodeType
+from .models.node import (
+    Node,
+    NodeCreate,
+    NodeLiveState,
+    NodePatch,
+    NodePublic,
+    NodeSetHeartbeatRequest,
+    NodeSetHeartbeatResponse,
+    NodeStatus,
+    NodeType,
+)
 from .models.plant import Plant, PlantCreate, PlantPatch, PlantPublic
 from .models.plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic, PlantLiveReading
 from .models.plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic

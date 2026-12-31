@@ -14,6 +14,8 @@ from shared import (
     NodeIdentifyResponse,
     NodePatch,
     NodePublic,
+    NodeSetHeartbeatRequest,
+    NodeSetHeartbeatResponse,
     NodeStatus,
     NodeType,
 )
@@ -171,5 +173,51 @@ def identify_node(*, session: Session = Depends(get_session), id: int):
         ok=True,
         command=str(response.get("command", "identify")),
         node_id=db_node.node_id,
+        seq=seq if isinstance(seq, int) else None,
+    )
+
+
+@router.post(
+    "/{id}/heartbeat",
+    response_model=NodeSetHeartbeatResponse,
+    operation_id="setNodeHeartbeat",
+)
+def set_node_heartbeat(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    heartbeat: NodeSetHeartbeatRequest,
+):
+    db_node = _get_node(session, id)
+    if db_node.node_id is None:
+        raise HTTPException(status_code=409, detail="Node has no assigned CAN node Id")
+    settings = Settings()
+    try:
+        response = can_control.send_can_control_request(
+            settings.CAN_CONTROL_SOCKET,
+            {
+                "command": "set-heartbeat",
+                "node_id": db_node.node_id,
+                "interval_ms": heartbeat.interval_ms,
+            },
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503, detail=f"CAN service unavailable: {exc}"
+        )
+    if not response.get("ok"):
+        raise HTTPException(
+            status_code=503,
+            detail=str(response.get("error", "set-heartbeat command failed")),
+        )
+    seq = response.get("seq")
+    interval_ms = response.get("interval_ms")
+    return NodeSetHeartbeatResponse(
+        ok=True,
+        command=str(response.get("command", "set-heartbeat")),
+        node_id=db_node.node_id,
+        interval_ms=(
+            interval_ms if isinstance(interval_ms, int) else heartbeat.interval_ms
+        ),
         seq=seq if isinstance(seq, int) else None,
     )

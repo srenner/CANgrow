@@ -69,6 +69,22 @@ class NodePublic(SQLModel):
     token: str | None
 
 
+class NodeSetHeartbeatRequest(SQLModel):
+    """Schema for setting a node's heartbeat interval."""
+
+    interval_ms: int = Field(ge=100, le=0xFFFFFFFF)
+
+
+class NodeSetHeartbeatResponse(SQLModel):
+    """Schema for the set-heartbeat command response."""
+
+    ok: bool
+    command: str
+    node_id: int
+    interval_ms: int
+    seq: int | None = None
+
+
 class NodeLiveState(SQLModel):
     """Transient live node fields published by the CAN service."""
 
