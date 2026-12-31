@@ -33,6 +33,10 @@ export interface CanBusWidget extends BoardWidget {
   kind: 'can-bus';
 }
 
+export interface ActiveCropsWidget extends BoardWidget {
+  kind: 'active-crops';
+}
+
 export interface NodeWidget extends BoardWidget {
   kind: 'node';
   node: NodePublic | null;
@@ -72,6 +76,7 @@ export type WidgetInstance =
   | EnvironmentLiveSensorsWidget
   | EnvironmentHistoryWidget
   | CanBusWidget
+  | ActiveCropsWidget
   | NodeWidget
   | FirmwareWidget
   | PlantSummaryWidget

@@ -1,4 +1,6 @@
 import type { Component } from 'vue';
+import ActiveCropsBody from '@/components/widgets/kinds/active-crops/Body.vue';
+import ActiveCropsStatus from '@/components/widgets/kinds/active-crops/Status.vue';
 import EnvironmentBody from '@/components/widgets/kinds/environment/Body.vue';
 import EnvironmentStatus from '@/components/widgets/kinds/environment/Status.vue';
 import EnvironmentLiveSensorsBody from '@/components/widgets/kinds/environment-live-sensors/Body.vue';
@@ -33,6 +35,7 @@ export const WIDGET_DEFINITIONS: Record<WidgetKind, WidgetDefinition> = {
     body: EnvironmentHistoryBody,
   },
   'can-bus': { status: CanBusStatus, body: CanBusBody },
+  'active-crops': { status: ActiveCropsStatus, body: ActiveCropsBody },
   node: { status: NodeStatus, body: NodeBody },
   firmware: { status: FirmwareStatus, body: FirmwareBody },
   'plant-summary': {

@@ -1,5 +1,9 @@
 import type { EnvironmentPublic } from '@/api/types.gen';
-import type { CanBusWidget, EnvironmentWidget } from '@/components/widgets/types';
+import type {
+  ActiveCropsWidget,
+  CanBusWidget,
+  EnvironmentWidget,
+} from '@/components/widgets/types';
 
 export function environmentWidget(environment: EnvironmentPublic): EnvironmentWidget {
   return {
@@ -15,6 +19,17 @@ export function environmentWidget(environment: EnvironmentPublic): EnvironmentWi
   };
 }
 
+export const ACTIVE_CROPS_WIDGET: ActiveCropsWidget = {
+  id: 'active-crops',
+  kind: 'active-crops',
+  title: 'Active crops',
+  defaultState: 'full',
+  primaryLink: {
+    to: '/crops',
+    ariaLabel: 'View crops',
+  },
+};
+
 export const CAN_BUS_WIDGET: CanBusWidget = {
   id: 'can-bus',
   kind: 'can-bus',
@@ -26,4 +41,7 @@ export const CAN_BUS_WIDGET: CanBusWidget = {
   },
 };
 
-export type DashboardWidget = EnvironmentWidget | CanBusWidget;
+export type DashboardWidget =
+  | EnvironmentWidget
+  | ActiveCropsWidget
+  | CanBusWidget;

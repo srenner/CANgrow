@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import {
+  ACTIVE_CROPS_WIDGET,
   CAN_BUS_WIDGET,
   environmentWidget,
   type DashboardWidget,
@@ -40,6 +41,7 @@ const activeEnvironments = computed(() => {
 
 const widgets = computed<DashboardWidget[]>(() => [
   ...activeEnvironments.value.map(environmentWidget),
+  ACTIVE_CROPS_WIDGET,
   CAN_BUS_WIDGET,
 ]);
 </script>

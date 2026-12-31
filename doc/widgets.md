@@ -228,7 +228,7 @@ const snapshot = computed(() => snapshots.value.get(props.environment.id) ?? nul
 
 | Page | Layout key | Widgets | Reconcile ready |
 | --- | --- | --- | --- |
-| Dashboard | `cangrow.dashboard.v1` | dynamic environment widgets + CAN bus | inventory loaded |
+| Dashboard | `cangrow.dashboard.v1` | dynamic environment widgets + active crops + CAN bus | inventory loaded |
 | Environment detail | `cangrow.environment.v1:<id>` | environment, live sensors, node | environment loaded |
 | Plant detail | `cangrow.plant.v1:<id>` | plant summary, live sensors, plant history, node | plant loaded |
 | Nodes | `cangrow.nodes.v1` | dynamic node widgets + CAN bus + firmware | board data loaded |
@@ -254,6 +254,7 @@ Current layout limitations (known behavior, not bugs introduced by new widgets):
 | `environment` | `kinds/environment` | dashboard `snapshots`, `nodes`, `crops`, `plants`, `plant-snapshots`, schedule |
 | `environment-live-sensors` | `kinds/environment-live-sensors` | dashboard `snapshots`, schedule; environment live charts/feed |
 | `can-bus` | `kinds/can-bus` | dashboard `system-status`, `can-summary`, `nodes`, `can-frames`, inventory topics; NodeMap parts self-source |
+| `active-crops` | `kinds/active-crops` | dashboard `crops`, `environments`, `plants` |
 | `node` | `kinds/node` | dashboard `nodes`, `can-node-stats`, `system-status`, `can-frames`, optional inventory topics |
 | `firmware` | `kinds/firmware` | dashboard `nodes` |
 | `plant-summary` | `kinds/plant-summary` | dashboard `plant-snapshots`, `snapshots`, schedule |
