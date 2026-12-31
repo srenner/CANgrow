@@ -87,28 +87,24 @@ const STATUS_LABEL: Record<NodeConnectivityValue, string> = {
 const CAN_ICON_SCALE = 14 / 24;
 
 const activeNodes = computed(() => props.nodes.filter((node) => node.is_active));
-const starterNode = (node: NodePublic): boolean =>
-  node.is_starter || node.node_type === 'unknown';
 const newNodes = computed(() =>
   activeNodes.value
     .filter((node) => node.status === 'discovered')
     .sort((a, b) => {
       const rank = (node: NodePublic) => {
-        if (starterNode(node)) return 2;
-        return node.node_type === 'environment' ? 0 : 1;
+        if (node.node_type === 'environment') return 0;
+        if (node.node_type === 'plant') return 1;
+        return 2;
       };
       return rank(a) - rank(b);
     }),
 );
 const newEnvironmentNodes = computed(() =>
-  newNodes.value.filter(
-    (node) => !starterNode(node) && node.node_type === 'environment',
-  ),
+  newNodes.value.filter((node) => node.node_type === 'environment'),
 );
 const newPlantNodes = computed(() =>
-  newNodes.value.filter((node) => !starterNode(node) && node.node_type === 'plant'),
+  newNodes.value.filter((node) => node.node_type === 'plant'),
 );
-const newStarterNodes = computed(() => newNodes.value.filter(starterNode));
 
 const dragging = ref<{ id: number; nodeType: string } | null>(null);
 const dropTarget = ref<string | null>(null);
@@ -163,7 +159,7 @@ function draggedNode(): NodePublic | null {
 }
 
 function onCardDragStart(event: DragEvent, node: NodePublic): void {
-  if (props.busy || starterNode(node)) {
+  if (props.busy) {
     event.preventDefault();
     return;
   }
@@ -675,22 +671,6 @@ const layout = computed(() => {
       </section>
     </div>
 
-    <section
-      v-if="newStarterNodes.length"
-      class="mt-4 rounded-md border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900/60 dark:bg-amber-950/20"
-    >
-      <h3 class="text-[11px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-400">
-        Starter firmware · configure in Nodes
-      </h3>
-      <ul class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        <NewNodeCard
-          v-for="node in newStarterNodes"
-          :key="node.id"
-          :node="node"
-          :draggable="false"
-        />
-      </ul>
-    </section>
   </div>
 </template>
 

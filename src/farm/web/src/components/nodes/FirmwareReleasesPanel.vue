@@ -63,20 +63,6 @@ async function downloadRelease(filename: string): Promise<void> {
   }
 }
 
-async function downloadStarter(): Promise<void> {
-  busy.value = true;
-  error.value = null;
-  try {
-    const { data, error: requestError } = await FirmwareService.downloadStarterFirmware();
-    if (requestError) throw requestError;
-    if (data) downloadBase64File(data.filename, data.content_base64);
-  } catch (err) {
-    error.value = apiErrorMessage(err, 'Unable to download the starter firmware.');
-  } finally {
-    busy.value = false;
-  }
-}
-
 onMounted(() => {
   void loadReleases();
 });
@@ -92,14 +78,6 @@ onMounted(() => {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-          :disabled="busy"
-          @click="downloadStarter"
-        >
-          Download starter firmware
-        </button>
         <label
           class="cursor-pointer rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
           :class="busy ? 'opacity-60' : ''"

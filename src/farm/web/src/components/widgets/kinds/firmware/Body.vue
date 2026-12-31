@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useDashboardLive } from '@/composables/useDashboardLive';
-import { firmwareVersionLabel, protocolVersionLabel } from '@/util/canTelemetry';
+import { firmwareVersionLabel } from '@/util/canTelemetry';
 import { formatDateTime } from '@/util/dates';
 import { nodeTypeLabel } from '@/util/nodes';
 
@@ -71,7 +71,6 @@ const mixedTypes = computed(() => {
             <th scope="col" class="px-3 py-2 font-medium">Type</th>
             <th scope="col" class="px-3 py-2 font-medium">CAN node</th>
             <th scope="col" class="px-3 py-2 font-medium">Firmware</th>
-            <th scope="col" class="px-3 py-2 font-medium">Protocol</th>
             <th scope="col" class="px-3 py-2 font-medium">Reported</th>
           </tr>
         </thead>
@@ -95,9 +94,6 @@ const mixedTypes = computed(() => {
               "
             >
               {{ firmwareVersionLabel(node) }}
-            </td>
-            <td class="px-3 py-2 text-gray-600 dark:text-gray-400">
-              {{ protocolVersionLabel(node) }}
             </td>
             <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-400">
               {{

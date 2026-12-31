@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AssignPlantsToCropData, AssignPlantsToCropErrors, AssignPlantsToCropResponses, CreateCropData, CreateCropErrors, CreateCropResponses, CreateCropStageData, CreateCropStageErrors, CreateCropStageResponses, CreateCropTypeData, CreateCropTypeErrors, CreateCropTypeResponses, CreateEnvironmentData, CreateEnvironmentErrors, CreateEnvironmentHistoryData, CreateEnvironmentHistoryErrors, CreateEnvironmentHistoryResponses, CreateEnvironmentResponses, CreateLiveEnvironmentHistoryData, CreateLiveEnvironmentHistoryErrors, CreateLiveEnvironmentHistoryResponses, CreateLivePlantHistoryData, CreateLivePlantHistoryErrors, CreateLivePlantHistoryResponses, CreateNodeData, CreateNodeErrors, CreateNodeResponses, CreatePlantData, CreatePlantErrors, CreatePlantResponses, DelayCropStageData, DelayCropStageErrors, DelayCropStageResponses, DeleteCropData, DeleteCropErrors, DeleteCropResponses, DeleteCropStageData, DeleteCropStageErrors, DeleteCropStageResponses, DeleteCropTypeData, DeleteCropTypeErrors, DeleteCropTypeResponses, DeleteNodeData, DeleteNodeErrors, DeleteNodeResponses, DownloadFirmwareReleaseData, DownloadFirmwareReleaseErrors, DownloadFirmwareReleaseResponses, DownloadStarterFirmwareData, DownloadStarterFirmwareResponses, GenerateNodeInstallerData, GenerateNodeInstallerErrors, GenerateNodeInstallerResponses, GetCropData, GetCropErrors, GetCropResponses, GetCropStageScheduleData, GetCropStageScheduleErrors, GetCropStageScheduleResponses, GetCropTypeData, GetCropTypeErrors, GetCropTypeResponses, GetEnvironmentActiveScheduleData, GetEnvironmentActiveScheduleErrors, GetEnvironmentActiveScheduleResponses, GetEnvironmentData, GetEnvironmentErrors, GetEnvironmentResponses, GetLatestEnvironmentHistoryData, GetLatestEnvironmentHistoryErrors, GetLatestEnvironmentHistoryResponses, GetLiveCanBusSummaryData, GetLiveCanBusSummaryResponses, GetLiveCanNodeStatsData, GetLiveCanNodeStatsResponses, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetErrors, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetData, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses, GetLiveEnvironmentSnapshotsData, GetLiveEnvironmentSnapshotsResponses, GetLivePlantHistoryByPlantData, GetLivePlantHistoryByPlantErrors, GetLivePlantHistoryByPlantResponses, GetLivePlantSnapshotsData, GetLivePlantSnapshotsResponses, GetNodeData, GetNodeErrors, GetNodeResponses, GetPlantData, GetPlantErrors, GetPlantResponses, GetSystemDefaultsData, GetSystemDefaultsResponses, GetSystemStatusData, GetSystemStatusResponses, GetSystemTimeData, GetSystemTimeResponses, IdentifyNodeData, IdentifyNodeErrors, IdentifyNodeResponses, ListCropPlantsData, ListCropPlantsErrors, ListCropPlantsResponses, ListCropsData, ListCropsErrors, ListCropsResponses, ListCropStageHistoryData, ListCropStageHistoryErrors, ListCropStageHistoryResponses, ListCropStagesData, ListCropStagesErrors, ListCropStagesResponses, ListCropTypesData, ListCropTypesResponses, ListEnvironmentHistoryData, ListEnvironmentHistoryErrors, ListEnvironmentHistoryResponses, ListEnvironmentsData, ListEnvironmentsResponses, ListFirmwareBoardsData, ListFirmwareBoardsResponses, ListFirmwareReleasesData, ListFirmwareReleasesErrors, ListFirmwareReleasesResponses, ListNodesData, ListNodesErrors, ListNodesResponses, ListPlantHistoryData, ListPlantHistoryErrors, ListPlantHistoryResponses, ListPlantsData, ListPlantsResponses, MoveCropToStageData, MoveCropToStageErrors, MoveCropToStageResponses, PostLiveCanFramesData, PostLiveCanFramesErrors, PostLiveCanFramesResponses, PostLiveCanNodeStatsData, PostLiveCanNodeStatsErrors, PostLiveCanNodeStatsResponses, PostSystemHeartbeatData, PostSystemHeartbeatErrors, PostSystemHeartbeatResponses, RemovePlantFromCropData, RemovePlantFromCropErrors, RemovePlantFromCropResponses, SaveNodeConfigData, SaveNodeConfigErrors, SaveNodeConfigResponses, UpdateCropData, UpdateCropErrors, UpdateCropResponses, UpdateCropStageData, UpdateCropStageErrors, UpdateCropStageResponses, UpdateCropStageScheduleData, UpdateCropStageScheduleErrors, UpdateCropStageScheduleResponses, UpdateCropTypeData, UpdateCropTypeErrors, UpdateCropTypeResponses, UpdateEnvironmentData, UpdateEnvironmentErrors, UpdateEnvironmentResponses, UpdateNodeData, UpdateNodeErrors, UpdateNodeResponses, UpdatePlantData, UpdatePlantErrors, UpdatePlantResponses, UploadFirmwareReleaseData, UploadFirmwareReleaseErrors, UploadFirmwareReleaseResponses } from './types.gen';
+import type { AssignPlantsToCropData, AssignPlantsToCropErrors, AssignPlantsToCropResponses, BuildFirmwareInstallerData, BuildFirmwareInstallerErrors, BuildFirmwareInstallerResponses, CreateCropData, CreateCropErrors, CreateCropResponses, CreateCropStageData, CreateCropStageErrors, CreateCropStageResponses, CreateCropTypeData, CreateCropTypeErrors, CreateCropTypeResponses, CreateEnvironmentData, CreateEnvironmentErrors, CreateEnvironmentHistoryData, CreateEnvironmentHistoryErrors, CreateEnvironmentHistoryResponses, CreateEnvironmentResponses, CreateLiveEnvironmentHistoryData, CreateLiveEnvironmentHistoryErrors, CreateLiveEnvironmentHistoryResponses, CreateLivePlantHistoryData, CreateLivePlantHistoryErrors, CreateLivePlantHistoryResponses, CreateNodeData, CreateNodeErrors, CreateNodeResponses, CreatePlantData, CreatePlantErrors, CreatePlantResponses, DelayCropStageData, DelayCropStageErrors, DelayCropStageResponses, DeleteCropData, DeleteCropErrors, DeleteCropResponses, DeleteCropStageData, DeleteCropStageErrors, DeleteCropStageResponses, DeleteCropTypeData, DeleteCropTypeErrors, DeleteCropTypeResponses, DeleteNodeData, DeleteNodeErrors, DeleteNodeResponses, DownloadFirmwareReleaseData, DownloadFirmwareReleaseErrors, DownloadFirmwareReleaseResponses, GetCropData, GetCropErrors, GetCropResponses, GetCropStageScheduleData, GetCropStageScheduleErrors, GetCropStageScheduleResponses, GetCropTypeData, GetCropTypeErrors, GetCropTypeResponses, GetEnvironmentActiveScheduleData, GetEnvironmentActiveScheduleErrors, GetEnvironmentActiveScheduleResponses, GetEnvironmentData, GetEnvironmentErrors, GetEnvironmentResponses, GetLatestEnvironmentHistoryData, GetLatestEnvironmentHistoryErrors, GetLatestEnvironmentHistoryResponses, GetLiveCanBusSummaryData, GetLiveCanBusSummaryResponses, GetLiveCanNodeStatsData, GetLiveCanNodeStatsResponses, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetData, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetErrors, GetLiveEnvironmentHistoryByGroupLiveEnvironmentHistoryEnvironmentIdGetResponses, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetData, GetLiveEnvironmentHistoryLiveEnvironmentHistoryGetResponses, GetLiveEnvironmentSnapshotsData, GetLiveEnvironmentSnapshotsResponses, GetLivePlantHistoryByPlantData, GetLivePlantHistoryByPlantErrors, GetLivePlantHistoryByPlantResponses, GetLivePlantSnapshotsData, GetLivePlantSnapshotsResponses, GetNodeData, GetNodeErrors, GetNodeResponses, GetPlantData, GetPlantErrors, GetPlantResponses, GetSystemDefaultsData, GetSystemDefaultsResponses, GetSystemStatusData, GetSystemStatusResponses, GetSystemTimeData, GetSystemTimeResponses, IdentifyNodeData, IdentifyNodeErrors, IdentifyNodeResponses, ListCropPlantsData, ListCropPlantsErrors, ListCropPlantsResponses, ListCropsData, ListCropsErrors, ListCropsResponses, ListCropStageHistoryData, ListCropStageHistoryErrors, ListCropStageHistoryResponses, ListCropStagesData, ListCropStagesErrors, ListCropStagesResponses, ListCropTypesData, ListCropTypesResponses, ListEnvironmentHistoryData, ListEnvironmentHistoryErrors, ListEnvironmentHistoryResponses, ListEnvironmentsData, ListEnvironmentsResponses, ListFirmwareBoardsData, ListFirmwareBoardsResponses, ListFirmwareReleasesData, ListFirmwareReleasesErrors, ListFirmwareReleasesResponses, ListNodesData, ListNodesErrors, ListNodesResponses, ListPlantHistoryData, ListPlantHistoryErrors, ListPlantHistoryResponses, ListPlantsData, ListPlantsResponses, MoveCropToStageData, MoveCropToStageErrors, MoveCropToStageResponses, PostLiveCanFramesData, PostLiveCanFramesErrors, PostLiveCanFramesResponses, PostLiveCanNodeStatsData, PostLiveCanNodeStatsErrors, PostLiveCanNodeStatsResponses, PostSystemHeartbeatData, PostSystemHeartbeatErrors, PostSystemHeartbeatResponses, RemovePlantFromCropData, RemovePlantFromCropErrors, RemovePlantFromCropResponses, UpdateCropData, UpdateCropErrors, UpdateCropResponses, UpdateCropStageData, UpdateCropStageErrors, UpdateCropStageResponses, UpdateCropStageScheduleData, UpdateCropStageScheduleErrors, UpdateCropStageScheduleResponses, UpdateCropTypeData, UpdateCropTypeErrors, UpdateCropTypeResponses, UpdateEnvironmentData, UpdateEnvironmentErrors, UpdateEnvironmentResponses, UpdateNodeData, UpdateNodeErrors, UpdateNodeResponses, UpdatePlantData, UpdatePlantErrors, UpdatePlantResponses, UploadFirmwareReleaseData, UploadFirmwareReleaseErrors, UploadFirmwareReleaseResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean> = Options2<TData, ThrowOnError> & {
     /**
@@ -458,13 +458,17 @@ export class Firmware {
     }
     
     /**
-     * Download Starter Firmware
+     * Build Firmware Installer
      */
-    public static downloadStarterFirmware<ThrowOnError extends boolean = false>(options?: Options<DownloadStarterFirmwareData, ThrowOnError>) {
-        return (options?.client ?? client).get<DownloadStarterFirmwareResponses, unknown, ThrowOnError>({
+    public static buildFirmwareInstaller<ThrowOnError extends boolean = false>(options: Options<BuildFirmwareInstallerData, ThrowOnError>) {
+        return (options.client ?? client).post<BuildFirmwareInstallerResponses, BuildFirmwareInstallerErrors, ThrowOnError>({
             responseType: 'json',
-            url: '/firmware/starter',
-            ...options
+            url: '/firmware/build',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
         });
     }
 }
@@ -541,36 +545,6 @@ export class Node {
             responseType: 'json',
             url: '/node/{id}/identify',
             ...options
-        });
-    }
-    
-    /**
-     * Save Node Config
-     */
-    public static saveNodeConfig<ThrowOnError extends boolean = false>(options: Options<SaveNodeConfigData, ThrowOnError>) {
-        return (options.client ?? client).post<SaveNodeConfigResponses, SaveNodeConfigErrors, ThrowOnError>({
-            responseType: 'json',
-            url: '/node/{id}/config',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-    
-    /**
-     * Generate Node Installer
-     */
-    public static generateNodeInstaller<ThrowOnError extends boolean = false>(options: Options<GenerateNodeInstallerData, ThrowOnError>) {
-        return (options.client ?? client).post<GenerateNodeInstallerResponses, GenerateNodeInstallerErrors, ThrowOnError>({
-            responseType: 'json',
-            url: '/node/{id}/installer',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
         });
     }
 }

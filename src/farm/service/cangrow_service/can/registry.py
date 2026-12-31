@@ -255,6 +255,26 @@ class NodeRegistry:
                 if node.is_active
             ]
 
+    def _clear_links(self, session, node_record_id: int) -> None:
+        environments = session.exec(
+            select(Environment).where(
+                Environment.node_id == node_record_id,
+                Environment.is_active == True,  # noqa: E712
+            )
+        ).all()
+        for environment in environments:
+            environment.node_id = None
+            session.add(environment)
+        plants = session.exec(
+            select(Plant).where(
+                Plant.node_id == node_record_id,
+                Plant.is_active == True,  # noqa: E712
+            )
+        ).all()
+        for plant in plants:
+            plant.node_id = None
+            session.add(plant)
+
     def adopt_hello(
         self,
         token: bytes,
@@ -286,6 +306,7 @@ class NodeRegistry:
                 return None
 
             created = node is None
+            previous_type = None if node is None else node.node_type
             if node is None:
                 node = Node(
                     hardware_uid=hardware_uid,
@@ -306,18 +327,25 @@ class NodeRegistry:
                 node.token = token_string
                 node.node_type = node_type
                 node.is_starter = False
-            elif node.node_type != node_type:
-                logger.warning(
-                    "HELLO node type %s does not match stored %s for %s; ignoring",
-                    node_type,
-                    node.node_type,
-                    node.hardware_uid,
-                )
-                return None
             else:
                 node.hardware_uid = hardware_uid
                 node.token = token_string
+                node.node_type = node_type
                 node.is_starter = False
+
+            if (
+                node.id is not None
+                and previous_type in ("environment", "plant")
+                and node_type != "unknown"
+                and previous_type != node_type
+            ):
+                self._clear_links(session, node.id)
+                logger.info(
+                    "Node %s changed type %s -> %s; cleared old links",
+                    hardware_uid,
+                    previous_type,
+                    node_type,
+                )
 
             if node.node_id is None or node.node_id == 0:
                 node.node_id = self._allocate_node_id(session)

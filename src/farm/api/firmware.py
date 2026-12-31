@@ -488,15 +488,29 @@ def _generated_config(
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
+def build_firmware_installer(
+    settings: Settings,
+    config: NodeConfigInput,
+) -> FirmwareFileContent:
+    normalized = normalize_node_config(config)
+    node_type = normalized["node_type"]
+    releases = list_releases(settings, node_type)
+    if not any(
+        release.filename == normalized["release_filename"] for release in releases
+    ):
+        raise FirmwareError(
+            f"Firmware release {normalized['release_filename']!r} is not "
+            f"available for {node_type} nodes"
+        )
+    return build_node_installer(settings, normalized)
+
+
 def build_node_installer(
     settings: Settings,
     config: dict,
-    *,
-    release_filename: str | None = None,
-    token: str | None = None,
 ) -> FirmwareFileContent:
     node_type = config["node_type"]
-    selected = release_filename or config.get("release_filename")
+    selected = config.get("release_filename")
     if not selected:
         releases = list_releases(settings, node_type)
         if not releases:
@@ -544,8 +558,7 @@ def build_node_installer(
     version = (
         f"{manifest['protocol_version']}.{manifest['build_seq']}"
     )
-    suffix = f"-{token}" if token else ""
-    filename = f"{manifest['name']}-{node_type}{suffix}-v{version}.zip"
+    filename = f"{manifest['name']}-v{version}-setup.zip"
     return FirmwareFileContent(
         filename=filename, content_base64=encode_base64(output.getvalue())
     )

@@ -1123,16 +1123,6 @@ export type NodeIdentifyResponse = {
 };
 
 /**
- * NodeInstallerRequest
- */
-export type NodeInstallerRequest = {
-    /**
-     * Release Filename
-     */
-    release_filename?: string | null;
-};
-
-/**
  * NodePatch
  *
  * Schema for PATCH requests
@@ -2694,21 +2684,30 @@ export type DownloadFirmwareReleaseResponses = {
 
 export type DownloadFirmwareReleaseResponse = DownloadFirmwareReleaseResponses[keyof DownloadFirmwareReleaseResponses];
 
-export type DownloadStarterFirmwareData = {
-    body?: never;
+export type BuildFirmwareInstallerData = {
+    body: NodeConfigInput;
     path?: never;
     query?: never;
-    url: '/firmware/starter';
+    url: '/firmware/build';
 };
 
-export type DownloadStarterFirmwareResponses = {
+export type BuildFirmwareInstallerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BuildFirmwareInstallerError = BuildFirmwareInstallerErrors[keyof BuildFirmwareInstallerErrors];
+
+export type BuildFirmwareInstallerResponses = {
     /**
      * Successful Response
      */
     200: FirmwareFileContent;
 };
 
-export type DownloadStarterFirmwareResponse = DownloadStarterFirmwareResponses[keyof DownloadStarterFirmwareResponses];
+export type BuildFirmwareInstallerResponse = BuildFirmwareInstallerResponses[keyof BuildFirmwareInstallerResponses];
 
 export type ListNodesData = {
     body?: never;
@@ -2895,69 +2894,6 @@ export type IdentifyNodeResponses = {
 };
 
 export type IdentifyNodeResponse = IdentifyNodeResponses[keyof IdentifyNodeResponses];
-
-export type SaveNodeConfigData = {
-    body: NodeConfigInput;
-    path: {
-        /**
-         * Id
-         */
-        id: number;
-    };
-    query?: never;
-    url: '/node/{id}/config';
-};
-
-export type SaveNodeConfigErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SaveNodeConfigError = SaveNodeConfigErrors[keyof SaveNodeConfigErrors];
-
-export type SaveNodeConfigResponses = {
-    /**
-     * Successful Response
-     */
-    200: NodePublic;
-};
-
-export type SaveNodeConfigResponse = SaveNodeConfigResponses[keyof SaveNodeConfigResponses];
-
-export type GenerateNodeInstallerData = {
-    /**
-     * Request
-     */
-    body?: NodeInstallerRequest | null;
-    path: {
-        /**
-         * Id
-         */
-        id: number;
-    };
-    query?: never;
-    url: '/node/{id}/installer';
-};
-
-export type GenerateNodeInstallerErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GenerateNodeInstallerError = GenerateNodeInstallerErrors[keyof GenerateNodeInstallerErrors];
-
-export type GenerateNodeInstallerResponses = {
-    /**
-     * Successful Response
-     */
-    200: FirmwareFileContent;
-};
-
-export type GenerateNodeInstallerResponse = GenerateNodeInstallerResponses[keyof GenerateNodeInstallerResponses];
 
 export type ListPlantsData = {
     body?: never;

@@ -7,6 +7,7 @@ import {
   Node as NodeService,
   Plant as PlantService,
 } from '@/api/sdk.gen'
+import FirmwareBuildForm from '@/components/nodes/FirmwareBuildForm.vue'
 import FirmwareReleasesPanel from '@/components/nodes/FirmwareReleasesPanel.vue'
 import NodeAddForm from '@/components/nodes/NodeAddForm.vue'
 import {
@@ -35,6 +36,7 @@ const loading = ref(false)
 const nodesReady = ref(false)
 const error = ref<string | null>(null)
 const addOpen = ref(false)
+const buildOpen = ref(false)
 
 const nodes = computed(() => liveNodes.value ?? loadedNodes.value)
 
@@ -160,6 +162,13 @@ onMounted(() => {
         </span>
         <button
           type="button"
+          class="rounded-md border border-emerald-600 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
+          @click="buildOpen = !buildOpen"
+        >
+          Build node firmware
+        </button>
+        <button
+          type="button"
           class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
           @click="addOpen = true"
         >
@@ -167,6 +176,8 @@ onMounted(() => {
         </button>
       </div>
     </div>
+
+    <FirmwareBuildForm v-if="buildOpen" @close="buildOpen = false" />
 
     <NodeAddForm v-if="addOpen" @created="onNodeCreated" @cancel="addOpen = false" />
 

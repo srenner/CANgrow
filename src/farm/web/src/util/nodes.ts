@@ -78,7 +78,7 @@ export function connectivityMeta(connectivity: NodeConnectivityValue): NodeConne
 export function nodeTypeLabel(type: string): string {
   if (type === 'environment') return 'Environment Controller';
   if (type === 'plant') return 'Plant Monitor';
-  if (type === 'unknown') return 'Starter / Unconfigured';
+  if (type === 'unknown') return 'Unknown';
   return type;
 }
 

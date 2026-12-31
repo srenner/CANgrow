@@ -10,6 +10,7 @@ from shared.models.firmware import (
     FirmwareFileContent,
     FirmwareReleasePublic,
     FirmwareReleaseUpload,
+    NodeConfigInput,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,17 +62,13 @@ def download_firmware_release(*, filename: str):
         raise HTTPException(status_code=404, detail=str(exc))
 
 
-@router.get(
-    "/starter",
+@router.post(
+    "/build",
     response_model=FirmwareFileContent,
-    operation_id="downloadStarterFirmware",
+    operation_id="buildFirmwareInstaller",
 )
-def download_starter_firmware():
+def build_firmware_installer(*, config: NodeConfigInput):
     try:
-        data = firmware.build_starter_zip()
+        return firmware.build_firmware_installer(Settings(), config)
     except firmware.FirmwareError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
-    return FirmwareFileContent(
-        filename="cangrow-starter.zip",
-        content_base64=firmware.encode_base64(data),
-    )
+        raise HTTPException(status_code=422, detail=str(exc))
