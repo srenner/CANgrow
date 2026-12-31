@@ -15,7 +15,14 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "command",
-        choices=("identify", "all-off", "factory-reset", "set-heartbeat"),
+        choices=(
+            "identify",
+            "all-off",
+            "factory-reset",
+            "set-heartbeat",
+            "heat-on",
+            "heat-off",
+        ),
         help="command to send to the node",
     )
     parser.add_argument(

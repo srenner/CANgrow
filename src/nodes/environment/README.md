@@ -11,7 +11,7 @@ CircuitPython firmware for the CANgrow Environment node: RP2040 CAN Feather
 | `protocol.py` (common) | Frame encoding/decoding; pure `struct`, host-importable |
 | `identity.py` (common) | Token, two-slot NVM record, factory reset |
 | `sensors.py` | BME688 adapter |
-| `relays.py` | Light/heat/humidity outputs with max-on caps |
+| `relays.py` | Light/heat/humidity outputs with farm-owned state |
 | `can_link.py` (common) | MCP2515 transport and bus-off recovery |
 | `node.py` | Provisioning and control state machine |
 | `code.py` | Hardware wiring and loop |
@@ -88,6 +88,7 @@ bits 5..0    subtype    (6)
 | `0x0` | `0x03` ASSIGN_ACK | node to farm | token(5), assigned_node_id(uint16), status(1) |
 | `0x0` | `0x04` HEARTBEAT | node to farm | token(5), reserved(3) |
 | `0x1` | command | farm to node | arg(1), seq(1), reserved(6 bytes) |
+| `0x1` | `0x0C` REQUEST_STATE | node to farm | arg(1), seq(1), reserved(6 bytes) |
 | `0x2` | `0x01` TELEMETRY | node to farm | temp int16 (0.01 degC), hum uint16 (0.01 %), gas uint16 (kOhm), flags(1), seq(1) |
 | `0x3` | `0x01` VERSION | node to farm | fw_version(uint16), protocol_version(1), reserved(1), build_id(uint32) |
 
@@ -100,14 +101,15 @@ current; heartbeat itself is liveness only.
 Status values: `0x00` ok, `0x01` unknown node, `0x02` conflict, `0x03` rejected,
 `0x04` reassign, `0x05` revoke.
 
-Commands: `0x01` light on, `0x02` light off, `0x03` heat on (`arg` = max
-seconds), `0x04` heat off, `0x05` humidity on, `0x06` humidity off, `0x07` all
-off, `0x08` identify, `0x09` factory reset, `0x0A` factory reset and new token,
-`0x0B` set heartbeat interval (`interval_ms` uint32 in payload, minimum 100 ms;
-runtime only, default 5 s).
+Commands: `0x01` light on, `0x02` light off, `0x03` heat on, `0x04` heat off,
+`0x05` humidity on, `0x06` humidity off, `0x07` all off, `0x08` identify,
+`0x09` factory reset, `0x0A` factory reset and new token, `0x0B` set heartbeat
+interval (`interval_ms` uint32 in payload, minimum 100 ms; runtime only,
+default 5 s), `0x0C` request state (node to farm; the farm replies with the
+current on/off command for each output). The command `arg` byte is unused.
 
 Telemetry flags: bit 0 light on, bit 1 heat on, bit 2 humidity on, bit 3 sensor
-fault, bit 4 registered, bit 5 actuator capped, bit 6 relays disabled.
+fault, bit 4 registered, bit 6 relays disabled.
 
 ## Provisioning
 
@@ -130,8 +132,10 @@ slots; the node then regenerates its token and asks to be re-adopted.
 ## Safety
 
 - Relays are driven to inactive before anything else at boot.
-- Heat and humidity are capped at 30 minutes, lights at 20 hours, even if the
-  farm stops talking.
+- The node asks the farm for desired relay state once on boot (with the first
+  heartbeat) and with every heartbeat. There is no node-side max-on timeout: a
+  relay stays in the last commanded state until the farm sends an update, or
+  the node loses power or resets.
 - Three consecutive sensor read failures turn every relay off and set the sensor
   fault flag.
 - No mains wiring guidance here. Relay and power work needs the hardware review.

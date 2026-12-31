@@ -1,8 +1,7 @@
-"""Relay outputs with boot-off defaults and max-on caps.
+"""Relay outputs with boot-off defaults and farm-owned state.
 
-Heat and humidity are capped at 30 minutes and lights at 20 hours, so a lost
-farm link cannot leave an actuator on indefinitely. Caps expire in ``update()``
-without needing a message from the farm.
+Relays stay in the state the farm last commanded until the farm sends an update
+or the node turns everything off on a sensor fault.
 
 When ``RELAY_ACTIVE_LOW`` is None the whole bank stays disabled and commands are
 ignored. A pin that is None disables only that output. Disabled outputs always
@@ -14,11 +13,8 @@ import digitalio
 
 import protocol
 from config import (
-    HEAT_MAX_ON_MS,
     HEAT_RELAY_PIN,
-    HUMIDITY_MAX_ON_MS,
     HUMIDITY_RELAY_PIN,
-    LIGHT_MAX_ON_MS,
     LIGHT_RELAY_PIN,
     RELAY_ACTIVE_LOW,
 )
@@ -35,11 +31,9 @@ class RelayBank:
         self.light_on = False
         self.heat_on = False
         self.humidity_on = False
-        self.capped = False
 
         self._pins = [None, None, None]
         self._states = [False, False, False]
-        self._deadlines = [None, None, None]
 
         if self.enabled:
             self._pins[LIGHT] = self._make_pin(LIGHT_RELAY_PIN)
@@ -65,46 +59,29 @@ class RelayBank:
         pin.value = (not on) if RELAY_ACTIVE_LOW else on
         return True
 
-    def _set(self, output, on, now, max_ms):
+    def _set(self, output, on):
         if not self.enabled:
             return False
         if not self._apply(output, on):
             return False
         self._states[output] = on
-        self._deadlines[output] = (now + max_ms) if on else None
-        self.capped = False
         self._sync_flags()
         return True
 
-    def set_light(self, on, now):
-        return self._set(LIGHT, on, now, LIGHT_MAX_ON_MS)
+    def set_light(self, on):
+        return self._set(LIGHT, on)
 
-    def set_heat(self, on, now, max_ms=None):
-        cap = HEAT_MAX_ON_MS
-        if max_ms:
-            cap = min(max_ms, HEAT_MAX_ON_MS)
-        return self._set(HEAT, on, now, cap)
+    def set_heat(self, on):
+        return self._set(HEAT, on)
 
-    def set_humidity(self, on, now):
-        return self._set(HUMIDITY, on, now, HUMIDITY_MAX_ON_MS)
+    def set_humidity(self, on):
+        return self._set(HUMIDITY, on)
 
     def all_off(self):
         for output in (LIGHT, HEAT, HUMIDITY):
             if self._pins[output] is not None:
                 self._apply(output, False)
             self._states[output] = False
-            self._deadlines[output] = None
-        self._sync_flags()
-
-    def update(self, now):
-        for output in (LIGHT, HEAT, HUMIDITY):
-            deadline = self._deadlines[output]
-            if deadline is None or now < deadline:
-                continue
-            self._apply(output, False)
-            self._states[output] = False
-            self._deadlines[output] = None
-            self.capped = True
         self._sync_flags()
 
     def _sync_flags(self):
@@ -124,8 +101,6 @@ class RelayBank:
             value |= protocol.FLAG_SENSOR_FAULT
         if registered:
             value |= protocol.FLAG_REGISTERED
-        if self.capped:
-            value |= protocol.FLAG_ACTUATOR_CAPPED
         if self.any_output_disabled:
             value |= protocol.FLAG_RELAYS_DISABLED
         return value

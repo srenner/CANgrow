@@ -87,7 +87,6 @@ class Node:
 
     def update(self, now):
         self._poll_can(now)
-        self.relays.update(now)
         self._update_led(now)
 
         if self.provisioned:
@@ -205,20 +204,20 @@ class Node:
         decoded = protocol.decode_command(data)
         if decoded is None:
             return
-        arg, _seq = decoded
+        _arg, _seq = decoded
 
         if subtype == protocol.CMD_LIGHT_ON:
-            self.relays.set_light(True, now)
+            self.relays.set_light(True)
         elif subtype == protocol.CMD_LIGHT_OFF:
-            self.relays.set_light(False, now)
+            self.relays.set_light(False)
         elif subtype == protocol.CMD_HEAT_ON:
-            self.relays.set_heat(True, now, (arg * 1000) if arg else None)
+            self.relays.set_heat(True)
         elif subtype == protocol.CMD_HEAT_OFF:
-            self.relays.set_heat(False, now)
+            self.relays.set_heat(False)
         elif subtype == protocol.CMD_HUMIDITY_ON:
-            self.relays.set_humidity(True, now)
+            self.relays.set_humidity(True)
         elif subtype == protocol.CMD_HUMIDITY_OFF:
-            self.relays.set_humidity(False, now)
+            self.relays.set_humidity(False)
         elif subtype == protocol.CMD_ALL_OFF:
             self.relays.all_off()
         elif subtype == protocol.CMD_IDENTIFY:
@@ -300,6 +299,17 @@ class Node:
         )
         self.link.send(can_id, payload)
         self._send_version()
+        self._send_state_request()
+
+    def _send_state_request(self):
+        payload = protocol.encode_command(0, 0)
+        can_id = protocol.build_id(
+            protocol.PRIORITY_COMMAND,
+            protocol.CLASS_COMMAND,
+            self.node_id,
+            protocol.CMD_REQUEST_STATE,
+        )
+        self.link.send(can_id, payload)
 
     def _send_version(self):
         payload = protocol.encode_version(FW_VERSION, PROTOCOL_VERSION)

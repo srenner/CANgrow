@@ -65,7 +65,9 @@ def run_can_mode(config: ServiceConfig, engine, settings: Settings) -> int:
         node_stats_endpoint=f"{api_url}{CAN_NODE_STATS_PATH}",
     )
     node_live = NodeLivePublisher(f"{api_url}{NODE_LIVE_PATH}", registry)
-    worker = CanWorker(transport, registry, router, tap=frame_tap)
+    worker = CanWorker(
+        transport, registry, router, tap=frame_tap, engine=engine
+    )
     stop_event = threading.Event()
     install_signal_handlers(stop_event)
     stage_advancer = StageAdvancer(engine)

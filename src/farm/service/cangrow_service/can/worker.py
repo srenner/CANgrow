@@ -4,7 +4,13 @@ import logging
 import threading
 from typing import Any
 
+from shared.crop_stages import current_stage_entry, stage_bands
+from shared.db import open_session
 from shared.models.can_frame import CanFrameDirection
+from shared.models.crop import Crop
+from shared.models.crop_stage import CropStage
+from shared.models.environment import Environment
+from shared.schedule import active_targets
 
 from cangrow_service.can import protocol
 from cangrow_service.can.registry import NodeRegistry
@@ -19,7 +25,16 @@ COMMAND_CODES = {
     "all-off": protocol.CMD_ALL_OFF,
     "factory-reset": protocol.CMD_FACTORY_RESET,
     "set-heartbeat": protocol.CMD_SET_HEARTBEAT,
+    "heat-on": protocol.CMD_HEAT_ON,
+    "heat-off": protocol.CMD_HEAT_OFF,
 }
+
+_RELAY_OUTPUTS = (
+    ("light", protocol.CMD_LIGHT_ON, protocol.CMD_LIGHT_OFF),
+    ("heat", protocol.CMD_HEAT_ON, protocol.CMD_HEAT_OFF),
+    ("humidity", protocol.CMD_HUMIDITY_ON, protocol.CMD_HUMIDITY_OFF),
+)
+_DEFAULT_RELAY_STATE = {"light": False, "heat": False, "humidity": False}
 
 
 class CanWorker:
@@ -31,13 +46,19 @@ class CanWorker:
         registry: NodeRegistry,
         router: TelemetryRouter,
         tap: CanFrameTap | None = None,
+        engine=None,
     ) -> None:
         self._transport = transport
         self._registry = registry
         self._router = router
         self._tap = tap
+        self._engine = engine
         self._tx_lock = threading.Lock()
         self._sequence = 0
+        self._manual_heat: dict[int, bool] = {}
+        self._last_relay_check: dict[
+            int, tuple[dict[str, bool], dict[str, bool]]
+        ] = {}
 
     def run(self, stop_event: threading.Event) -> None:
         """Poll the bus until shutdown; keep running through frame errors."""
@@ -116,6 +137,8 @@ class CanWorker:
             else:
                 data = protocol.encode_command(arg, sequence)
             sent = self._transport.send(can_id, data)
+            if sent:
+                self._record_desired_state(command, node_id)
 
         if not sent:
             raise RuntimeError("CAN send failed")
@@ -147,6 +170,67 @@ class CanWorker:
             result["interval_ms"] = interval_ms
         return result
 
+    def _record_desired_state(self, command: str, node_id: int) -> None:
+        if command in (
+            "all-off",
+            "factory-reset",
+            "factory-reset-new-token",
+        ):
+            self._manual_heat.pop(node_id, None)
+            return
+        if command == "heat-on":
+            self._manual_heat[node_id] = True
+        elif command == "heat-off":
+            self._manual_heat[node_id] = False
+
+    def _desired_state(
+        self, node_id: int, node_record_id: int
+    ) -> dict[str, bool]:
+        off = dict(_DEFAULT_RELAY_STATE)
+        if self._engine is None:
+            return off
+        environment_id = self._registry.find_environment_id_for_node(
+            node_record_id
+        )
+        if environment_id is None:
+            return off
+        try:
+            with open_session(self._engine) as session:
+                environment = session.get(Environment, environment_id)
+                if (
+                    environment is None
+                    or not environment.is_active
+                    or environment.primary_crop_id is None
+                ):
+                    return off
+                crop = session.get(Crop, environment.primary_crop_id)
+                if (
+                    crop is None
+                    or not crop.is_active
+                    or crop.environment_id != environment_id
+                ):
+                    return off
+                entry = current_stage_entry(session, crop.id or 0)
+                if entry is None:
+                    return off
+                stage = session.get(CropStage, entry.stage_id)
+                if stage is None or not stage.is_active:
+                    return off
+                bands = stage_bands(session, stage.id or 0)
+                if not bands:
+                    return off
+                targets = active_targets(bands, stage)
+        except Exception:
+            logger.exception(
+                "Failed to resolve schedule for environment %d", environment_id
+            )
+            return off
+        return {
+            "light": bool(targets["light_status"]),
+            "heat": self._manual_heat.get(node_id, False),
+            "humidity": False,
+        }
+
     def _next_sequence(self) -> int:
         self._sequence = (self._sequence + 1) & 0xFF
         return self._sequence
@@ -158,6 +242,10 @@ class CanWorker:
         _priority, frame_class, node_field, subtype = parsed
         if frame_class == protocol.CLASS_DISCOVERY:
             return self._handle_discovery(subtype, node_field, data)
+        if frame_class == protocol.CLASS_COMMAND:
+            if subtype == protocol.CMD_REQUEST_STATE:
+                return self._handle_state_request(node_field, data)
+            return None
         if frame_class == protocol.CLASS_CONFIG:
             if subtype == protocol.SUBTYPE_VERSION:
                 return self._handle_version(node_field, data)
@@ -195,6 +283,97 @@ class CanWorker:
         self._send_assign(token, adoption.node_id, adoption.node_record_id)
         return adoption.node_record_id
 
+    def _handle_state_request(self, node_id: int, data: bytes) -> int | None:
+        if protocol.decode_command(data) is None:
+            logger.warning("Ignoring malformed STATE_REQUEST")
+            return None
+        node_record_id = self._registry.active_node_record_id(node_id)
+        if node_record_id is None:
+            logger.debug("Ignoring state request from unknown CAN node %d", node_id)
+            return None
+        if self._registry.node_type_for_record(node_record_id) != "environment":
+            return None
+        desired = self._desired_state(node_id, node_record_id)
+        self._send_relay_commands(desired, node_id, node_record_id)
+        return node_record_id
+
+    def _send_relay_commands(
+        self,
+        desired: dict[str, bool],
+        node_id: int,
+        node_record_id: int,
+        outputs: set[str] | None = None,
+    ) -> None:
+        frames: list[tuple[int, bytes, str]] = []
+        with self._tx_lock:
+            for output, on_code, off_code in _RELAY_OUTPUTS:
+                if outputs is not None and output not in outputs:
+                    continue
+                on = bool(desired.get(output, False))
+                code = on_code if on else off_code
+                sequence = self._next_sequence()
+                can_id = protocol.build_id(
+                    protocol.PRIORITY_COMMAND,
+                    protocol.CLASS_COMMAND,
+                    node_id,
+                    code,
+                )
+                data = protocol.encode_command(0, sequence)
+                sent = self._transport.send(can_id, data)
+                if not sent:
+                    logger.warning(
+                        "Failed to send %s state to CAN node %d",
+                        output,
+                        node_id,
+                    )
+                    continue
+                label = f"{output}-{'on' if on else 'off'}"
+                frames.append((can_id, data, label))
+        for can_id, data, label in frames:
+            self._publish_frame(
+                "tx",
+                can_id,
+                data,
+                f"COMMAND {label}",
+                node_record_id=node_record_id,
+            )
+
+    def _reconcile_relays(
+        self, node_id: int, node_record_id: int, flags: int
+    ) -> None:
+        reported = {
+            "light": bool(flags & protocol.FLAG_LIGHT_ON),
+            "heat": bool(flags & protocol.FLAG_HEAT_ON),
+            "humidity": bool(flags & protocol.FLAG_HUMIDITY_ON),
+        }
+        desired = self._desired_state(node_id, node_record_id)
+        current = (reported, desired)
+        if self._last_relay_check.get(node_id) == current:
+            return
+        self._last_relay_check[node_id] = current
+        mismatched = {
+            output
+            for output in _DEFAULT_RELAY_STATE
+            if reported[output] != desired[output]
+        }
+        if not mismatched:
+            return
+        logger.info(
+            "Reconciling CAN node %d relays: %s in reported state, desired %s",
+            node_id,
+            ", ".join(
+                f"{output}={'on' if reported[output] else 'off'}"
+                for output in sorted(mismatched)
+            ),
+            ", ".join(
+                f"{output}={'on' if desired[output] else 'off'}"
+                for output in sorted(mismatched)
+            ),
+        )
+        self._send_relay_commands(
+            desired, node_id, node_record_id, outputs=mismatched
+        )
+
     def _handle_version(self, node_id: int, data: bytes) -> int | None:
         decoded = protocol.decode_version(data)
         if decoded is None:
@@ -206,7 +385,15 @@ class CanWorker:
         )
 
     def _handle_telemetry(self, node_id: int, data: bytes) -> int | None:
-        return self._router.route_telemetry(node_id, data)
+        node_record_id = self._router.route_telemetry(node_id, data)
+        if node_record_id is None:
+            return None
+        if self._registry.node_type_for_record(node_record_id) != "environment":
+            return node_record_id
+        decoded = protocol.decode_telemetry(data)
+        if decoded is not None:
+            self._reconcile_relays(node_id, node_record_id, decoded[3])
+        return node_record_id
 
     def _send_assign(
         self, token: bytes, assigned_id: int, node_record_id: int

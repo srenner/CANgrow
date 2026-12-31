@@ -30,6 +30,7 @@ _COMMAND_LABELS = {
     protocol.CMD_FACTORY_RESET: "factory-reset",
     protocol.CMD_FACTORY_RESET_NEW_TOKEN: "factory-reset-new-token",
     protocol.CMD_SET_HEARTBEAT: "set-heartbeat",
+    protocol.CMD_REQUEST_STATE: "request-state",
     protocol.CMD_LIGHT_ON: "light-on",
     protocol.CMD_LIGHT_OFF: "light-off",
     protocol.CMD_HEAT_ON: "heat-on",

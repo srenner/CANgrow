@@ -40,7 +40,21 @@ uv run python canctl.py identify 1
 uv run python canctl.py all-off 1
 uv run python canctl.py factory-reset 1
 uv run python canctl.py set-heartbeat 1 --interval-ms 5000
+uv run python canctl.py heat-on 1
+uv run python canctl.py heat-off 1
 ```
+
+The service resolves relay state for each linked environment node: light
+follows the active schedule (`light_status` from the environment's primary crop
+and current stage), heat follows the manual `heat-on`/`heat-off` state held in
+memory, and humidity stays off. Environments with no active schedule (or no
+primary crop) resolve to all off. On every environment telemetry frame the
+service compares the reported relay flags with the desired state and sends only
+the outputs that differ. A node also asks for state once on boot and with every
+heartbeat, and the service replies with the current on/off command for each
+output. A service restart forgets the manual heat state, so the next request is
+answered with light from the schedule and heat off. Relays have no node-side
+max-on timeout.
 
 ## Common flags
 
