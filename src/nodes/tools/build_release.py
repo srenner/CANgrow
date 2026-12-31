@@ -3,7 +3,7 @@
 
 The release contains a ``CIRCUITPY/``-ready firmware tree, pinned Adafruit
 CircuitPython libraries, and a standalone host installer. Output goes to
-``dist/`` by default and is not committed.
+``site/public/firmware`` by default and is not committed.
 """
 
 from __future__ import annotations
@@ -30,13 +30,14 @@ BUNDLE_URL = (
 )
 BUNDLE_FILENAME = f"adafruit-circuitpython-bundle-py-{BUNDLE_RELEASE}.zip"
 ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
+RELEASE_NOTES_DIR = REPO_ROOT / "site" / "src" / "content" / "releases"
 
 NODE_SPECS = {
     "environment": {
         "name": "cangrow-env",
         "node_type": "environment",
         "source_dir": "environment",
-        "common_files": ("protocol.py", "identity.py", "can_link.py"),
+        "common_files": ("protocol.py", "identity.py", "can_link.py", "pwm_output.py"),
         "libraries": ("adafruit_bme680.py", "adafruit_mcp2515", "adafruit_bus_device"),
         "required_libraries": (
             "adafruit_bme680.py",
@@ -53,7 +54,7 @@ NODE_SPECS = {
         "name": "cangrow-plant",
         "node_type": "plant",
         "source_dir": "plant",
-        "common_files": ("protocol.py", "identity.py", "can_link.py"),
+        "common_files": ("protocol.py", "identity.py", "can_link.py", "pwm_output.py"),
         "libraries": ("adafruit_seesaw", "adafruit_mcp2515", "adafruit_bus_device"),
         "required_libraries": (
             "adafruit_seesaw/__init__.py",
@@ -78,8 +79,8 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _config_int(config_path: Path, name: str) -> int:
-    tree = ast.parse(config_path.read_text(encoding="utf-8"), filename=str(config_path))
+def _version_int(version_path: Path, name: str) -> int:
+    tree = ast.parse(version_path.read_text(encoding="utf-8"), filename=str(version_path))
     for node in tree.body:
         if not isinstance(node, ast.Assign):
             continue
@@ -88,7 +89,7 @@ def _config_int(config_path: Path, name: str) -> int:
             if isinstance(value, int) and not isinstance(value, bool):
                 return value
             break
-    raise BuildError(f"{name} is not an integer in {config_path}")
+    raise BuildError(f"{name} is not an integer in {version_path}")
 
 
 def _cache_path() -> Path:
@@ -182,8 +183,8 @@ def _firmware_files(spec: dict, libraries: dict[str, bytes]) -> dict[str, bytes]
     return files
 
 
-def _readme(spec: dict, version: int) -> str:
-    return f"""CANgrow {spec["node_type"]} node firmware v{version}
+def _readme(spec: dict, protocol_version: int, build_seq: int) -> str:
+    return f"""CANgrow {spec["node_type"]} node firmware v{protocol_version}.{build_seq}
 
 Requirements
 - Adafruit Feather RP2040 CAN Bus with CircuitPython installed
@@ -200,13 +201,11 @@ Install
 If more than one CircuitPython drive is mounted, pass its path:
   python3 install.py --target /path/to/CIRCUITPY
 
-The installer keeps an existing config.py so hardware settings survive an
-update. Pass --reset-config to replace it with the release defaults. It never
-deletes other files on the drive.
+The installer always replaces config.py and version.py with the files in this
+release. It never deletes other files on the drive.
 
 Manual install: copy the contents of firmware/ into the root of CIRCUITPY/,
-including lib/. If you want to keep your pin settings, back up config.py
-first.
+including lib/. Copy config.py and version.py too.
 
 {spec["disabled_note"]}
 """
@@ -227,22 +226,60 @@ def _add_bytes(
     archive.writestr(info, data)
 
 
+def _warn_release_notes(spec: dict, protocol_version: int, build_seq: int) -> None:
+    if not RELEASE_NOTES_DIR.is_dir():
+        return
+    matching = []
+    for path in sorted(RELEASE_NOTES_DIR.glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        if not text.startswith("---"):
+            continue
+        frontmatter = text.split("---", 2)[1]
+        fields = {}
+        for line in frontmatter.splitlines():
+            if ":" not in line:
+                continue
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip().strip('"').strip("'")
+        if fields.get("node_type") != spec["node_type"]:
+            continue
+        try:
+            note_protocol = int(fields.get("protocol_version", ""))
+            note_seq = int(fields.get("build_seq", ""))
+        except ValueError:
+            continue
+        matching.append((path, note_protocol, note_seq))
+    exact = [
+        path
+        for path, note_protocol, note_seq in matching
+        if note_protocol == protocol_version and note_seq == build_seq
+    ]
+    if not exact:
+        sys.stderr.write(
+            f"warning: no release note for {spec['node_type']} "
+            f"v{protocol_version}.{build_seq} in {RELEASE_NOTES_DIR}\n"
+        )
+    for path, note_protocol, note_seq in matching:
+        if note_seq == build_seq and note_protocol != protocol_version:
+            sys.stderr.write(
+                f"warning: {path} has protocol {note_protocol}, "
+                f"version.py has {protocol_version}\n"
+            )
+
+
 def build_release(
     *,
     node: str,
-    version: int | None,
     output_dir: Path,
     bundle_zip: Path | None,
 ) -> Path:
     spec = NODE_SPECS[node]
     node_root = REPO_ROOT / "src" / "nodes" / spec["source_dir"]
-    config_path = node_root / "config.py"
-    firmware_version = (
-        version if version is not None else _config_int(config_path, "FW_VERSION")
-    )
-    protocol_version = _config_int(config_path, "PROTOCOL_VERSION")
-    if firmware_version < 0 or firmware_version > 0xFFFF:
-        raise BuildError("firmware version must be between 0 and 65535")
+    version_path = node_root / "version.py"
+    protocol_version = _version_int(version_path, "PROTOCOL_VERSION")
+    build_seq = _version_int(version_path, "BUILD_SEQ")
+    if build_seq < 0 or build_seq > 0xFFFFFFFF:
+        raise BuildError("build_seq must be between 0 and 4294967295")
     if protocol_version < 0 or protocol_version > 0xFF:
         raise BuildError("protocol version must be between 0 and 255")
 
@@ -250,12 +287,12 @@ def build_release(
     libraries = _library_files(bundle_path, spec)
     firmware = _firmware_files(spec, libraries)
 
-    release_name = f"{spec['name']}-v{firmware_version}"
+    release_name = f"{spec['name']}-v{protocol_version}.{build_seq}"
     manifest = {
         "name": spec["name"],
         "node_type": spec["node_type"],
-        "firmware_version": firmware_version,
         "protocol_version": protocol_version,
+        "build_seq": build_seq,
         "circuitpython_library_bundle": BUNDLE_RELEASE,
         "files": {name: _sha256(data) for name, data in sorted(firmware.items())},
     }
@@ -263,7 +300,9 @@ def build_release(
     installer = (TOOLS_DIR / "install_firmware.py").read_bytes()
     third_party = (TOOLS_DIR / "THIRD_PARTY_LICENSES.txt").read_bytes()
     entries: dict[str, bytes] = {
-        f"{release_name}/README.txt": _readme(spec, firmware_version).encode("utf-8"),
+        f"{release_name}/README.txt": _readme(
+            spec, protocol_version, build_seq
+        ).encode("utf-8"),
         f"{release_name}/install.py": installer,
         f"{release_name}/manifest.json": (
             json.dumps(manifest, indent=2, sort_keys=True) + "\n"
@@ -289,6 +328,7 @@ def build_release(
     finally:
         temporary.unlink(missing_ok=True)
 
+    _warn_release_notes(spec, protocol_version, build_seq)
     return output_path
 
 
@@ -303,16 +343,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="node firmware to package (default: environment)",
     )
     parser.add_argument(
-        "--version",
-        type=int,
-        default=None,
-        help="override the firmware version from config.py",
-    )
-    parser.add_argument(
         "--output",
         type=Path,
-        default=REPO_ROOT / "dist",
-        help="directory for the release zip (default: <repo>/dist)",
+        default=REPO_ROOT / "site" / "public" / "firmware",
+        help=(
+            "directory for the release zip "
+            "(default: <repo>/site/public/firmware)"
+        ),
     )
     parser.add_argument(
         "--bundle-zip",
@@ -331,7 +368,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         output = build_release(
             node=args.node,
-            version=args.version,
             output_dir=args.output.expanduser().resolve(),
             bundle_zip=args.bundle_zip,
         )

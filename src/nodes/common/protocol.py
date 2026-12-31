@@ -41,6 +41,7 @@ SUBTYPE_ASSIGN_ACK = 0x03
 SUBTYPE_HEARTBEAT = 0x04
 
 SUBTYPE_TELEMETRY = 0x01
+SUBTYPE_PWM_TELEMETRY = 0x02
 SUBTYPE_VERSION = 0x01
 
 STATUS_OK = 0x00
@@ -70,6 +71,9 @@ CMD_HUMIDITY_OFF = 0x06
 # never open a water valve.
 CMD_VALVE_ON = 0x20
 CMD_VALVE_OFF = 0x21
+
+# Shared output command (valid on both node types).
+CMD_PWM_SET = 0x30
 
 # Environment telemetry flags.
 FLAG_LIGHT_ON = 1 << 0
@@ -193,17 +197,43 @@ def decode_heartbeat(data):
     return data[:TOKEN_SIZE]
 
 
-def encode_version(fw_version, protocol_version, build_id=0):
-    """Node VERSION: fw_version(uint16), protocol_version(1), reserved(1), build_id(uint32)."""
-    return struct.pack("<HBBI", fw_version, protocol_version, 0, build_id)
+def encode_version(build_seq, protocol_version):
+    """Node VERSION: protocol_version(1), build_seq(uint32), reserved(3)."""
+    return struct.pack("<BI3s", protocol_version, build_seq, b"\x00\x00\x00")
 
 
 def decode_version(data):
     data = _payload(data)
     if data is None:
         return None
-    fw_version, protocol_version, _reserved, build_id = struct.unpack("<HBBI", data)
-    return fw_version, protocol_version, build_id
+    protocol_version, build_seq, _reserved = struct.unpack("<BI3s", data)
+    return build_seq, protocol_version
+
+
+def encode_pwm_set(index, duty, seq):
+    """Farm PWM_SET: index(1), duty(1), seq(1), reserved(5)."""
+    return struct.pack("<BBB5s", index & 0xFF, duty & 0xFF, seq & 0xFF, b"\x00" * 5)
+
+
+def decode_pwm_set(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    index, duty, seq, _reserved = struct.unpack("<BBB5s", data)
+    return index, duty, seq
+
+
+def encode_pwm_telemetry(index, duty, seq):
+    """Node PWM telemetry: index(1), duty(1), reserved(2), seq(1), reserved(3)."""
+    return struct.pack("<BB2sB3s", index & 0xFF, duty & 0xFF, b"\x00\x00", seq & 0xFF, b"\x00" * 3)
+
+
+def decode_pwm_telemetry(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    index, duty, _reserved, seq, _reserved2 = struct.unpack("<BB2sB3s", data)
+    return index, duty, seq
 
 
 def encode_command(arg, seq):

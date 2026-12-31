@@ -1,0 +1,41 @@
+[
+  {
+    "board_id": "adafruit_feather_rp2040_can",
+    "name": "Adafruit Feather RP2040 CAN Bus",
+    "pins": [
+      { "pin": "D4", "pwm": true },
+      { "pin": "D5", "pwm": true },
+      { "pin": "D6", "pwm": true },
+      { "pin": "D9", "pwm": true },
+      { "pin": "D10", "pwm": true },
+      { "pin": "D11", "pwm": true },
+      { "pin": "D12", "pwm": true },
+      { "pin": "D13", "pwm": true, "note": "Shared with the onboard LED" },
+      { "pin": "D24", "pwm": true },
+      { "pin": "D25", "pwm": true },
+      { "pin": "A0", "pwm": true },
+      { "pin": "A1", "pwm": true },
+      { "pin": "A2", "pwm": true },
+      { "pin": "A3", "pwm": true },
+      { "pin": "RX", "pwm": true, "note": "UART RX" },
+      { "pin": "TX", "pwm": true, "note": "UART TX" }
+    ],
+    "reserved": [
+      { "pin": "SDA", "name": "STEMMA I2C SDA", "reason": "Fixed I2C bus for the onboard sensor connector" },
+      { "pin": "SCL", "name": "STEMMA I2C SCL", "reason": "Fixed I2C bus for the onboard sensor connector" },
+      { "pin": "SCK", "name": "CAN SPI1 SCK", "reason": "Connected to the onboard MCP2515 CAN controller" },
+      { "pin": "MOSI", "name": "CAN SPI1 MOSI", "reason": "Connected to the onboard MCP2515 CAN controller" },
+      { "pin": "MISO", "name": "CAN SPI1 MISO", "reason": "Connected to the onboard MCP2515 CAN controller" },
+      { "pin": "GPIO19", "name": "CAN CS", "reason": "Onboard MCP2515 chip select" },
+      { "pin": "GPIO18", "name": "CAN RESET", "reason": "Onboard MCP2515 reset" },
+      { "pin": "GPIO16", "name": "CAN STANDBY", "reason": "Onboard MCP2515 standby" },
+      { "pin": "GPIO17", "name": "CAN TX0_RTS", "reason": "Onboard CAN controller interrupt/control" },
+      { "pin": "GPIO23", "name": "CAN RX0_BF", "reason": "Onboard CAN controller interrupt/control" },
+      { "pin": "GPIO22", "name": "CAN INTERRUPT", "reason": "Onboard CAN controller interrupt" },
+      { "pin": "GPIO7", "name": "BOOT", "reason": "Boot button" },
+      { "pin": "GPIO21", "name": "NEOPIXEL", "reason": "Onboard NeoPixel data" },
+      { "pin": "GPIO20", "name": "NEOPIXEL POWER", "reason": "Onboard NeoPixel power enable" },
+      { "pin": "GPIO13", "name": "LED", "reason": "Shared with header pin D13 and the onboard LED" }
+    ]
+  }
+]

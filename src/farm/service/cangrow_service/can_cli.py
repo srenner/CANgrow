@@ -22,6 +22,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "set-heartbeat",
             "heat-on",
             "heat-off",
+            "set-pwm",
         ),
         help="command to send to the node",
     )
@@ -43,6 +44,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="heartbeat interval in milliseconds (required for set-heartbeat)",
     )
     parser.add_argument(
+        "--duty",
+        type=int,
+        default=None,
+        help="PWM duty 0-100 (required for set-pwm; --arg is the output index)",
+    )
+    parser.add_argument(
         "--socket",
         default=DEFAULT_CONTROL_SOCKET,
         help=f"service control socket (default: {DEFAULT_CONTROL_SOCKET})",
@@ -57,6 +64,15 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("node_id must be between 1 and 65535")
     if not 0 <= args.arg <= 0xFF:
         parser.error("--arg must be between 0 and 255")
+    if args.command == "set-pwm":
+        if args.duty is None:
+            parser.error("--duty is required for set-pwm")
+        if not 0 <= args.duty <= 100:
+            parser.error("--duty must be between 0 and 100")
+        if args.interval_ms is not None:
+            parser.error("--interval-ms is not valid with set-pwm")
+    elif args.duty is not None:
+        parser.error("--duty is only valid with set-pwm")
     if args.command == "set-heartbeat":
         if args.interval_ms is None:
             parser.error("--interval-ms is required for set-heartbeat")
@@ -85,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
     }
     if args.interval_ms is not None:
         request["interval_ms"] = args.interval_ms
+    if args.duty is not None:
+        request["duty"] = args.duty
     try:
         response = send_control_request(args.socket, request)
     except (OSError, ValueError, RuntimeError) as exc:

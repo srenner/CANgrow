@@ -41,6 +41,64 @@ export type ActiveTargets = {
 };
 
 /**
+ * BoardInfo
+ */
+export type BoardInfo = {
+    /**
+     * Board Id
+     */
+    board_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Pins
+     */
+    pins: Array<BoardPin>;
+    /**
+     * Reserved
+     */
+    reserved?: Array<BoardReservedPin>;
+};
+
+/**
+ * BoardPin
+ */
+export type BoardPin = {
+    /**
+     * Pin
+     */
+    pin: string;
+    /**
+     * Pwm
+     */
+    pwm?: boolean;
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
+ * BoardReservedPin
+ */
+export type BoardReservedPin = {
+    /**
+     * Pin
+     */
+    pin: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * CanBusSummary
  */
 export type CanBusSummary = {
@@ -889,6 +947,68 @@ export type EnvironmentStageSchedulePublic = {
 };
 
 /**
+ * FirmwareFileContent
+ */
+export type FirmwareFileContent = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Content Base64
+     */
+    content_base64: string;
+};
+
+/**
+ * FirmwareReleasePublic
+ */
+export type FirmwareReleasePublic = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Node Type
+     */
+    node_type: string;
+    /**
+     * Protocol Version
+     */
+    protocol_version: number;
+    /**
+     * Build Seq
+     */
+    build_seq: number;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    /**
+     * Uploaded At
+     */
+    uploaded_at: number;
+};
+
+/**
+ * FirmwareReleaseUpload
+ */
+export type FirmwareReleaseUpload = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Content Base64
+     */
+    content_base64: string;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -896,6 +1016,52 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * NodeConfigInput
+ */
+export type NodeConfigInput = {
+    /**
+     * Node Type
+     */
+    node_type: 'environment' | 'plant';
+    /**
+     * Board Id
+     */
+    board_id: string;
+    /**
+     * Relay Active Low
+     */
+    relay_active_low: boolean;
+    /**
+     * Light Relay Pin
+     */
+    light_relay_pin?: string | null;
+    /**
+     * Heat Relay Pin
+     */
+    heat_relay_pin?: string | null;
+    /**
+     * Humidity Relay Pin
+     */
+    humidity_relay_pin?: string | null;
+    /**
+     * Valve Pin
+     */
+    valve_pin?: string | null;
+    /**
+     * Flow Meter Pin
+     */
+    flow_meter_pin?: string | null;
+    /**
+     * Pwm Outputs
+     */
+    pwm_outputs?: Array<PwmOutputConfig>;
+    /**
+     * Release Filename
+     */
+    release_filename: string;
 };
 
 /**
@@ -915,7 +1081,7 @@ export type NodeCreate = {
     /**
      * Node Type
      */
-    node_type: 'environment' | 'plant';
+    node_type: 'environment' | 'plant' | 'unknown';
     /**
      * Node Id
      */
@@ -928,6 +1094,28 @@ export type NodeCreate = {
      * Last Seen At
      */
     last_seen_at?: number | null;
+};
+
+/**
+ * NodeIdentifyResponse
+ */
+export type NodeIdentifyResponse = {
+    /**
+     * Ok
+     */
+    ok: boolean;
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Node Id
+     */
+    node_id: number;
+    /**
+     * Seq
+     */
+    seq?: number | null;
 };
 
 /**
@@ -947,7 +1135,7 @@ export type NodePatch = {
     /**
      * Node Type
      */
-    node_type?: 'environment' | 'plant' | null;
+    node_type?: 'environment' | 'plant' | 'unknown' | null;
     /**
      * Node Id
      */
@@ -1013,9 +1201,9 @@ export type NodePublic = {
      */
     last_seen_at: number | null;
     /**
-     * Firmware Version
+     * Build Seq
      */
-    firmware_version: number | null;
+    build_seq: number | null;
     /**
      * Protocol Version
      */
@@ -1024,6 +1212,50 @@ export type NodePublic = {
      * Firmware Reported At
      */
     firmware_reported_at: number | null;
+    /**
+     * Token
+     */
+    token: string | null;
+};
+
+/**
+ * NodeSetHeartbeatRequest
+ *
+ * Schema for setting a node's heartbeat interval.
+ */
+export type NodeSetHeartbeatRequest = {
+    /**
+     * Interval Ms
+     */
+    interval_ms: number;
+};
+
+/**
+ * NodeSetHeartbeatResponse
+ *
+ * Schema for the set-heartbeat command response.
+ */
+export type NodeSetHeartbeatResponse = {
+    /**
+     * Ok
+     */
+    ok: boolean;
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Node Id
+     */
+    node_id: number;
+    /**
+     * Interval Ms
+     */
+    interval_ms: number;
+    /**
+     * Seq
+     */
+    seq?: number | null;
 };
 
 /**
@@ -1288,6 +1520,20 @@ export type PlantReadingMessage = {
      * At
      */
     at: number;
+};
+
+/**
+ * PwmOutputConfig
+ */
+export type PwmOutputConfig = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Pin
+     */
+    pin: string;
 };
 
 /**
@@ -2355,6 +2601,136 @@ export type CreateEnvironmentHistoryResponses = {
 
 export type CreateEnvironmentHistoryResponse = CreateEnvironmentHistoryResponses[keyof CreateEnvironmentHistoryResponses];
 
+export type ListFirmwareBoardsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/firmware/boards';
+};
+
+export type ListFirmwareBoardsResponses = {
+    /**
+     * Response Listfirmwareboards
+     *
+     * Successful Response
+     */
+    200: Array<BoardInfo>;
+};
+
+export type ListFirmwareBoardsResponse = ListFirmwareBoardsResponses[keyof ListFirmwareBoardsResponses];
+
+export type ListFirmwareReleasesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Nodetype
+         */
+        nodeType?: string | null;
+    };
+    url: '/firmware/releases';
+};
+
+export type ListFirmwareReleasesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListFirmwareReleasesError = ListFirmwareReleasesErrors[keyof ListFirmwareReleasesErrors];
+
+export type ListFirmwareReleasesResponses = {
+    /**
+     * Response Listfirmwarereleases
+     *
+     * Successful Response
+     */
+    200: Array<FirmwareReleasePublic>;
+};
+
+export type ListFirmwareReleasesResponse = ListFirmwareReleasesResponses[keyof ListFirmwareReleasesResponses];
+
+export type UploadFirmwareReleaseData = {
+    body: FirmwareReleaseUpload;
+    path?: never;
+    query?: never;
+    url: '/firmware/releases';
+};
+
+export type UploadFirmwareReleaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadFirmwareReleaseError = UploadFirmwareReleaseErrors[keyof UploadFirmwareReleaseErrors];
+
+export type UploadFirmwareReleaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: FirmwareReleasePublic;
+};
+
+export type UploadFirmwareReleaseResponse = UploadFirmwareReleaseResponses[keyof UploadFirmwareReleaseResponses];
+
+export type DownloadFirmwareReleaseData = {
+    body?: never;
+    path: {
+        /**
+         * Filename
+         */
+        filename: string;
+    };
+    query?: never;
+    url: '/firmware/releases/{filename}/download';
+};
+
+export type DownloadFirmwareReleaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DownloadFirmwareReleaseError = DownloadFirmwareReleaseErrors[keyof DownloadFirmwareReleaseErrors];
+
+export type DownloadFirmwareReleaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: FirmwareFileContent;
+};
+
+export type DownloadFirmwareReleaseResponse = DownloadFirmwareReleaseResponses[keyof DownloadFirmwareReleaseResponses];
+
+export type BuildFirmwareInstallerData = {
+    body: NodeConfigInput;
+    path?: never;
+    query?: never;
+    url: '/firmware/build';
+};
+
+export type BuildFirmwareInstallerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BuildFirmwareInstallerError = BuildFirmwareInstallerErrors[keyof BuildFirmwareInstallerErrors];
+
+export type BuildFirmwareInstallerResponses = {
+    /**
+     * Successful Response
+     */
+    200: FirmwareFileContent;
+};
+
+export type BuildFirmwareInstallerResponse = BuildFirmwareInstallerResponses[keyof BuildFirmwareInstallerResponses];
+
 export type ListNodesData = {
     body?: never;
     path?: never;
@@ -2362,7 +2738,7 @@ export type ListNodesData = {
         /**
          * Nodetype
          */
-        nodeType?: 'environment' | 'plant' | null;
+        nodeType?: 'environment' | 'plant' | 'unknown' | null;
         /**
          * Status
          */
@@ -2510,6 +2886,66 @@ export type UpdateNodeResponses = {
 };
 
 export type UpdateNodeResponse = UpdateNodeResponses[keyof UpdateNodeResponses];
+
+export type IdentifyNodeData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/node/{id}/identify';
+};
+
+export type IdentifyNodeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type IdentifyNodeError = IdentifyNodeErrors[keyof IdentifyNodeErrors];
+
+export type IdentifyNodeResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodeIdentifyResponse;
+};
+
+export type IdentifyNodeResponse = IdentifyNodeResponses[keyof IdentifyNodeResponses];
+
+export type SetNodeHeartbeatData = {
+    body: NodeSetHeartbeatRequest;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/node/{id}/heartbeat';
+};
+
+export type SetNodeHeartbeatErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetNodeHeartbeatError = SetNodeHeartbeatErrors[keyof SetNodeHeartbeatErrors];
+
+export type SetNodeHeartbeatResponses = {
+    /**
+     * Successful Response
+     */
+    200: NodeSetHeartbeatResponse;
+};
+
+export type SetNodeHeartbeatResponse = SetNodeHeartbeatResponses[keyof SetNodeHeartbeatResponses];
 
 export type ListPlantsData = {
     body?: never;

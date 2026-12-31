@@ -4,7 +4,7 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description: string;
-  current: 'home' | 'hardware' | 'software';
+  current: 'home' | 'hardware' | 'software' | 'releases';
 }
 
 const { title, description, current } = Astro.props;
@@ -14,6 +14,7 @@ const nav = [
   { id: 'home', label: 'Home', href: '/' },
   { id: 'hardware', label: 'Hardware', href: '/hardware' },
   { id: 'software', label: 'Software', href: '/software' },
+  { id: 'releases', label: 'Releases', href: '/releases' },
 ];
 ---
 

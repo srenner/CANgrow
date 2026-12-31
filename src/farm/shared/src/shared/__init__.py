@@ -32,7 +32,29 @@ from .models.environment_target import (
     ScheduleBandInput,
     ScheduleTargets,
 )
-from .models.node import Node, NodeCreate, NodeLiveState, NodePatch, NodePublic, NodeStatus, NodeType
+from .models.firmware import (
+    BoardInfo,
+    BoardPin,
+    BoardReservedPin,
+    FirmwareFileContent,
+    FirmwareReleasePublic,
+    FirmwareReleaseUpload,
+    NodeConfigInput,
+    NodeIdentifyResponse,
+    NodeInstallerRequest,
+    PwmOutputConfig,
+)
+from .models.node import (
+    Node,
+    NodeCreate,
+    NodeLiveState,
+    NodePatch,
+    NodePublic,
+    NodeSetHeartbeatRequest,
+    NodeSetHeartbeatResponse,
+    NodeStatus,
+    NodeType,
+)
 from .models.plant import Plant, PlantCreate, PlantPatch, PlantPublic
 from .models.plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic, PlantLiveReading
 from .models.plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic

@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager, suppress
 from routers import live_router as live_routes
 from routers.environment_router import router as environment_router
+from routers.firmware_router import router as firmware_router
 from routers.crop_router import router as crop_router
 from routers.crop_type_router import router as crop_type_router
 from routers.environment_history_router import router as environment_history_router
@@ -48,6 +49,7 @@ app.include_router(environment_router)
 app.include_router(crop_router)
 app.include_router(crop_type_router)
 app.include_router(environment_history_router)
+app.include_router(firmware_router)
 app.include_router(node_router)
 app.include_router(plant_router)
 

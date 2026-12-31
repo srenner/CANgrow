@@ -39,6 +39,7 @@ _COMMAND_LABELS = {
     protocol.CMD_HUMIDITY_OFF: "humidity-off",
     protocol.CMD_VALVE_ON: "valve-on",
     protocol.CMD_VALVE_OFF: "valve-off",
+    protocol.CMD_PWM_SET: "pwm-set",
 }
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,8 @@ def frame_label(can_id: int) -> str:
         return "VERSION"
     if frame_class == protocol.CLASS_TELEMETRY and subtype == protocol.SUBTYPE_TELEMETRY:
         return "TELEMETRY"
+    if frame_class == protocol.CLASS_TELEMETRY and subtype == protocol.SUBTYPE_PWM_TELEMETRY:
+        return "PWM_TELEMETRY"
     return "UNKNOWN"
 
 
@@ -131,6 +134,12 @@ def frame_summary(
                 return ""
             interval_ms, seq = decoded
             return f"interval {interval_ms} ms, #{seq}"
+        if subtype == protocol.CMD_PWM_SET:
+            decoded = protocol.decode_pwm_set(data)
+            if decoded is None:
+                return ""
+            index, duty, seq = decoded
+            return f"pwm {index}, duty {duty}%, #{seq}"
         decoded = protocol.decode_command(data)
         if decoded is None:
             return ""
@@ -142,14 +151,17 @@ def frame_summary(
             decoded = protocol.decode_version(data)
             if decoded is None:
                 return ""
-            fw_version, protocol_version, build_id = decoded
-            return (
-                f"fw v{fw_version}, protocol v{protocol_version}, "
-                f"build {build_id}"
-            )
+            build_seq, protocol_version = decoded
+            return f"v{protocol_version}.{build_seq}"
         return ""
 
     if frame_class == protocol.CLASS_TELEMETRY:
+        if subtype == protocol.SUBTYPE_PWM_TELEMETRY:
+            decoded = protocol.decode_pwm_telemetry(data)
+            if decoded is None:
+                return ""
+            index, duty, seq = decoded
+            return f"pwm {index}, duty {duty}%, #{seq}"
         if subtype != protocol.SUBTYPE_TELEMETRY:
             return ""
         if node_type == "environment":

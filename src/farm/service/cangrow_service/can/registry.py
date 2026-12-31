@@ -48,9 +48,10 @@ class _CachedNode:
     status: str
     is_active: bool
     last_seen_at: int | None
-    firmware_version: int | None
+    build_seq: int | None
     protocol_version: int | None
     firmware_reported_at: int | None
+    token: str | None = None
     environment_id: int | None = None
     plant_id: int | None = None
     dirty: bool = False
@@ -155,9 +156,10 @@ class NodeRegistry:
                         status=row.status,
                         is_active=row.is_active,
                         last_seen_at=row.last_seen_at,
-                        firmware_version=row.firmware_version,
+                        build_seq=row.build_seq,
                         protocol_version=row.protocol_version,
                         firmware_reported_at=row.firmware_reported_at,
+                        token=row.token,
                     )
                 else:
                     cached.hardware_uid = row.hardware_uid
@@ -165,6 +167,7 @@ class NodeRegistry:
                     cached.node_id = row.node_id
                     cached.status = row.status
                     cached.is_active = row.is_active
+                    cached.token = row.token
                 cached.environment_id = environment_by_node.get(row.id)
                 cached.plant_id = plant_by_node.get(row.id)
                 by_id[cached.id] = cached
@@ -182,7 +185,7 @@ class NodeRegistry:
                 (
                     node.id,
                     node.last_seen_at,
-                    node.firmware_version,
+                    node.build_seq,
                     node.protocol_version,
                     node.firmware_reported_at,
                 )
@@ -199,7 +202,7 @@ class NodeRegistry:
                 for (
                     node_id,
                     last_seen_at,
-                    firmware_version,
+                    build_seq,
                     protocol_version,
                     firmware_reported_at,
                 ) in pending:
@@ -207,7 +210,7 @@ class NodeRegistry:
                     if row is None or not row.is_active:
                         continue
                     row.last_seen_at = last_seen_at
-                    row.firmware_version = firmware_version
+                    row.build_seq = build_seq
                     row.protocol_version = protocol_version
                     row.firmware_reported_at = firmware_reported_at
                     session.add(row)
@@ -232,13 +235,33 @@ class NodeRegistry:
                 NodeLiveState(
                     id=node.id,
                     last_seen_at=node.last_seen_at,
-                    firmware_version=node.firmware_version,
+                    build_seq=node.build_seq,
                     protocol_version=node.protocol_version,
                     firmware_reported_at=node.firmware_reported_at,
                 )
                 for node in self._nodes_by_id.values()
                 if node.is_active
             ]
+
+    def _clear_links(self, session, node_record_id: int) -> None:
+        environments = session.exec(
+            select(Environment).where(
+                Environment.node_id == node_record_id,
+                Environment.is_active == True,  # noqa: E712
+            )
+        ).all()
+        for environment in environments:
+            environment.node_id = None
+            session.add(environment)
+        plants = session.exec(
+            select(Plant).where(
+                Plant.node_id == node_record_id,
+                Plant.is_active == True,  # noqa: E712
+            )
+        ).all()
+        for plant in plants:
+            plant.node_id = None
+            session.add(plant)
 
     def adopt_hello(
         self,
@@ -253,56 +276,52 @@ class NodeRegistry:
             )
             return None
 
-        hardware_uid = prefix + protocol.token_to_string(token)
+        token_string = protocol.token_to_string(token)
+        hardware_uid = prefix + token_string
         now_ms = int(time.time() * 1000)
-
-        with self._lock:
-            cached = self._nodes_by_uid.get(hardware_uid)
-            if cached is not None and cached.node_type != node_type:
-                logger.warning(
-                    "HELLO node type %s does not match stored %s for %s; ignoring",
-                    node_type,
-                    cached.node_type,
-                    hardware_uid,
-                )
-                return None
-            if cached is not None and cached.node_id:
-                cached.last_seen_at = now_ms
-                cached.dirty = True
-                return HelloAdoption(
-                    node_record_id=cached.id,
-                    hardware_uid=cached.hardware_uid,
-                    node_type=cached.node_type,
-                    node_id=cached.node_id,
-                    status=cached.status,
-                    created=False,
-                )
 
         with open_session(self._engine) as session:
             node = session.exec(
                 select(Node).where(Node.hardware_uid == hardware_uid)
             ).first()
+            if node is None:
+                node = session.exec(
+                    select(Node).where(Node.token == token_string)
+                ).first()
             if node is not None and not node.is_active:
-                logger.info("Ignoring HELLO from inactive node %s", hardware_uid)
+                logger.info("Ignoring HELLO from inactive node %s", node.hardware_uid)
                 return None
 
             created = node is None
+            previous_type = None if node is None else node.node_type
             if node is None:
                 node = Node(
                     hardware_uid=hardware_uid,
                     node_type=node_type,
                     node_id=self._allocate_node_id(session),
                     status="discovered",
+                    token=token_string,
                 )
-            elif node.node_type != node_type:
-                logger.warning(
-                    "HELLO node type %s does not match stored %s for %s; ignoring",
-                    node_type,
-                    node.node_type,
+            else:
+                node.hardware_uid = hardware_uid
+                node.token = token_string
+                node.node_type = node_type
+
+            if (
+                node.id is not None
+                and previous_type in ("environment", "plant")
+                and node_type != "unknown"
+                and previous_type != node_type
+            ):
+                self._clear_links(session, node.id)
+                logger.info(
+                    "Node %s changed type %s -> %s; cleared old links",
                     hardware_uid,
+                    previous_type,
+                    node_type,
                 )
-                return None
-            elif node.node_id is None or node.node_id == 0:
+
+            if node.node_id is None or node.node_id == 0:
                 node.node_id = self._allocate_node_id(session)
 
             node.last_seen_at = now_ms
@@ -316,8 +335,8 @@ class NodeRegistry:
             session.refresh(node)
             adoption = HelloAdoption(
                 node_record_id=node.id,
-                hardware_uid=hardware_uid,
-                node_type=node_type,
+                hardware_uid=node.hardware_uid,
+                node_type=node.node_type,
                 node_id=node.node_id,
                 status=node.status,
                 created=created,
@@ -349,13 +368,16 @@ class NodeRegistry:
                     "Ignoring %s from unknown CAN node %d", frame_name, assigned_id
                 )
                 return None
-            prefix = _prefix_for_node_type(node.node_type)
-            expected_uid = (
-                prefix + protocol.token_to_string(token)
-                if prefix is not None
-                else None
-            )
-            if expected_uid != node.hardware_uid:
+            token_string = protocol.token_to_string(token)
+            if node.token is not None:
+                token_matches = node.token == token_string
+            else:
+                prefix = _prefix_for_node_type(node.node_type)
+                expected_uid = (
+                    prefix + token_string if prefix is not None else None
+                )
+                token_matches = expected_uid == node.hardware_uid
+            if not token_matches:
                 logger.warning(
                     "Ignoring %s with token mismatch for CAN node %d",
                     frame_name,
@@ -375,7 +397,7 @@ class NodeRegistry:
     def record_version(
         self,
         node_id: int,
-        fw_version: int,
+        build_seq: int,
         protocol_version: int,
     ) -> int | None:
         now_ms = int(time.time() * 1000)
@@ -384,7 +406,7 @@ class NodeRegistry:
             if node is None or not node.is_active:
                 logger.info("Ignoring VERSION from unknown CAN node %d", node_id)
                 return None
-            node.firmware_version = fw_version
+            node.build_seq = build_seq
             node.protocol_version = protocol_version
             node.firmware_reported_at = now_ms
             node.dirty = True

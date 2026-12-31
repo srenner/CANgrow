@@ -16,7 +16,7 @@ import {
 } from '@/composables/useDashboardLive'
 import { apiErrorMessage } from '@/util/apiError'
 import { canBusUnavailableMessage } from '@/util/canBus'
-import { firmwareVersionLabel, formatAge, protocolVersionLabel } from '@/util/canTelemetry'
+import { firmwareVersionLabel, formatAge } from '@/util/canTelemetry'
 import { formatDateTime } from '@/util/dates'
 import { connectivityMeta, nodeConnectivity, nodeStatusMeta, nodeTypeLabel } from '@/util/nodes'
 
@@ -135,6 +135,9 @@ const environmentSetupOpen = ref(false)
 const confirmDelete = ref(false)
 const busy = ref(false)
 const actionError = ref<string | null>(null)
+const actionMessage = ref<string | null>(null)
+
+const controlsDisabled = computed(() => node.value.node_type === 'unknown')
 
 function closeForms(): void {
   editing.value = false
@@ -163,6 +166,23 @@ function startEnvironmentSetup(): void {
 function onFormSaved(): void {
   closeForms()
   emit('changed')
+}
+
+async function identifyNode(): Promise<void> {
+  busy.value = true
+  actionError.value = null
+  actionMessage.value = null
+  try {
+    const { error: requestError } = await NodeService.identifyNode({
+      path: { id: node.value.id },
+    })
+    if (requestError) throw requestError
+    actionMessage.value = 'Identify blink sent to the node.'
+  } catch (err) {
+    actionError.value = apiErrorMessage(err, 'Unable to send the identify command.')
+  } finally {
+    busy.value = false
+  }
 }
 
 async function deleteNode(): Promise<void> {
@@ -195,6 +215,12 @@ async function deleteNode(): Promise<void> {
       class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
     >
       {{ actionError }}
+    </p>
+    <p
+      v-if="actionMessage"
+      class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+    >
+      {{ actionMessage }}
     </p>
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -237,6 +263,14 @@ async function deleteNode(): Promise<void> {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+          :disabled="busy || node.node_id == null"
+          @click="identifyNode"
+        >
+          Identify
+        </button>
         <button
           type="button"
           class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
@@ -324,7 +358,7 @@ async function deleteNode(): Promise<void> {
     </div>
 
     <div
-      v-else
+      v-else-if="!controlsDisabled"
       class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-gray-300 px-3 py-2 dark:border-gray-700"
     >
       <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -364,10 +398,6 @@ async function deleteNode(): Promise<void> {
           <dd class="text-right font-medium text-gray-900 dark:text-gray-100">
             {{ firmwareVersionLabel(node) }}
           </dd>
-          <dt class="text-gray-500 dark:text-gray-400">Protocol</dt>
-          <dd class="text-right text-gray-700 dark:text-gray-300">
-            {{ protocolVersionLabel(node) }}
-          </dd>
           <dt class="text-gray-500 dark:text-gray-400">Reported</dt>
           <dd class="text-right text-gray-700 dark:text-gray-300">
             {{
@@ -378,7 +408,7 @@ async function deleteNode(): Promise<void> {
           </dd>
         </dl>
         <p
-          v-if="node.firmware_version == null"
+          v-if="node.build_seq == null"
           class="mt-2 text-xs text-gray-500 dark:text-gray-400"
         >
           A node reports firmware in a VERSION frame.

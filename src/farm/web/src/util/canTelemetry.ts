@@ -1,7 +1,9 @@
 import type { NodePublic } from '@/api/types.gen'
 
 export function firmwareVersionLabel(node: NodePublic): string {
-  return node.firmware_version != null ? `v${node.firmware_version}` : 'Not reported'
+  if (node.build_seq == null) return 'Not reported'
+  const protocol = node.protocol_version != null ? node.protocol_version : '?'
+  return `v${protocol}.${node.build_seq}`
 }
 
 export function protocolVersionLabel(node: NodePublic): string {

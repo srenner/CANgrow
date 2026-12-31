@@ -11,6 +11,7 @@ and the rate stays zero.
 
 import time
 
+import board
 import countio
 import digitalio
 
@@ -28,8 +29,11 @@ class FlowMeter:
 
         if self.enabled:
             try:
+                pin = FLOW_METER_PIN
+                if isinstance(pin, str):
+                    pin = getattr(board, pin)
                 self._counter = countio.Counter(
-                    FLOW_METER_PIN, edge=countio.Edge.RISE, pull=digitalio.Pull.UP
+                    pin, edge=countio.Edge.RISE, pull=digitalio.Pull.UP
                 )
             except (RuntimeError, OSError, ValueError, TypeError) as error:
                 self._counter = None

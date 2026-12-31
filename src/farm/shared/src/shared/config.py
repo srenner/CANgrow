@@ -7,6 +7,9 @@ from pydantic_settings import BaseSettings
 # src/farm/database/cangrow.db, resolved from this file so the path does not
 # depend on the process working directory.
 _DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[3] / "database" / "cangrow.db"
+_DEFAULT_RELEASES_PATH = (
+    Path(__file__).resolve().parents[3] / "database" / "firmware-releases"
+)
 
 
 class Settings(BaseSettings):
@@ -28,4 +31,16 @@ class Settings(BaseSettings):
     MQTT_PORT: int = Field(
         default=1883,
         validation_alias=AliasChoices("CANGROW_MQTT_PORT", "MQTT_PORT"),
+    )
+    FIRMWARE_RELEASES_DIR: Path = Field(
+        default=_DEFAULT_RELEASES_PATH,
+        validation_alias=AliasChoices(
+            "CANGROW_FIRMWARE_RELEASES_DIR", "FIRMWARE_RELEASES_DIR"
+        ),
+    )
+    CAN_CONTROL_SOCKET: str = Field(
+        default="/tmp/cangrow-control.sock",
+        validation_alias=AliasChoices(
+            "CANGROW_CAN_CONTROL_SOCKET", "CAN_CONTROL_SOCKET"
+        ),
     )

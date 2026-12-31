@@ -11,8 +11,6 @@ D9-D12 stay free for the planned humidity, AC, dehumidifier, and blower outputs.
 NODE_TYPE = "env"
 NODE_TYPE_CODE = 0x01
 NODE_ID = 0  # bench override; 0 = ask the farm for an assignment
-PROTOCOL_VERSION = 1
-FW_VERSION = 3
 REQUIRE_ACK_FOR_COMMANDS = False  # reserved; commands work with any node ID
 
 CAN_BITRATE = 500_000
@@ -34,3 +32,4 @@ HELLO_RETRY_MIN_MS = 500
 HELLO_RETRY_MAX_MS = 30_000
 LOOP_SLEEP_MS = 50
 SENSOR_FAIL_LIMIT = 3
+PWM_OUTPUTS = []  # list of {"name": str, "pin": str}

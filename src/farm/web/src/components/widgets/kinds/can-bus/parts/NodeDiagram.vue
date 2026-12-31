@@ -91,15 +91,19 @@ const newNodes = computed(() =>
   activeNodes.value
     .filter((node) => node.status === 'discovered')
     .sort((a, b) => {
-      const rank = (type: string) => (type === 'environment' ? 0 : 1);
-      return rank(a.node_type) - rank(b.node_type);
+      const rank = (node: NodePublic) => {
+        if (node.node_type === 'environment') return 0;
+        if (node.node_type === 'plant') return 1;
+        return 2;
+      };
+      return rank(a) - rank(b);
     }),
 );
 const newEnvironmentNodes = computed(() =>
   newNodes.value.filter((node) => node.node_type === 'environment'),
 );
 const newPlantNodes = computed(() =>
-  newNodes.value.filter((node) => node.node_type !== 'environment'),
+  newNodes.value.filter((node) => node.node_type === 'plant'),
 );
 
 const dragging = ref<{ id: number; nodeType: string } | null>(null);
@@ -666,6 +670,7 @@ const layout = computed(() => {
         </ul>
       </section>
     </div>
+
   </div>
 </template>
 

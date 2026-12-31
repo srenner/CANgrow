@@ -33,6 +33,7 @@ def _control_handler(worker: CanWorker):
             request.get("node_id"),
             request.get("arg", 0),
             interval_ms=request.get("interval_ms"),
+            duty=request.get("duty"),
         )
 
     return handle

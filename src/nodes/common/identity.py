@@ -174,7 +174,6 @@ def load_identity(node_type, name_prefix):
                 continue
             record_type, token, assigned_id, seq = decoded
             if record_type != node_type:
-                # A record from another firmware image is not ours to reuse.
                 continue
             if identity is None or seq > identity.seq:
                 identity = Identity(
@@ -190,4 +189,7 @@ def load_identity(node_type, name_prefix):
         return identity
 
     identity.attach_nvm(nvm)
+    if identity.node_type != node_type:
+        identity.node_type = node_type
+        identity.save(identity.assigned_id)
     return identity

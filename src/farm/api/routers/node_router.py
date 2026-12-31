@@ -4,10 +4,22 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+import can_control
 import dashboard_live
 import live_node_cache
 from database import get_session
-from shared import Node, NodeCreate, NodePatch, NodePublic, NodeStatus, NodeType
+from shared import (
+    Node,
+    NodeCreate,
+    NodeIdentifyResponse,
+    NodePatch,
+    NodePublic,
+    NodeSetHeartbeatRequest,
+    NodeSetHeartbeatResponse,
+    NodeStatus,
+    NodeType,
+)
+from shared.config import Settings
 
 logger = logging.getLogger(__name__)
 
@@ -130,3 +142,82 @@ def delete_node(*, session: Session = Depends(get_session), id: int):
     logger.info("Deleted node %s", db_node.id)
     dashboard_live.notify_topics_changed({"nodes"})
     return _node_public(db_node)
+
+
+@router.post(
+    "/{id}/identify",
+    response_model=NodeIdentifyResponse,
+    operation_id="identifyNode",
+)
+def identify_node(*, session: Session = Depends(get_session), id: int):
+    db_node = _get_node(session, id)
+    if db_node.node_id is None:
+        raise HTTPException(status_code=409, detail="Node has no assigned CAN node Id")
+    settings = Settings()
+    try:
+        response = can_control.send_can_control_request(
+            settings.CAN_CONTROL_SOCKET,
+            {"command": "identify", "node_id": db_node.node_id},
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503, detail=f"CAN service unavailable: {exc}"
+        )
+    if not response.get("ok"):
+        raise HTTPException(
+            status_code=503,
+            detail=str(response.get("error", "identify command failed")),
+        )
+    seq = response.get("seq")
+    return NodeIdentifyResponse(
+        ok=True,
+        command=str(response.get("command", "identify")),
+        node_id=db_node.node_id,
+        seq=seq if isinstance(seq, int) else None,
+    )
+
+
+@router.post(
+    "/{id}/heartbeat",
+    response_model=NodeSetHeartbeatResponse,
+    operation_id="setNodeHeartbeat",
+)
+def set_node_heartbeat(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    heartbeat: NodeSetHeartbeatRequest,
+):
+    db_node = _get_node(session, id)
+    if db_node.node_id is None:
+        raise HTTPException(status_code=409, detail="Node has no assigned CAN node Id")
+    settings = Settings()
+    try:
+        response = can_control.send_can_control_request(
+            settings.CAN_CONTROL_SOCKET,
+            {
+                "command": "set-heartbeat",
+                "node_id": db_node.node_id,
+                "interval_ms": heartbeat.interval_ms,
+            },
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503, detail=f"CAN service unavailable: {exc}"
+        )
+    if not response.get("ok"):
+        raise HTTPException(
+            status_code=503,
+            detail=str(response.get("error", "set-heartbeat command failed")),
+        )
+    seq = response.get("seq")
+    interval_ms = response.get("interval_ms")
+    return NodeSetHeartbeatResponse(
+        ok=True,
+        command=str(response.get("command", "set-heartbeat")),
+        node_id=db_node.node_id,
+        interval_ms=(
+            interval_ms if isinstance(interval_ms, int) else heartbeat.interval_ms
+        ),
+        seq=seq if isinstance(seq, int) else None,
+    )

@@ -10,4 +10,16 @@ const pages = defineCollection({
   }),
 });
 
-export const collections = { pages };
+const releases = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/releases' }),
+  schema: z.object({
+    title: z.string(),
+    node_type: z.enum(['environment', 'plant']),
+    protocol_version: z.number().int().min(0),
+    build_seq: z.number().int().min(0),
+    release_date: z.string(),
+    zip: z.string(),
+  }),
+});
+
+export const collections = { pages, releases };

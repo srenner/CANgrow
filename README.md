@@ -29,7 +29,8 @@ See [HARDWARE.md](HARDWARE.md).
 
 The Raspberry Pi `Farm` node uses FastAPI, Vuejs, SQLite, Mosquitto.
 
-The microcontroller nodes' firmware is written with CircuitPython.
+The microcontroller nodes' firmware is written with CircuitPython. See the
+[firmware setup guide](doc/firmware-setup.md) for provisioning a node.
 
 ## Generative AI Coding
 

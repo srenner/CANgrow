@@ -12,16 +12,15 @@ import random
 import time
 
 import protocol
+from version import BUILD_SEQ, PROTOCOL_VERSION
 from config import (
     ASSIGN_TIMEOUT_MS,
-    FW_VERSION,
     HEARTBEAT_INTERVAL_MS,
     HELLO_RETRY_MAX_MS,
     HELLO_RETRY_MIN_MS,
     HELLO_TX_JITTER_MS,
     NODE_ID,
     NODE_TYPE_CODE,
-    PROTOCOL_VERSION,
     READ_INTERVAL_MS,
     REPORT_INTERVAL_MS,
     SENSOR_FAIL_LIMIT,
@@ -33,12 +32,13 @@ LED_IDENTIFY_MS = 100
 
 
 class Node:
-    def __init__(self, identity, link, sensor, relays, led=None):
+    def __init__(self, identity, link, sensor, relays, led=None, pwm_outputs=None):
         self.identity = identity
         self.link = link
         self.sensor = sensor
         self.relays = relays
         self.led = led
+        self.pwm_outputs = pwm_outputs
 
         self.provisioned = False
         self.override = False
@@ -187,9 +187,18 @@ class Node:
         self.override = False
         self.node_id = 0
         self.relays.all_off()
+        if self.pwm_outputs:
+            self.pwm_outputs.all_off()
         self._enter_discovery(now)
 
     def _handle_command(self, subtype, data, now):
+        if subtype == protocol.CMD_PWM_SET:
+            decoded_pwm = protocol.decode_pwm_set(data)
+            if decoded_pwm is not None and self.pwm_outputs:
+                index, duty, _seq = decoded_pwm
+                self.pwm_outputs.set_duty(index, duty)
+            return
+
         if subtype == protocol.CMD_SET_HEARTBEAT:
             decoded_interval = protocol.decode_heartbeat_interval(data)
             if decoded_interval is None:
@@ -220,6 +229,8 @@ class Node:
             self.relays.set_humidity(False)
         elif subtype == protocol.CMD_ALL_OFF:
             self.relays.all_off()
+            if self.pwm_outputs:
+                self.pwm_outputs.all_off()
         elif subtype == protocol.CMD_IDENTIFY:
             self.identify_until = now + IDENTIFY_MS
         elif subtype == protocol.CMD_FACTORY_RESET:
@@ -229,6 +240,8 @@ class Node:
 
     def _factory_reset(self, now, regenerate):
         self.relays.all_off()
+        if self.pwm_outputs:
+            self.pwm_outputs.all_off()
         if regenerate:
             self.identity.regenerate()
         else:
@@ -247,8 +260,7 @@ class Node:
         payload = protocol.encode_hello(
             self.identity.token,
             NODE_TYPE_CODE,
-            PROTOCOL_VERSION,
-        )
+                )
         can_id = protocol.build_id(
             protocol.PRIORITY_DISCOVERY,
             protocol.CLASS_DISCOVERY,
@@ -312,7 +324,7 @@ class Node:
         self.link.send(can_id, payload)
 
     def _send_version(self):
-        payload = protocol.encode_version(FW_VERSION, PROTOCOL_VERSION)
+        payload = protocol.encode_version(BUILD_SEQ, PROTOCOL_VERSION)
         can_id = protocol.build_id(
             protocol.PRIORITY_CONFIG,
             protocol.CLASS_CONFIG,
@@ -345,6 +357,17 @@ class Node:
         )
         self.link.send(can_id, payload)
         self.seq = (self.seq + 1) & 0xFF
+        if self.pwm_outputs:
+            for index, duty in enumerate(self.pwm_outputs.duties()):
+                payload = protocol.encode_pwm_telemetry(index, duty, self.seq)
+                can_id = protocol.build_id(
+                    protocol.PRIORITY_TELEMETRY,
+                    protocol.CLASS_TELEMETRY,
+                    self.node_id,
+                    protocol.SUBTYPE_PWM_TELEMETRY,
+                )
+                self.link.send(can_id, payload)
+                self.seq = (self.seq + 1) & 0xFF
 
     # Sensor and LED -------------------------------------------------------
 
@@ -357,6 +380,8 @@ class Node:
             if not self.sensor_fault:
                 self.sensor_fault = True
                 self.relays.all_off()
+                if self.pwm_outputs:
+                    self.pwm_outputs.all_off()
             return
 
         try:
@@ -366,6 +391,8 @@ class Node:
             if self.sensor_fail_count >= SENSOR_FAIL_LIMIT:
                 self.sensor_fault = True
                 self.relays.all_off()
+                if self.pwm_outputs:
+                    self.pwm_outputs.all_off()
             return
 
         self.sensor_fail_count = 0

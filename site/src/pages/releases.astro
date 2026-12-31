@@ -1,0 +1,39 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const releases = (await getCollection('releases')).sort((a, b) => {
+  const dateCompare = b.data.release_date.localeCompare(a.data.release_date);
+  if (dateCompare !== 0) return dateCompare;
+  return b.data.build_seq - a.data.build_seq;
+});
+const rendered = await Promise.all(
+  releases.map(async (entry) => ({
+    entry,
+    Content: (await render(entry)).Content,
+  })),
+);
+---
+
+<BaseLayout title="Releases" description="CANgrow firmware releases and notes." current="releases">
+  <article>
+    <h1>Firmware releases</h1>
+    <p>Download a generic release and upload it to your local CANgrow farm.</p>
+    {
+      rendered.map(({ entry, Content }) => (
+        <section class="release">
+          <h2>{entry.data.title}</h2>
+          <p>
+            <strong>{entry.data.node_type === 'environment' ? 'Environment' : 'Plant'}</strong>
+            {' · '}v{entry.data.protocol_version}.{entry.data.build_seq}
+            {' · '}{entry.data.release_date}
+          </p>
+          <p>
+            <a href={entry.data.zip}>Download {entry.data.zip.split('/').pop()}</a>
+          </p>
+          <Content />
+        </section>
+      ))
+    }
+  </article>
+</BaseLayout>

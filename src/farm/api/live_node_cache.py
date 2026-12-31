@@ -13,7 +13,7 @@ from shared.models.node import NodeLiveState
 
 _LIVE_FIELDS = (
     "last_seen_at",
-    "firmware_version",
+    "build_seq",
     "protocol_version",
     "firmware_reported_at",
 )
