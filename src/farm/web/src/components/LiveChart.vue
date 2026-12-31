@@ -6,6 +6,10 @@
         unit?: string;
         colorVar?: string;
         axis?: 'left' | 'right';
+        /** Format legend and axis values; defaults to one decimal place. */
+        formatValue?: (value: number) => string;
+        /** Draw the series as a step line between samples. */
+        stepped?: boolean;
     };
 
     export type LiveChartAxisRanges = Partial<
@@ -37,6 +41,10 @@
         maxHeight?: number;
         /** Shorter, simplified chart for compact summary views. */
         compact?: boolean;
+        /** Message shown while the chart has no data. */
+        emptyMessage?: string;
+        /** Accessible name for the chart canvas container. */
+        ariaLabel?: string;
     }>(), {
         bands: () => [],
         valueBands: () => [],
@@ -44,6 +52,8 @@
         xRange: null,
         maxHeight: 320,
         compact: false,
+        emptyMessage: 'Waiting for live data…',
+        ariaLabel: undefined,
     });
 
     const DEFAULT_SERIES_COLORS = ['--chart-line', '--chart-line-2'];
@@ -62,6 +72,15 @@
         if (!series) return '';
         if (!series.axisLabel) return seriesLabel(series);
         return series.unit ? `${series.axisLabel} (${series.unit})` : series.axisLabel;
+    }
+
+    function formatValue(series: ChartSeries | undefined, value: number): string {
+        return series?.formatValue ? series.formatValue(value) : value.toFixed(1);
+    }
+
+    function formatAxisValue(axis: 'left' | 'right', value: number): string {
+        const series = props.series.find((item) => (item.axis ?? 'left') === axis);
+        return formatValue(series, value);
     }
 
     const chart = ref<HTMLDivElement | null>(null);
@@ -172,7 +191,7 @@
                 size: compact ? 28 : 44,
                 gap: compact ? 2 : 4,
                 space: compact ? 24 : 30,
-                values: (_u, splits) => splits.map((v) => v.toFixed(1)),
+                values: (_u, splits) => splits.map((v) => formatAxisValue('left', v)),
             },
         ];
 
@@ -186,7 +205,7 @@
                 size: compact ? 28 : 44,
                 gap: compact ? 2 : 4,
                 space: compact ? 24 : 30,
-                values: (_u, splits) => splits.map((v) => v.toFixed(1)),
+                values: (_u, splits) => splits.map((v) => formatAxisValue('right', v)),
             });
         }
 
@@ -220,7 +239,10 @@
                     scale: series.axis === 'right' ? 'y2' : 'y',
                     width: compact ? 1.5 : 2,
                     points: { show: false },
-                    value: (_u: uPlot, v: number | null) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '—'),
+                    paths: series.stepped ? uPlot.paths.stepped?.({ align: 1 }) : undefined,
+                    value: (_u: uPlot, v: number | null) => (
+                        typeof v === 'number' && Number.isFinite(v) ? formatValue(series, v) : '—'
+                    ),
                 })),
             ],
         };
@@ -321,7 +343,7 @@
                 ref="chart"
                 :class="['live-chart w-full', { 'is-compact': compact }]"
                 role="img"
-                :aria-label="`Live ${series.map((item) => item.label).join(', ')} chart`"
+                :aria-label="ariaLabel ?? `Live ${series.map((item) => item.label).join(', ')} chart`"
             ></div>
             <div
                 v-if="isEmpty"
@@ -330,7 +352,7 @@
                     compact ? 'text-[10px]' : 'text-xs',
                 ]"
             >
-                Waiting for live data…
+                {{ emptyMessage }}
             </div>
         </div>
     </div>
