@@ -6,15 +6,18 @@ node firmware copy; CircuitPython needs the flat file next to ``code.py``.
 
 import struct
 
+NODE_TYPE_STARTER = 0x00
 NODE_TYPE_ENV = 0x01
 NODE_TYPE_PLANT = 0x02
 
 NODE_TYPE_NAMES = {
+    NODE_TYPE_STARTER: "unknown",
     NODE_TYPE_ENV: "environment",
     NODE_TYPE_PLANT: "plant",
 }
 
 NODE_TYPE_PREFIXES = {
+    NODE_TYPE_STARTER: "cangrow-node-",
     NODE_TYPE_ENV: "cangrow-env-",
     NODE_TYPE_PLANT: "cangrow-plant-",
 }
@@ -34,8 +37,10 @@ SUBTYPE_HELLO = 0x01
 SUBTYPE_ASSIGN = 0x02
 SUBTYPE_ASSIGN_ACK = 0x03
 SUBTYPE_HEARTBEAT = 0x04
+SUBTYPE_STARTER_INFO = 0x05
 
 SUBTYPE_TELEMETRY = 0x01
+SUBTYPE_PWM_TELEMETRY = 0x02
 SUBTYPE_VERSION = 0x01
 
 STATUS_OK = 0x00
@@ -61,6 +66,8 @@ CMD_HUMIDITY_OFF = 0x06
 
 CMD_VALVE_ON = 0x20
 CMD_VALVE_OFF = 0x21
+
+CMD_PWM_SET = 0x30
 
 FLAG_LIGHT_ON = 1 << 0
 FLAG_HEAT_ON = 1 << 1
@@ -190,17 +197,54 @@ def decode_heartbeat(data):
     return data[:TOKEN_SIZE]
 
 
-def encode_version(fw_version, protocol_version, build_id=0):
-    """Node VERSION: fw_version(uint16), protocol_version(1), reserved(1), build_id(uint32)."""
-    return struct.pack("<HBBI", fw_version, protocol_version, 0, build_id)
+def encode_version(build_seq, protocol_version):
+    """Node VERSION: protocol_version(1), build_seq(uint32), reserved(3)."""
+    return struct.pack("<BI3s", protocol_version, build_seq, b"\x00\x00\x00")
 
 
 def decode_version(data):
     data = _payload(data)
     if data is None:
         return None
-    fw_version, protocol_version, _reserved, build_id = struct.unpack("<HBBI", data)
-    return fw_version, protocol_version, build_id
+    protocol_version, build_seq, _reserved = struct.unpack("<BI3s", data)
+    return build_seq, protocol_version
+
+
+def encode_starter_info(offset, total, chunk):
+    chunk = bytes(chunk)[:6].ljust(6, b"\x00")
+    return struct.pack("<BB6s", offset & 0xFF, total & 0xFF, chunk)
+
+
+def decode_starter_info(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    offset, total, chunk = struct.unpack("<BB6s", data)
+    return offset, total, chunk
+
+
+def encode_pwm_set(index, duty, seq):
+    return struct.pack("<BBB5s", index & 0xFF, duty & 0xFF, seq & 0xFF, b"\x00" * 5)
+
+
+def decode_pwm_set(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    index, duty, seq, _reserved = struct.unpack("<BBB5s", data)
+    return index, duty, seq
+
+
+def encode_pwm_telemetry(index, duty, seq):
+    return struct.pack("<BB2sB3s", index & 0xFF, duty & 0xFF, b"\x00\x00", seq & 0xFF, b"\x00" * 3)
+
+
+def decode_pwm_telemetry(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    index, duty, _reserved, seq, _reserved2 = struct.unpack("<BB2sB3s", data)
+    return index, duty, seq
 
 
 def encode_command(arg, seq):

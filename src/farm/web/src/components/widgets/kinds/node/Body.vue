@@ -8,6 +8,7 @@ import CanNodeIcon from '@/components/CanNodeIcon.vue'
 import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue'
 import NodeTypeIcon from '@/components/NodeTypeIcon.vue'
 import EnvironmentSetupForm from '@/components/nodes/EnvironmentSetupForm.vue'
+import NodeConfigWizard from '@/components/nodes/NodeConfigWizard.vue'
 import NodeEditForm from '@/components/nodes/NodeEditForm.vue'
 import PlantSetupForm from '@/components/nodes/PlantSetupForm.vue'
 import {
@@ -18,6 +19,7 @@ import { apiErrorMessage } from '@/util/apiError'
 import { canBusUnavailableMessage } from '@/util/canBus'
 import { firmwareVersionLabel, formatAge, protocolVersionLabel } from '@/util/canTelemetry'
 import { formatDateTime } from '@/util/dates'
+import { downloadBase64File } from '@/util/firmwareDownload'
 import { connectivityMeta, nodeConnectivity, nodeStatusMeta, nodeTypeLabel } from '@/util/nodes'
 
 defineOptions({ name: 'NodeBody' })
@@ -132,14 +134,22 @@ const recentCanExpanded = ref(false)
 const editing = ref(false)
 const plantSetupOpen = ref(false)
 const environmentSetupOpen = ref(false)
+const configOpen = ref(false)
 const confirmDelete = ref(false)
 const busy = ref(false)
 const actionError = ref<string | null>(null)
+const actionMessage = ref<string | null>(null)
+
+const isStarter = computed(() => node.value.is_starter)
+const controlsDisabled = computed(
+  () => isStarter.value || node.value.node_type === 'unknown',
+)
 
 function closeForms(): void {
   editing.value = false
   plantSetupOpen.value = false
   environmentSetupOpen.value = false
+  configOpen.value = false
 }
 
 function startEdit(): void {
@@ -160,9 +170,52 @@ function startEnvironmentSetup(): void {
   environmentSetupOpen.value = true
 }
 
+function startConfig(): void {
+  closeForms()
+  actionError.value = null
+  actionMessage.value = null
+  configOpen.value = true
+}
+
 function onFormSaved(): void {
   closeForms()
   emit('changed')
+}
+
+async function identifyNode(): Promise<void> {
+  busy.value = true
+  actionError.value = null
+  actionMessage.value = null
+  try {
+    const { error: requestError } = await NodeService.identifyNode({
+      path: { id: node.value.id },
+    })
+    if (requestError) throw requestError
+    actionMessage.value = 'Identify blink sent to the node.'
+  } catch (err) {
+    actionError.value = apiErrorMessage(err, 'Unable to send the identify command.')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function downloadInstaller(): Promise<void> {
+  busy.value = true
+  actionError.value = null
+  actionMessage.value = null
+  try {
+    const {
+      data,
+      error: requestError,
+    } = await NodeService.generateNodeInstaller({ path: { id: node.value.id } })
+    if (requestError) throw requestError
+    if (!data) throw new Error('Installer response was empty.')
+    downloadBase64File(data.filename, data.content_base64)
+  } catch (err) {
+    actionError.value = apiErrorMessage(err, 'Unable to build the installer.')
+  } finally {
+    busy.value = false
+  }
 }
 
 async function deleteNode(): Promise<void> {
@@ -196,6 +249,12 @@ async function deleteNode(): Promise<void> {
     >
       {{ actionError }}
     </p>
+    <p
+      v-if="actionMessage"
+      class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+    >
+      {{ actionMessage }}
+    </p>
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div class="flex min-w-0 items-start gap-3">
@@ -210,6 +269,12 @@ async function deleteNode(): Promise<void> {
               class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"
             >
               {{ nodeTypeLabel(node.node_type) }}
+            </span>
+            <span
+              v-if="isStarter"
+              class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+            >
+              Starter · Unconfigured
             </span>
             <span
               class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
@@ -237,6 +302,14 @@ async function deleteNode(): Promise<void> {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+          :disabled="busy || node.node_id == null"
+          @click="identifyNode"
+        >
+          Identify
+        </button>
         <button
           type="button"
           class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
@@ -271,6 +344,35 @@ async function deleteNode(): Promise<void> {
           @click="confirmDelete = true"
         >
           Delete
+        </button>
+      </div>
+    </div>
+
+    <div
+      v-if="isStarter"
+      class="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/30"
+    >
+      <p class="text-amber-900 dark:text-amber-200">
+        This node is running starter firmware. Hardware controls are disabled until
+        a farm-generated installer is flashed and the real firmware reports in.
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+          :disabled="busy"
+          @click="startConfig"
+        >
+          Configure node
+        </button>
+        <button
+          v-if="node.config != null"
+          type="button"
+          class="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-white disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+          :disabled="busy"
+          @click="downloadInstaller"
+        >
+          Download installer
         </button>
       </div>
     </div>
@@ -324,7 +426,7 @@ async function deleteNode(): Promise<void> {
     </div>
 
     <div
-      v-else
+      v-else-if="!controlsDisabled"
       class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-gray-300 px-3 py-2 dark:border-gray-700"
     >
       <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -368,6 +470,10 @@ async function deleteNode(): Promise<void> {
           <dd class="text-right text-gray-700 dark:text-gray-300">
             {{ protocolVersionLabel(node) }}
           </dd>
+          <dt class="text-gray-500 dark:text-gray-400">Board</dt>
+          <dd class="text-right text-gray-700 dark:text-gray-300">
+            {{ node.board_id ?? 'Not reported' }}
+          </dd>
           <dt class="text-gray-500 dark:text-gray-400">Reported</dt>
           <dd class="text-right text-gray-700 dark:text-gray-300">
             {{
@@ -378,7 +484,7 @@ async function deleteNode(): Promise<void> {
           </dd>
         </dl>
         <p
-          v-if="node.firmware_version == null"
+          v-if="node.build_seq == null"
           class="mt-2 text-xs text-gray-500 dark:text-gray-400"
         >
           A node reports firmware in a VERSION frame.
@@ -480,6 +586,12 @@ async function deleteNode(): Promise<void> {
       @cancel="environmentSetupOpen = false"
     />
     <NodeEditForm v-if="editing" :node="node" @saved="onFormSaved" @cancel="editing = false" />
+    <NodeConfigWizard
+      v-if="configOpen && isStarter"
+      :node="node"
+      @saved="onFormSaved"
+      @cancel="configOpen = false"
+    />
     </template>
   </div>
 </template>

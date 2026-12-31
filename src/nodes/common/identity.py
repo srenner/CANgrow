@@ -173,8 +173,11 @@ def load_identity(node_type, name_prefix):
             if decoded is None:
                 continue
             record_type, token, assigned_id, seq = decoded
-            if record_type != node_type:
-                # A record from another firmware image is not ours to reuse.
+            # The generic starter image (type 0) shares the token and node Id
+            # with the real environment/plant image so hardware changes and
+            # reverting to starter keep the same farm record. Reject only
+            # records for a different concrete type.
+            if node_type != 0 and record_type != 0 and record_type != node_type:
                 continue
             if identity is None or seq > identity.seq:
                 identity = Identity(
@@ -190,4 +193,7 @@ def load_identity(node_type, name_prefix):
         return identity
 
     identity.attach_nvm(nvm)
+    if identity.node_type != node_type:
+        identity.node_type = node_type
+        identity.save(identity.assigned_id)
     return identity

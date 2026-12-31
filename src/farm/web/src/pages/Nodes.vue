@@ -7,6 +7,7 @@ import {
   Node as NodeService,
   Plant as PlantService,
 } from '@/api/sdk.gen'
+import FirmwareReleasesPanel from '@/components/nodes/FirmwareReleasesPanel.vue'
 import NodeAddForm from '@/components/nodes/NodeAddForm.vue'
 import {
   CAN_BUS_WIDGET,
@@ -168,6 +169,8 @@ onMounted(() => {
     </div>
 
     <NodeAddForm v-if="addOpen" @created="onNodeCreated" @cancel="addOpen = false" />
+
+    <FirmwareReleasesPanel />
 
     <p v-if="pageError" class="text-sm text-red-700 dark:text-red-300">{{ pageError }}</p>
 

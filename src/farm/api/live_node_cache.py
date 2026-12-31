@@ -13,9 +13,11 @@ from shared.models.node import NodeLiveState
 
 _LIVE_FIELDS = (
     "last_seen_at",
-    "firmware_version",
+    "build_seq",
     "protocol_version",
     "firmware_reported_at",
+    "board_id",
+    "is_starter",
 )
 
 _lock = threading.Lock()

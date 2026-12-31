@@ -138,13 +138,16 @@ def _load_manifest(release_dir: Path) -> dict:
     return manifest
 
 
-def install(release_dir: Path, target: Path, *, dry_run: bool, reset_config: bool) -> None:
+def install(release_dir: Path, target: Path, *, dry_run: bool) -> None:
     manifest = _load_manifest(release_dir)
     firmware_dir = release_dir / "firmware"
     files: dict[str, str] = manifest["files"]
+    if "config.py" not in files or "version.py" not in files:
+        raise InstallError(
+            "release manifest must include config.py and version.py"
+        )
 
     planned: list[tuple[Path, bytes, str]] = []
-    kept_config = False
     for name, digest in sorted(files.items()):
         relative = _safe_relative(name)
         source = firmware_dir / relative
@@ -157,17 +160,11 @@ def install(release_dir: Path, target: Path, *, dry_run: bool, reset_config: boo
                 f"release file {source} does not match its manifest checksum; "
                 "re-extract the archive"
             )
-        if relative == Path("config.py") and not reset_config:
-            if (target / relative).is_file():
-                kept_config = True
-                continue
         planned.append((relative, data, digest))
 
     if dry_run:
         for relative, _data, _digest in planned:
             _out(f"would copy {relative.as_posix()}")
-        if kept_config:
-            _out("would keep existing config.py")
         return
 
     for relative, data, digest in planned:
@@ -180,10 +177,11 @@ def install(release_dir: Path, target: Path, *, dry_run: bool, reset_config: boo
         except OSError as exc:
             raise InstallError(f"could not copy {destination}: {exc}") from exc
 
-    if kept_config:
-        _out("Kept existing config.py (pass --reset-config to replace it).")
     name = manifest.get("name", "firmware")
-    version = manifest.get("firmware_version", "?")
+    version = (
+        f"{manifest.get('protocol_version', '?')}."
+        f"{manifest.get('build_seq', '?')}"
+    )
     _out(f"Installed {name} v{version}: copied {len(planned)} files to {target}.")
     _out("Wait for the board to reload before unplugging it.")
 
@@ -197,11 +195,6 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="CIRCUITPY mount path (auto-detected when omitted)",
-    )
-    parser.add_argument(
-        "--reset-config",
-        action="store_true",
-        help="overwrite an existing config.py with the release default",
     )
     parser.add_argument(
         "--dry-run",
@@ -221,12 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     release_dir = Path(__file__).resolve().parent
     try:
         target = _select_target(args.target, args.force)
-        install(
-            release_dir,
-            target,
-            dry_run=args.dry_run,
-            reset_config=args.reset_config,
-        )
+        install(release_dir, target, dry_run=args.dry_run)
     except InstallError as exc:
         _err(str(exc))
         return 1

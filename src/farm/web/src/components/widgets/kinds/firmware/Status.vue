@@ -9,14 +9,20 @@ defineOptions({ name: 'FirmwareStatus' });
 const { nodes } = useDashboardLive(['nodes']);
 const nodeList = computed(() => nodes.value ?? []);
 
+function compareVersions(a: string, b: string): number {
+  const [ap = 0, as = 0] = a.split('.').map(Number);
+  const [bp = 0, bs = 0] = b.split('.').map(Number);
+  return ap - bp || as - bs;
+}
+
 function versionRange(nodeType: 'environment' | 'plant') {
-  const versions = new Set<number>();
+  const versions = new Set<string>();
   for (const node of nodeList.value) {
-    if (node.node_type !== nodeType || node.firmware_version == null) continue;
-    versions.add(node.firmware_version);
+    if (node.node_type !== nodeType || node.build_seq == null) continue;
+    versions.add(`${node.protocol_version ?? '?'}.${node.build_seq}`);
   }
   if (versions.size === 0) return { min: null, max: null, mixed: false };
-  const sorted = Array.from(versions).sort((a, b) => a - b);
+  const sorted = Array.from(versions).sort(compareVersions);
   const min = sorted[0]!;
   const max = sorted[sorted.length - 1]!;
   return { min, max, mixed: min !== max };
@@ -25,7 +31,7 @@ function versionRange(nodeType: 'environment' | 'plant') {
 const environmentRange = computed(() => versionRange('environment'));
 const plantRange = computed(() => versionRange('plant'));
 
-function rangeLabel(range: { min: number | null; max: number | null }): string {
+function rangeLabel(range: { min: string | null; max: string | null }): string {
   if (range.min == null || range.max == null) return '—';
   return range.min === range.max ? `v${range.min}` : `v${range.min}–v${range.max}`;
 }

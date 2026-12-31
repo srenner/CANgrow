@@ -4,10 +4,26 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+import can_control
 import dashboard_live
+import firmware
 import live_node_cache
 from database import get_session
-from shared import Node, NodeCreate, NodePatch, NodePublic, NodeStatus, NodeType
+from shared import (
+    Environment,
+    FirmwareFileContent,
+    Node,
+    NodeConfigInput,
+    NodeCreate,
+    NodeIdentifyResponse,
+    NodeInstallerRequest,
+    NodePatch,
+    NodePublic,
+    NodeStatus,
+    NodeType,
+    Plant,
+)
+from shared.config import Settings
 
 logger = logging.getLogger(__name__)
 
@@ -130,3 +146,177 @@ def delete_node(*, session: Session = Depends(get_session), id: int):
     logger.info("Deleted node %s", db_node.id)
     dashboard_live.notify_topics_changed({"nodes"})
     return _node_public(db_node)
+
+
+_NODE_PREFIXES = {
+    "environment": "cangrow-env-",
+    "plant": "cangrow-plant-",
+}
+
+
+@router.post(
+    "/{id}/identify",
+    response_model=NodeIdentifyResponse,
+    operation_id="identifyNode",
+)
+def identify_node(*, session: Session = Depends(get_session), id: int):
+    db_node = _get_node(session, id)
+    if db_node.node_id is None:
+        raise HTTPException(status_code=409, detail="Node has no assigned CAN node Id")
+    settings = Settings()
+    try:
+        response = can_control.send_can_control_request(
+            settings.CAN_CONTROL_SOCKET,
+            {"command": "identify", "node_id": db_node.node_id},
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503, detail=f"CAN service unavailable: {exc}"
+        )
+    if not response.get("ok"):
+        raise HTTPException(
+            status_code=503,
+            detail=str(response.get("error", "identify command failed")),
+        )
+    seq = response.get("seq")
+    return NodeIdentifyResponse(
+        ok=True,
+        command=str(response.get("command", "identify")),
+        node_id=db_node.node_id,
+        seq=seq if isinstance(seq, int) else None,
+    )
+
+
+@router.post(
+    "/{id}/config",
+    response_model=NodePublic,
+    operation_id="saveNodeConfig",
+)
+def save_node_config(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    config: NodeConfigInput,
+):
+    db_node = _get_node(session, id)
+    if db_node.board_id is not None and config.board_id != db_node.board_id:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Board {config.board_id!r} does not match the starter report "
+                f"{db_node.board_id!r}"
+            ),
+        )
+    try:
+        normalized = firmware.normalize_node_config(config)
+    except firmware.FirmwareError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    settings = Settings()
+    releases = firmware.list_releases(settings, config.node_type)
+    if not any(
+        release.filename == config.release_filename for release in releases
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Firmware release {config.release_filename!r} is not available "
+                f"for {config.node_type} nodes"
+            ),
+        )
+
+    token = db_node.token
+    if token is None:
+        for prefix in (*_NODE_PREFIXES.values(), "cangrow-node-"):
+            if db_node.hardware_uid.startswith(prefix):
+                token = db_node.hardware_uid[len(prefix):]
+                break
+        if token is None and "-" in db_node.hardware_uid:
+            token = db_node.hardware_uid.rsplit("-", 1)[-1]
+    if not token:
+        raise HTTPException(
+            status_code=422,
+            detail="Node token is not known yet; wait for a starter HELLO or board report",
+        )
+
+    target_uid = _NODE_PREFIXES[config.node_type] + token
+    conflict = session.exec(
+        select(Node).where(
+            Node.hardware_uid == target_uid,
+            Node.id != db_node.id,
+            Node.is_active == True,  # noqa: E712
+        )
+    ).first()
+    if conflict is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Another node already uses identity {target_uid}",
+        )
+
+    old_type = db_node.node_type
+    if old_type in ("environment", "plant") and old_type != config.node_type:
+        environments = session.exec(
+            select(Environment).where(
+                Environment.node_id == db_node.id,
+                Environment.is_active == True,  # noqa: E712
+            )
+        ).all()
+        for environment in environments:
+            environment.node_id = None
+            session.add(environment)
+        plants = session.exec(
+            select(Plant).where(
+                Plant.node_id == db_node.id,
+                Plant.is_active == True,  # noqa: E712
+            )
+        ).all()
+        for plant in plants:
+            plant.node_id = None
+            session.add(plant)
+        dashboard_live.notify_topics_changed({"environments", "plants"})
+
+    db_node.node_type = config.node_type
+    db_node.hardware_uid = target_uid
+    db_node.token = token
+    db_node.config = normalized
+    if db_node.board_id is None:
+        db_node.board_id = config.board_id
+    session.add(db_node)
+    session.commit()
+    session.refresh(db_node)
+    logger.info(
+        "Configured node %s as %s for board %s",
+        db_node.id,
+        db_node.node_type,
+        db_node.board_id,
+    )
+    dashboard_live.notify_topics_changed({"nodes"})
+    return _node_public(db_node)
+
+
+@router.post(
+    "/{id}/installer",
+    response_model=FirmwareFileContent,
+    operation_id="generateNodeInstaller",
+)
+def generate_node_installer(
+    *,
+    session: Session = Depends(get_session),
+    id: int,
+    request: NodeInstallerRequest | None = None,
+):
+    db_node = _get_node(session, id)
+    config = db_node.config
+    if not isinstance(config, dict):
+        raise HTTPException(
+            status_code=409, detail="Node has no saved configuration"
+        )
+    try:
+        return firmware.build_node_installer(
+            Settings(),
+            config,
+            release_filename=request.release_filename if request else None,
+            token=db_node.token,
+        )
+    except firmware.FirmwareError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))

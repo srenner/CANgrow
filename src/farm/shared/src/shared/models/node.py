@@ -1,10 +1,11 @@
-from typing import Literal
+from typing import Any, Literal
 
+from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
 from shared.models.base_table import BaseTable
 
-NodeType = Literal["environment", "plant"]
+NodeType = Literal["environment", "plant", "unknown"]
 NodeStatus = Literal["discovered", "assigned", "online", "offline", "faulted"]
 
 
@@ -21,9 +22,15 @@ class Node(BaseTable, table=True):
     node_id: int | None = Field(default=None, unique=True)
     status: str = Field(default="discovered")
     last_seen_at: int | None = Field(default=None)
-    firmware_version: int | None = Field(default=None)
+    build_seq: int | None = Field(default=None)
     protocol_version: int | None = Field(default=None)
     firmware_reported_at: int | None = Field(default=None)
+    token: str | None = Field(default=None, index=True, unique=True)
+    board_id: str | None = Field(default=None)
+    is_starter: bool = Field(default=False)
+    config: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
 
 
 class NodeCreate(SQLModel):
@@ -35,6 +42,7 @@ class NodeCreate(SQLModel):
     node_id: int | None = Field(default=None, ge=0, le=65535)
     status: NodeStatus = Field(default="discovered")
     last_seen_at: int | None = Field(default=None)
+    board_id: str | None = Field(default=None)
 
 
 class NodePatch(SQLModel):
@@ -62,9 +70,13 @@ class NodePublic(SQLModel):
     node_id: int | None
     status: str
     last_seen_at: int | None
-    firmware_version: int | None
+    build_seq: int | None
     protocol_version: int | None
     firmware_reported_at: int | None
+    token: str | None
+    board_id: str | None
+    is_starter: bool
+    config: dict[str, Any] | None
 
 
 class NodeLiveState(SQLModel):
@@ -72,6 +84,8 @@ class NodeLiveState(SQLModel):
 
     id: int
     last_seen_at: int | None = None
-    firmware_version: int | None = None
+    build_seq: int | None = None
     protocol_version: int | None = None
     firmware_reported_at: int | None = None
+    board_id: str | None = None
+    is_starter: bool = False

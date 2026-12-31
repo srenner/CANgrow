@@ -1,4 +1,4 @@
-export type NodeTypeValue = 'environment' | 'plant';
+export type NodeTypeValue = 'environment' | 'plant' | 'unknown';
 export type NodeStatusValue = 'discovered' | 'assigned';
 export type NodeConnectivityValue = 'online' | 'offline' | 'unknown';
 
@@ -47,7 +47,9 @@ export function isNodeStatus(value: string): value is NodeStatusValue {
 }
 
 export function normalizeNodeType(value: string): NodeTypeValue {
-  return value === 'environment' ? 'environment' : 'plant';
+  if (value === 'environment') return 'environment';
+  if (value === 'unknown') return 'unknown';
+  return 'plant';
 }
 
 export function normalizeNodeStatus(value: string): NodeStatusValue {
@@ -76,6 +78,7 @@ export function connectivityMeta(connectivity: NodeConnectivityValue): NodeConne
 export function nodeTypeLabel(type: string): string {
   if (type === 'environment') return 'Environment Controller';
   if (type === 'plant') return 'Plant Monitor';
+  if (type === 'unknown') return 'Starter / Unconfigured';
   return type;
 }
 

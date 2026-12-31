@@ -109,6 +109,9 @@ async function saveNode(): Promise<void> {
           v-model="draft.nodeType"
           class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-800"
         >
+          <option v-if="props.node.node_type === 'unknown'" value="unknown">
+            {{ nodeTypeLabel('unknown') }}
+          </option>
           <option v-for="type in NODE_TYPES" :key="type" :value="type">
             {{ nodeTypeLabel(type) }}
           </option>

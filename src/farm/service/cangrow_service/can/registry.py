@@ -48,9 +48,12 @@ class _CachedNode:
     status: str
     is_active: bool
     last_seen_at: int | None
-    firmware_version: int | None
+    build_seq: int | None
     protocol_version: int | None
     firmware_reported_at: int | None
+    token: str | None = None
+    board_id: str | None = None
+    is_starter: bool = False
     environment_id: int | None = None
     plant_id: int | None = None
     dirty: bool = False
@@ -73,6 +76,7 @@ class NodeRegistry:
         self._nodes_by_id: dict[int, _CachedNode] = {}
         self._nodes_by_can_id: dict[int, _CachedNode] = {}
         self._nodes_by_uid: dict[str, _CachedNode] = {}
+        self._starter_chunks: dict[int, dict] = {}
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._refresh_cache()
@@ -155,9 +159,12 @@ class NodeRegistry:
                         status=row.status,
                         is_active=row.is_active,
                         last_seen_at=row.last_seen_at,
-                        firmware_version=row.firmware_version,
+                        build_seq=row.build_seq,
                         protocol_version=row.protocol_version,
                         firmware_reported_at=row.firmware_reported_at,
+                        token=row.token,
+                        board_id=row.board_id,
+                        is_starter=row.is_starter,
                     )
                 else:
                     cached.hardware_uid = row.hardware_uid
@@ -165,6 +172,9 @@ class NodeRegistry:
                     cached.node_id = row.node_id
                     cached.status = row.status
                     cached.is_active = row.is_active
+                    cached.token = row.token
+                    cached.board_id = row.board_id
+                    cached.is_starter = row.is_starter
                 cached.environment_id = environment_by_node.get(row.id)
                 cached.plant_id = plant_by_node.get(row.id)
                 by_id[cached.id] = cached
@@ -182,9 +192,10 @@ class NodeRegistry:
                 (
                     node.id,
                     node.last_seen_at,
-                    node.firmware_version,
+                    node.build_seq,
                     node.protocol_version,
                     node.firmware_reported_at,
+                    node.is_starter,
                 )
                 for node in self._nodes_by_id.values()
                 if node.dirty
@@ -199,17 +210,19 @@ class NodeRegistry:
                 for (
                     node_id,
                     last_seen_at,
-                    firmware_version,
+                    build_seq,
                     protocol_version,
                     firmware_reported_at,
+                    is_starter,
                 ) in pending:
                     row = session.get(Node, node_id)
                     if row is None or not row.is_active:
                         continue
                     row.last_seen_at = last_seen_at
-                    row.firmware_version = firmware_version
+                    row.build_seq = build_seq
                     row.protocol_version = protocol_version
                     row.firmware_reported_at = firmware_reported_at
+                    row.is_starter = is_starter
                     session.add(row)
                     changed = True
                 if changed:
@@ -232,9 +245,11 @@ class NodeRegistry:
                 NodeLiveState(
                     id=node.id,
                     last_seen_at=node.last_seen_at,
-                    firmware_version=node.firmware_version,
+                    build_seq=node.build_seq,
                     protocol_version=node.protocol_version,
                     firmware_reported_at=node.firmware_reported_at,
+                    board_id=node.board_id,
+                    is_starter=node.is_starter,
                 )
                 for node in self._nodes_by_id.values()
                 if node.is_active
@@ -253,56 +268,58 @@ class NodeRegistry:
             )
             return None
 
-        hardware_uid = prefix + protocol.token_to_string(token)
+        token_string = protocol.token_to_string(token)
+        hardware_uid = prefix + token_string
+        is_starter = node_type_code == protocol.NODE_TYPE_STARTER
         now_ms = int(time.time() * 1000)
-
-        with self._lock:
-            cached = self._nodes_by_uid.get(hardware_uid)
-            if cached is not None and cached.node_type != node_type:
-                logger.warning(
-                    "HELLO node type %s does not match stored %s for %s; ignoring",
-                    node_type,
-                    cached.node_type,
-                    hardware_uid,
-                )
-                return None
-            if cached is not None and cached.node_id:
-                cached.last_seen_at = now_ms
-                cached.dirty = True
-                return HelloAdoption(
-                    node_record_id=cached.id,
-                    hardware_uid=cached.hardware_uid,
-                    node_type=cached.node_type,
-                    node_id=cached.node_id,
-                    status=cached.status,
-                    created=False,
-                )
 
         with open_session(self._engine) as session:
             node = session.exec(
                 select(Node).where(Node.hardware_uid == hardware_uid)
             ).first()
+            if node is None:
+                node = session.exec(
+                    select(Node).where(Node.token == token_string)
+                ).first()
             if node is not None and not node.is_active:
-                logger.info("Ignoring HELLO from inactive node %s", hardware_uid)
+                logger.info("Ignoring HELLO from inactive node %s", node.hardware_uid)
                 return None
 
             created = node is None
             if node is None:
                 node = Node(
                     hardware_uid=hardware_uid,
-                    node_type=node_type,
+                    node_type="unknown" if is_starter else node_type,
                     node_id=self._allocate_node_id(session),
                     status="discovered",
+                    token=token_string,
+                    is_starter=is_starter,
                 )
+            elif is_starter:
+                node.hardware_uid = hardware_uid
+                node.token = token_string
+                node.is_starter = True
+                if node.node_type not in ("environment", "plant", "unknown"):
+                    node.node_type = "unknown"
+            elif node.is_starter or node.node_type in ("unknown", node_type):
+                node.hardware_uid = hardware_uid
+                node.token = token_string
+                node.node_type = node_type
+                node.is_starter = False
             elif node.node_type != node_type:
                 logger.warning(
                     "HELLO node type %s does not match stored %s for %s; ignoring",
                     node_type,
                     node.node_type,
-                    hardware_uid,
+                    node.hardware_uid,
                 )
                 return None
-            elif node.node_id is None or node.node_id == 0:
+            else:
+                node.hardware_uid = hardware_uid
+                node.token = token_string
+                node.is_starter = False
+
+            if node.node_id is None or node.node_id == 0:
                 node.node_id = self._allocate_node_id(session)
 
             node.last_seen_at = now_ms
@@ -316,8 +333,8 @@ class NodeRegistry:
             session.refresh(node)
             adoption = HelloAdoption(
                 node_record_id=node.id,
-                hardware_uid=hardware_uid,
-                node_type=node_type,
+                hardware_uid=node.hardware_uid,
+                node_type=node.node_type,
                 node_id=node.node_id,
                 status=node.status,
                 created=created,
@@ -349,13 +366,16 @@ class NodeRegistry:
                     "Ignoring %s from unknown CAN node %d", frame_name, assigned_id
                 )
                 return None
-            prefix = _prefix_for_node_type(node.node_type)
-            expected_uid = (
-                prefix + protocol.token_to_string(token)
-                if prefix is not None
-                else None
-            )
-            if expected_uid != node.hardware_uid:
+            token_string = protocol.token_to_string(token)
+            if node.token is not None:
+                token_matches = node.token == token_string
+            else:
+                prefix = _prefix_for_node_type(node.node_type)
+                expected_uid = (
+                    prefix + token_string if prefix is not None else None
+                )
+                token_matches = expected_uid == node.hardware_uid
+            if not token_matches:
                 logger.warning(
                     "Ignoring %s with token mismatch for CAN node %d",
                     frame_name,
@@ -375,7 +395,7 @@ class NodeRegistry:
     def record_version(
         self,
         node_id: int,
-        fw_version: int,
+        build_seq: int,
         protocol_version: int,
     ) -> int | None:
         now_ms = int(time.time() * 1000)
@@ -384,11 +404,73 @@ class NodeRegistry:
             if node is None or not node.is_active:
                 logger.info("Ignoring VERSION from unknown CAN node %d", node_id)
                 return None
-            node.firmware_version = fw_version
+            node.build_seq = build_seq
             node.protocol_version = protocol_version
             node.firmware_reported_at = now_ms
+            if node.is_starter and build_seq > 0:
+                node.is_starter = False
             node.dirty = True
             return node.id
+
+    def record_starter_info(
+        self,
+        can_node_id: int,
+        offset: int,
+        total: int,
+        chunk: bytes,
+    ) -> int | None:
+        if total < 1 or offset < 0 or offset >= total:
+            return None
+        with self._lock:
+            node = self._nodes_by_can_id.get(can_node_id)
+            if node is None or not node.is_active:
+                logger.info(
+                    "Ignoring STARTER_INFO from unknown CAN node %d", can_node_id
+                )
+                return None
+            record_id = node.id
+            state = self._starter_chunks.get(record_id)
+            if state is None or state["total"] != total or offset == 0:
+                state = {"total": total, "chunks": {}}
+                self._starter_chunks[record_id] = state
+            state["chunks"][offset] = bytes(chunk).rstrip(b"\x00")
+            if len(state["chunks"]) < total:
+                return record_id
+            data = b"".join(
+                state["chunks"].get(index, b"") for index in range(total)
+            )
+            del self._starter_chunks[record_id]
+            board_id = data.decode("ascii", "ignore").strip("\x00").strip()
+            if not board_id:
+                return record_id
+            node.board_id = board_id
+            node.is_starter = True
+            node.dirty = True
+            starter_prefix = protocol.NODE_TYPE_PREFIXES[
+                protocol.NODE_TYPE_STARTER
+            ]
+            if node.token:
+                node.hardware_uid = starter_prefix + node.token
+
+        try:
+            with open_session(self._engine) as session:
+                row = session.get(Node, record_id)
+                if row is None or not row.is_active:
+                    return None
+                row.board_id = board_id
+                row.is_starter = True
+                if node.token:
+                    row.hardware_uid = starter_prefix + node.token
+                session.add(row)
+                session.commit()
+            logger.info(
+                "Starter node %d reported board %s", can_node_id, board_id
+            )
+        except Exception:
+            logger.exception(
+                "Failed to persist board id %s for node %d", board_id, record_id
+            )
+        return record_id
 
     def record_telemetry_node(self, node_id: int) -> NodeSnapshot | None:
         """Update last-seen for an active node and return its current fields."""

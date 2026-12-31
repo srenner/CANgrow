@@ -9,6 +9,7 @@ When ``VALVE_ACTIVE_LOW`` or ``VALVE_RELAY_PIN`` is None the valve stays
 disabled, commands are ignored, and ``flags()`` reports it.
 """
 
+import board
 import digitalio
 
 import protocol
@@ -29,7 +30,10 @@ class Valve:
         self._deadline = None
 
         if self.enabled:
-            output = digitalio.DigitalInOut(VALVE_RELAY_PIN)
+            pin = VALVE_RELAY_PIN
+            if isinstance(pin, str):
+                pin = getattr(board, pin)
+            output = digitalio.DigitalInOut(pin)
             # Inactive level: high for an active-low relay, low otherwise.
             output.switch_to_output(value=VALVE_ACTIVE_LOW)
             self._pin = output

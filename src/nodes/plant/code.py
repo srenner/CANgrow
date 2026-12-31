@@ -14,10 +14,18 @@ import board
 import digitalio
 
 from can_link import CanLink
-from config import CAN_BITRATE, CAN_CRYSTAL_HZ, LOOP_SLEEP_MS, NODE_TYPE, NODE_TYPE_CODE
+from config import (
+    CAN_BITRATE,
+    CAN_CRYSTAL_HZ,
+    LOOP_SLEEP_MS,
+    NODE_TYPE,
+    NODE_TYPE_CODE,
+    PWM_OUTPUTS,
+)
 from flow import FlowMeter
 from identity import load_identity
 from node import Node
+from pwm_output import PwmOutputs
 from sensors import SoilSensor
 from valve import Valve
 
@@ -26,6 +34,7 @@ IDENTITY_PREFIX = "cangrow-plant-"
 
 def main():
     valve = Valve()
+    pwm_outputs = PwmOutputs(PWM_OUTPUTS)
 
     led = digitalio.DigitalInOut(board.LED)
     led.switch_to_output(value=False)
@@ -49,7 +58,9 @@ def main():
     except (RuntimeError, OSError, ValueError) as error:
         print("CAN init failed:", error)
 
-    node = Node(identity, link, sensor, valve, flow, led=led)
+    node = Node(
+        identity, link, sensor, valve, flow, led=led, pwm_outputs=pwm_outputs
+    )
     print("node type:", NODE_TYPE, "node id:", node.node_id, "provisioned:", node.provisioned)
 
     while True:

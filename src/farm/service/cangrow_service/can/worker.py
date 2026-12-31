@@ -27,6 +27,7 @@ COMMAND_CODES = {
     "set-heartbeat": protocol.CMD_SET_HEARTBEAT,
     "heat-on": protocol.CMD_HEAT_ON,
     "heat-off": protocol.CMD_HEAT_OFF,
+    "set-pwm": protocol.CMD_PWM_SET,
 }
 
 _RELAY_OUTPUTS = (
@@ -89,6 +90,7 @@ class CanWorker:
         arg: int = 0,
         *,
         interval_ms: int | None = None,
+        duty: int | None = None,
     ) -> dict[str, Any]:
         """Send a farm command to a known node; called from the control thread."""
         if not isinstance(command, str):
@@ -120,6 +122,11 @@ class CanWorker:
                     f"{protocol.MIN_HEARTBEAT_INTERVAL_MS} and "
                     f"{protocol.MAX_HEARTBEAT_INTERVAL_MS}"
                 )
+        if command == "set-pwm":
+            if isinstance(duty, bool) or not isinstance(duty, int):
+                raise ValueError("duty must be an integer")
+            if not 0 <= duty <= 100:
+                raise ValueError("duty must be between 0 and 100")
         node_record_id = self._registry.active_node_record_id(node_id)
         if node_record_id is None:
             raise ValueError(f"no active node with node Id {node_id}")
@@ -134,6 +141,8 @@ class CanWorker:
             )
             if command == "set-heartbeat":
                 data = protocol.encode_heartbeat_interval(interval_ms, sequence)
+            elif command == "set-pwm":
+                data = protocol.encode_pwm_set(arg, duty, sequence)
             else:
                 data = protocol.encode_command(arg, sequence)
             sent = self._transport.send(can_id, data)
@@ -149,11 +158,12 @@ class CanWorker:
             f"COMMAND {command}",
             node_record_id=node_record_id,
         )
-        detail = (
-            f"interval_ms={interval_ms}"
-            if command == "set-heartbeat"
-            else f"arg={arg}"
-        )
+        if command == "set-heartbeat":
+            detail = f"interval_ms={interval_ms}"
+        elif command == "set-pwm":
+            detail = f"index={arg}, duty={duty}%"
+        else:
+            detail = f"arg={arg}"
         logger.info(
             "Sent command %s to CAN node %d (%s, seq=%d)",
             command,
@@ -168,6 +178,8 @@ class CanWorker:
         }
         if command == "set-heartbeat":
             result["interval_ms"] = interval_ms
+        if command == "set-pwm":
+            result["duty"] = duty
         return result
 
     def _record_desired_state(self, command: str, node_id: int) -> None:
@@ -252,6 +264,8 @@ class CanWorker:
         if frame_class == protocol.CLASS_TELEMETRY:
             if subtype == protocol.SUBTYPE_TELEMETRY:
                 return self._handle_telemetry(node_field, data)
+            if subtype == protocol.SUBTYPE_PWM_TELEMETRY:
+                return self._handle_pwm_telemetry(node_field, data)
         return None
 
     def _handle_discovery(
@@ -259,6 +273,13 @@ class CanWorker:
     ) -> int | None:
         if subtype == protocol.SUBTYPE_HELLO:
             return self._handle_hello(data)
+        if subtype == protocol.SUBTYPE_STARTER_INFO:
+            decoded = protocol.decode_starter_info(data)
+            if decoded is not None:
+                offset, total, chunk = decoded
+                return self._registry.record_starter_info(
+                    node_field, offset, total, chunk
+                )
         if subtype == protocol.SUBTYPE_ASSIGN_ACK:
             decoded = protocol.decode_assign_ack(data)
             if decoded is not None:
@@ -379,9 +400,9 @@ class CanWorker:
         if decoded is None:
             logger.warning("Ignoring malformed VERSION")
             return None
-        fw_version, protocol_version, _build_id = decoded
+        build_seq, protocol_version = decoded
         return self._registry.record_version(
-            node_id, fw_version, protocol_version
+            node_id, build_seq, protocol_version
         )
 
     def _handle_telemetry(self, node_id: int, data: bytes) -> int | None:
@@ -394,6 +415,15 @@ class CanWorker:
         if decoded is not None:
             self._reconcile_relays(node_id, node_record_id, decoded[3])
         return node_record_id
+
+    def _handle_pwm_telemetry(self, node_id: int, data: bytes) -> int | None:
+        decoded = protocol.decode_pwm_telemetry(data)
+        if decoded is None:
+            logger.warning("Ignoring malformed PWM_TELEMETRY")
+            return None
+        _index, _duty, _seq = decoded
+        snapshot = self._registry.record_telemetry_node(node_id)
+        return snapshot.id if snapshot is not None else None
 
     def _send_assign(
         self, token: bytes, assigned_id: int, node_record_id: int
