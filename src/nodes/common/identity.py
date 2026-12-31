@@ -173,11 +173,7 @@ def load_identity(node_type, name_prefix):
             if decoded is None:
                 continue
             record_type, token, assigned_id, seq = decoded
-            # The generic starter image (type 0) shares the token and node Id
-            # with the real environment/plant image so hardware changes and
-            # reverting to starter keep the same farm record. Reject only
-            # records for a different concrete type.
-            if node_type != 0 and record_type != 0 and record_type != node_type:
+            if record_type != node_type:
                 continue
             if identity is None or seq > identity.seq:
                 identity = Identity(

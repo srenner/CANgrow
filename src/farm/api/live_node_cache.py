@@ -16,8 +16,6 @@ _LIVE_FIELDS = (
     "build_seq",
     "protocol_version",
     "firmware_reported_at",
-    "board_id",
-    "is_starter",
 )
 
 _lock = threading.Lock()

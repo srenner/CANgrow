@@ -22,7 +22,6 @@ _DISCOVERY_LABELS = {
     protocol.SUBTYPE_ASSIGN: "ASSIGN",
     protocol.SUBTYPE_ASSIGN_ACK: "ASSIGN_ACK",
     protocol.SUBTYPE_HEARTBEAT: "HEARTBEAT",
-    protocol.SUBTYPE_STARTER_INFO: "STARTER_INFO",
 }
 
 _COMMAND_LABELS = {
@@ -126,13 +125,6 @@ def frame_summary(
             if token is None:
                 return ""
             return f"token {protocol.token_to_string(token)}"
-        if subtype == protocol.SUBTYPE_STARTER_INFO:
-            decoded = protocol.decode_starter_info(data)
-            if decoded is None:
-                return ""
-            offset, total, chunk = decoded
-            text = chunk.rstrip(b"\x00").decode("ascii", "replace")
-            return f"board chunk {offset + 1}/{total}: {text}"
         return ""
 
     if frame_class == protocol.CLASS_COMMAND:

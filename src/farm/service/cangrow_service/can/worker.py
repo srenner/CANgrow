@@ -273,13 +273,6 @@ class CanWorker:
     ) -> int | None:
         if subtype == protocol.SUBTYPE_HELLO:
             return self._handle_hello(data)
-        if subtype == protocol.SUBTYPE_STARTER_INFO:
-            decoded = protocol.decode_starter_info(data)
-            if decoded is not None:
-                offset, total, chunk = decoded
-                return self._registry.record_starter_info(
-                    node_field, offset, total, chunk
-                )
         if subtype == protocol.SUBTYPE_ASSIGN_ACK:
             decoded = protocol.decode_assign_ack(data)
             if decoded is not None:

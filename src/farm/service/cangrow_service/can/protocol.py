@@ -6,18 +6,15 @@ node firmware copy; CircuitPython needs the flat file next to ``code.py``.
 
 import struct
 
-NODE_TYPE_STARTER = 0x00
 NODE_TYPE_ENV = 0x01
 NODE_TYPE_PLANT = 0x02
 
 NODE_TYPE_NAMES = {
-    NODE_TYPE_STARTER: "unknown",
     NODE_TYPE_ENV: "environment",
     NODE_TYPE_PLANT: "plant",
 }
 
 NODE_TYPE_PREFIXES = {
-    NODE_TYPE_STARTER: "cangrow-node-",
     NODE_TYPE_ENV: "cangrow-env-",
     NODE_TYPE_PLANT: "cangrow-plant-",
 }
@@ -37,7 +34,6 @@ SUBTYPE_HELLO = 0x01
 SUBTYPE_ASSIGN = 0x02
 SUBTYPE_ASSIGN_ACK = 0x03
 SUBTYPE_HEARTBEAT = 0x04
-SUBTYPE_STARTER_INFO = 0x05
 
 SUBTYPE_TELEMETRY = 0x01
 SUBTYPE_PWM_TELEMETRY = 0x02
@@ -208,19 +204,6 @@ def decode_version(data):
         return None
     protocol_version, build_seq, _reserved = struct.unpack("<BI3s", data)
     return build_seq, protocol_version
-
-
-def encode_starter_info(offset, total, chunk):
-    chunk = bytes(chunk)[:6].ljust(6, b"\x00")
-    return struct.pack("<BB6s", offset & 0xFF, total & 0xFF, chunk)
-
-
-def decode_starter_info(data):
-    data = _payload(data)
-    if data is None:
-        return None
-    offset, total, chunk = struct.unpack("<BB6s", data)
-    return offset, total, chunk
 
 
 def encode_pwm_set(index, duty, seq):

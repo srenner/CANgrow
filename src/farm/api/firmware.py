@@ -27,10 +27,6 @@ logger = logging.getLogger(__name__)
 
 API_DIR = Path(__file__).resolve().parent
 BOARD_CATALOG_PATH = API_DIR / "board_catalog.json"
-STARTER_DIR = API_DIR / "starter_firmware"
-INSTALLER_SOURCE = (
-    API_DIR.parents[1] / "nodes" / "tools" / "install_firmware.py"
-)
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -64,110 +60,6 @@ def load_board_catalog() -> list[BoardInfo]:
 
 def board_catalog_map() -> dict[str, BoardInfo]:
     return {board.board_id: board for board in load_board_catalog()}
-
-
-def _version_values(version_path: Path) -> tuple[int, int]:
-    tree = ast.parse(version_path.read_text(encoding="utf-8"), filename=str(version_path))
-    values: dict[str, int] = {}
-    for node in tree.body:
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
-            if isinstance(target, ast.Name) and target.id in (
-                "PROTOCOL_VERSION",
-                "BUILD_SEQ",
-            ):
-                value = ast.literal_eval(node.value)
-                if isinstance(value, int) and not isinstance(value, bool):
-                    values[target.id] = value
-    try:
-        return values["PROTOCOL_VERSION"], values["BUILD_SEQ"]
-    except KeyError as exc:
-        raise FirmwareError(f"missing version constants in {version_path}") from exc
-
-
-def _add_zip_bytes(
-    archive: zipfile.ZipFile,
-    arcname: str,
-    data: bytes,
-    executable: bool = False,
-) -> None:
-    info = zipfile.ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
-    info.create_system = 3
-    info.compress_type = zipfile.ZIP_DEFLATED
-    mode = 0o755 if executable else 0o644
-    info.external_attr = (0o100000 | mode) << 16
-    archive.writestr(info, data)
-
-
-def build_starter_zip() -> bytes:
-    if not STARTER_DIR.is_dir():
-        raise FirmwareError("starter firmware files are missing on the farm")
-    if not INSTALLER_SOURCE.is_file():
-        raise FirmwareError(f"installer source not found: {INSTALLER_SOURCE}")
-    protocol_version, build_seq = _version_values(STARTER_DIR / "version.py")
-    files: dict[str, bytes] = {}
-    for path in sorted(STARTER_DIR.rglob("*")):
-        if not path.is_file():
-            continue
-        relative = path.relative_to(STARTER_DIR)
-        if "__pycache__" in relative.parts or path.suffix == ".pyc":
-            continue
-        if len(relative.parts) == 1 and path.name in (
-            "THIRD_PARTY_LICENSES.txt",
-        ):
-            continue
-        files[relative.as_posix()] = path.read_bytes()
-    if "config.py" not in files or "version.py" not in files:
-        raise FirmwareError("starter firmware needs config.py and version.py")
-    if "lib/adafruit_mcp2515/__init__.py" not in files:
-        raise FirmwareError("starter firmware is missing its CAN libraries")
-    installer = INSTALLER_SOURCE.read_bytes()
-    license_path = STARTER_DIR / "THIRD_PARTY_LICENSES.txt"
-    release_name = f"cangrow-starter-v{protocol_version}.{build_seq}"
-    manifest = {
-        "name": "cangrow-starter",
-        "node_type": "starter",
-        "protocol_version": protocol_version,
-        "build_seq": build_seq,
-        "files": {name: sha256(data) for name, data in sorted(files.items())},
-    }
-    readme = (
-        f"CANgrow generic starter firmware v{protocol_version}.{build_seq}\n\n"
-        "Starter firmware drives no outputs. It reports the board id and token\n"
-        "to the farm so the node configuration wizard can build an installer.\n\n"
-        "Install\n"
-        "1. Connect the Feather and wait for the CIRCUITPY drive to appear.\n"
-        "2. Extract this archive, then run:\n"
-        "   - Linux/macOS: python3 install.py\n"
-        "   - Windows: py install.py\n"
-        "3. Wait for the board to reload before unplugging it.\n"
-    )
-    output = io.BytesIO()
-    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        _add_zip_bytes(
-            archive, f"{release_name}/README.txt", readme.encode("utf-8")
-        )
-        _add_zip_bytes(
-            archive,
-            f"{release_name}/install.py",
-            installer,
-            executable=True,
-        )
-        if license_path.is_file():
-            _add_zip_bytes(
-                archive,
-                f"{release_name}/THIRD_PARTY_LICENSES.txt",
-                license_path.read_bytes(),
-            )
-        _add_zip_bytes(
-            archive,
-            f"{release_name}/manifest.json",
-            (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"),
-        )
-        for name, data in sorted(files.items()):
-            _add_zip_bytes(archive, f"{release_name}/firmware/{name}", data)
-    return output.getvalue()
 
 
 def _safe_relative(name: str) -> PurePosixPath:

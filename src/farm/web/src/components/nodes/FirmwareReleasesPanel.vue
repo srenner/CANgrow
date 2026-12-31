@@ -1,14 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { FirmwareReleasePublic } from '@/api/types.gen';
 import { Firmware as FirmwareService } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
 import { formatDateTime } from '@/util/dates';
 import { downloadBase64File, readFileAsBase64 } from '@/util/firmwareDownload';
-import { nodeTypeLabel } from '@/util/nodes';
 
 const releases = ref<FirmwareReleasePublic[]>([]);
 const loading = ref(false);
+const releaseGroups = computed(() => [
+  {
+    key: 'environment',
+    title: 'Environment releases',
+    releases: releases.value.filter((release) => release.node_type === 'environment'),
+  },
+  {
+    key: 'plant',
+    title: 'Plant releases',
+    releases: releases.value.filter((release) => release.node_type === 'plant'),
+  },
+]);
 const busy = ref(false);
 const error = ref<string | null>(null);
 
@@ -69,10 +80,12 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+  <section class="space-y-3 border-t border-gray-200 pt-3 dark:border-gray-800">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">Firmware releases</h2>
+        <h3 class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">
+          Firmware releases
+        </h3>
         <p class="text-xs text-gray-500 dark:text-gray-400">
           Upload a generic release zip downloaded from the CANgrow site.
         </p>
@@ -96,42 +109,46 @@ onMounted(() => {
 
     <p v-if="error" class="text-sm text-red-700 dark:text-red-300">{{ error }}</p>
     <p v-if="loading" class="text-sm text-gray-500 dark:text-gray-400">Loading releases…</p>
-    <p v-else-if="!releases.length" class="text-sm text-gray-500 dark:text-gray-400">
-      No firmware releases uploaded yet.
-    </p>
-    <div v-else class="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">
-      <table class="min-w-full text-left text-sm">
-        <thead class="bg-gray-50 text-xs text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-          <tr>
-            <th class="px-3 py-2 font-medium">Release</th>
-            <th class="px-3 py-2 font-medium">Type</th>
-            <th class="px-3 py-2 font-medium">Version</th>
-            <th class="px-3 py-2 font-medium">Uploaded</th>
-            <th class="px-3 py-2 font-medium"></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-          <tr v-for="release in releases" :key="release.filename">
-            <td class="px-3 py-2 font-medium text-gray-900 dark:text-gray-100">{{ release.filename }}</td>
-            <td class="px-3 py-2 text-gray-600 dark:text-gray-400">{{ nodeTypeLabel(release.node_type) }}</td>
-            <td class="px-3 py-2 tabular-nums text-gray-600 dark:text-gray-400">
-              v{{ release.protocol_version }}.{{ release.build_seq }}
-            </td>
-            <td class="px-3 py-2 text-gray-600 dark:text-gray-400">{{ formatDateTime(release.uploaded_at) }}</td>
-            <td class="px-3 py-2 text-right">
-              <button
-                type="button"
-                class="text-xs font-medium text-emerald-700 hover:underline disabled:opacity-60 dark:text-emerald-400"
-                :disabled="busy"
-                @click="downloadRelease(release.filename)"
-              >
-                Download
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <div v-for="group in releaseGroups" :key="group.key" class="space-y-2">
+        <h4 class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">
+          {{ group.title }}
+        </h4>
+        <p v-if="!group.releases.length" class="text-sm text-gray-500 dark:text-gray-400">
+          No {{ group.key }} releases uploaded.
+        </p>
+        <div
+          v-else
+          class="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800"
+        >
+          <table class="min-w-full text-left text-sm">
+            <thead class="bg-gray-50 text-xs text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+              <tr>
+                <th class="px-3 py-2 font-medium">Release</th>
+                <th class="px-3 py-2 font-medium">Uploaded</th>
+                <th class="px-3 py-2 font-medium"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+              <tr v-for="release in group.releases" :key="release.filename">
+                <td class="px-3 py-2 font-medium text-gray-900 dark:text-gray-100">{{ release.filename }}</td>
+                <td class="px-3 py-2 text-gray-600 dark:text-gray-400">{{ formatDateTime(release.uploaded_at) }}</td>
+                <td class="px-3 py-2 text-right">
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-emerald-700 hover:underline disabled:opacity-60 dark:text-emerald-400"
+                    :disabled="busy"
+                    @click="downloadRelease(release.filename)"
+                  >
+                    Download
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
   </section>
 </template>
 

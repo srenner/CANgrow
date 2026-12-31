@@ -21,7 +21,6 @@ and a plant frame, so decode them against the sender's node type.
 
 import struct
 
-NODE_TYPE_STARTER = 0x00
 NODE_TYPE_ENV = 0x01
 NODE_TYPE_PLANT = 0x02
 
@@ -40,7 +39,6 @@ SUBTYPE_HELLO = 0x01
 SUBTYPE_ASSIGN = 0x02
 SUBTYPE_ASSIGN_ACK = 0x03
 SUBTYPE_HEARTBEAT = 0x04
-SUBTYPE_STARTER_INFO = 0x05
 
 SUBTYPE_TELEMETRY = 0x01
 SUBTYPE_PWM_TELEMETRY = 0x02
@@ -210,20 +208,6 @@ def decode_version(data):
         return None
     protocol_version, build_seq, _reserved = struct.unpack("<BI3s", data)
     return build_seq, protocol_version
-
-
-def encode_starter_info(offset, total, chunk):
-    """Starter BOARD_INFO chunk: offset(1), total(1), chunk(6)."""
-    chunk = bytes(chunk)[:6].ljust(6, b"\x00")
-    return struct.pack("<BB6s", offset & 0xFF, total & 0xFF, chunk)
-
-
-def decode_starter_info(data):
-    data = _payload(data)
-    if data is None:
-        return None
-    offset, total, chunk = struct.unpack("<BB6s", data)
-    return offset, total, chunk
 
 
 def encode_pwm_set(index, duty, seq):

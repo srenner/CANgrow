@@ -1094,10 +1094,6 @@ export type NodeCreate = {
      * Last Seen At
      */
     last_seen_at?: number | null;
-    /**
-     * Board Id
-     */
-    board_id?: string | null;
 };
 
 /**
@@ -1220,20 +1216,6 @@ export type NodePublic = {
      * Token
      */
     token: string | null;
-    /**
-     * Board Id
-     */
-    board_id: string | null;
-    /**
-     * Is Starter
-     */
-    is_starter: boolean;
-    /**
-     * Config
-     */
-    config: {
-        [key: string]: unknown;
-    } | null;
 };
 
 /**
