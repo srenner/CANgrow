@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { LiveChartSeries } from '@/components/LiveChart.vue';
 import LiveChart from '@/components/LiveChart.vue';
 import { useEnvironmentHistoryData } from '@/composables/useEnvironmentHistoryData';
@@ -56,6 +56,66 @@ const lightUtilization = computed(() =>
 const heatUtilization = computed(() =>
   relayUtilization(records.value, 'heat_status'),
 );
+
+// Render only the visible slice of the history table; mounting thousands of
+// rows makes expanding and collapsing the widget janky.
+const HISTORY_ROW_HEIGHT = 32;
+const HISTORY_OVERSCAN_ROWS = 6;
+const HISTORY_FALLBACK_VIEWPORT_HEIGHT = 320;
+
+const historyScroll = ref<HTMLDivElement | null>(null);
+const historyScrollTop = ref(0);
+const historyViewportHeight = ref(HISTORY_FALLBACK_VIEWPORT_HEIGHT);
+let historyResizeObserver: ResizeObserver | null = null;
+
+function onHistoryScroll(): void {
+  historyScrollTop.value = historyScroll.value?.scrollTop ?? 0;
+}
+
+function measureHistoryViewport(): void {
+  const height = historyScroll.value?.clientHeight ?? 0;
+  if (height > 0) historyViewportHeight.value = height;
+}
+
+onMounted(() => {
+  measureHistoryViewport();
+  if (historyScroll.value) {
+    historyResizeObserver = new ResizeObserver(measureHistoryViewport);
+    historyResizeObserver.observe(historyScroll.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  historyResizeObserver?.disconnect();
+  historyResizeObserver = null;
+});
+
+const historyRowRange = computed(() => {
+  const total = recordsNewestFirst.value.length;
+  const firstVisible = Math.floor(historyScrollTop.value / HISTORY_ROW_HEIGHT);
+  const start = Math.min(
+    total,
+    Math.max(0, firstVisible - HISTORY_OVERSCAN_ROWS),
+  );
+  const visibleCount = Math.ceil(historyViewportHeight.value / HISTORY_ROW_HEIGHT);
+  const end = Math.max(
+    start,
+    Math.min(total, firstVisible + visibleCount + HISTORY_OVERSCAN_ROWS),
+  );
+  return { start, end };
+});
+
+const visibleHistory = computed(() => {
+  const { start, end } = historyRowRange.value;
+  return recordsNewestFirst.value.slice(start, end);
+});
+const historyTopSpacer = computed(
+  () => historyRowRange.value.start * HISTORY_ROW_HEIGHT,
+);
+const historyBottomSpacer = computed(() => {
+  const { end } = historyRowRange.value;
+  return Math.max(0, recordsNewestFirst.value.length - end) * HISTORY_ROW_HEIGHT;
+});
 
 function formatPercent(value: number | null): string {
   if (value == null) return '—';
@@ -131,7 +191,12 @@ function formatStatus(value: boolean | null | undefined): string {
       <p v-if="!recordsNewestFirst.length" class="text-xs text-gray-500 dark:text-gray-400">
         No persisted history for this environment yet.
       </p>
-      <div v-else class="max-h-80 overflow-auto">
+      <div
+        v-else
+        ref="historyScroll"
+        class="max-h-80 overflow-auto"
+        @scroll.passive="onHistoryScroll"
+      >
         <table class="table table-sm">
           <thead class="sticky top-0 bg-white dark:bg-gray-900">
             <tr>
@@ -144,7 +209,14 @@ function formatStatus(value: boolean | null | undefined): string {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="record in recordsNewestFirst" :key="record.id ?? record.datetime">
+            <tr v-if="historyTopSpacer > 0" class="history-spacer" aria-hidden="true">
+              <td colspan="6" :style="{ height: `${historyTopSpacer}px` }"></td>
+            </tr>
+            <tr
+              v-for="record in visibleHistory"
+              :key="record.id ?? record.datetime"
+              class="history-row"
+            >
               <td class="tabular-nums">{{ formatDate(record.datetime) }}</td>
               <td class="text-right tabular-nums">
                 {{ formatMeasurement(record.temperature, 1) }}
@@ -158,9 +230,29 @@ function formatStatus(value: boolean | null | undefined): string {
                 {{ formatMeasurement(record.gas, 1) }}
               </td>
             </tr>
+            <tr v-if="historyBottomSpacer > 0" class="history-spacer" aria-hidden="true">
+              <td colspan="6" :style="{ height: `${historyBottomSpacer}px` }"></td>
+            </tr>
           </tbody>
         </table>
       </div>
     </section>
   </div>
 </template>
+
+<style scoped>
+.history-row {
+  height: 2rem;
+}
+
+.history-row td {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  white-space: nowrap;
+}
+
+.history-spacer td {
+  padding: 0;
+  border: 0;
+}
+</style>
