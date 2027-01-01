@@ -70,6 +70,12 @@ export function useServerTime() {
     }).format(shift(epochMs));
   }
 
+  function formatDay(epochMs: number): string {
+    return formatter({
+      dateStyle: 'medium',
+    }).format(shift(epochMs));
+  }
+
   return {
     loaded,
     timezone,
@@ -77,6 +83,7 @@ export function useServerTime() {
     clockLabel,
     formatTime,
     formatDateTime,
+    formatDay,
     reload: load,
   };
 }

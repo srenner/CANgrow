@@ -46,3 +46,35 @@ class EnvironmentSnapshot(SQLModel):
     temperature: float | None
     humidity: float | None
     datetime: int
+
+
+class EnvironmentHistoryDay(SQLModel):
+    """Aggregated readings for one local calendar day."""
+
+    day_start: int
+    sample_minutes: int
+    temperature_min: float | None
+    temperature_avg: float | None
+    temperature_max: float | None
+    humidity_min: float | None
+    humidity_avg: float | None
+    humidity_max: float | None
+    gas_avg: float | None
+    gas_max: float | None
+    light_on_minutes: int
+    heat_on_minutes: int
+
+
+class EnvironmentHistoryEvent(SQLModel):
+    """Notable change in persisted history. `value` is gap minutes for data_gap."""
+
+    datetime: int
+    kind: str
+    value: int | None
+
+
+class EnvironmentHistorySummary(SQLModel):
+    """Daily climate totals plus recent events for one environment."""
+
+    days: list[EnvironmentHistoryDay]
+    events: list[EnvironmentHistoryEvent]

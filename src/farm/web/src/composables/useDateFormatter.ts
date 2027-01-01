@@ -1,12 +1,20 @@
 import { useServerTime } from './useServerTime';
 
 export function useDateFormatter() {
-    const { formatDateTime } = useServerTime();
+    const { formatDateTime, formatDay } = useServerTime();
 
     const formatDate = (d: number | null | undefined) => {
         if (d == null) return '';
         return formatDateTime(d);
     };
 
-    return { formatDate };
+    const formatDayValue = (d: number | null | undefined) => {
+        if (d == null) return '';
+        return formatDay(d);
+    };
+
+    return {
+        formatDate,
+        formatDay: formatDayValue,
+    };
 }

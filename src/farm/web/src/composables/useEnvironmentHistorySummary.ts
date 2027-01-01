@@ -5,54 +5,54 @@ import {
   shallowRef,
   toValue,
   watch,
-  type ComputedRef,
   type MaybeRefOrGetter,
   type Ref,
 } from 'vue';
-import type { EnvironmentHistoryPublic } from '@/api/types.gen';
+import type {
+  EnvironmentHistoryDay,
+  EnvironmentHistoryEvent,
+} from '@/api/types.gen';
 import { EnvironmentHistory as EnvironmentHistoryService } from '@/api/sdk.gen';
 
+export const ENVIRONMENT_HISTORY_SUMMARY_DAYS = 7;
 export const ENVIRONMENT_HISTORY_POLL_INTERVAL_MS = 60_000;
 
-interface EnvironmentHistoryEntry {
+interface EnvironmentHistorySummaryEntry {
   environmentId: number;
-  records: Ref<EnvironmentHistoryPublic[]>;
-  recordsNewestFirst: ComputedRef<EnvironmentHistoryPublic[]>;
+  days: Ref<EnvironmentHistoryDay[]>;
+  events: Ref<EnvironmentHistoryEvent[]>;
   consumers: number;
   pollTimer: number | null;
 }
 
-const entries = new Map<number, EnvironmentHistoryEntry>();
+const entries = new Map<number, EnvironmentHistorySummaryEntry>();
 
-function createEntry(environmentId: number): EnvironmentHistoryEntry {
-  const records = ref<EnvironmentHistoryPublic[]>([]);
-  const recordsNewestFirst = computed(() =>
-    [...records.value].sort((a, b) => b.datetime - a.datetime),
-  );
+function createEntry(environmentId: number): EnvironmentHistorySummaryEntry {
   return {
     environmentId,
-    records,
-    recordsNewestFirst,
+    days: ref<EnvironmentHistoryDay[]>([]),
+    events: ref<EnvironmentHistoryEvent[]>([]),
     consumers: 0,
     pollTimer: null,
   };
 }
 
-async function loadHistory(entry: EnvironmentHistoryEntry): Promise<void> {
+async function loadSummary(entry: EnvironmentHistorySummaryEntry): Promise<void> {
   try {
-    const result = await EnvironmentHistoryService.listEnvironmentHistory({
+    const result = await EnvironmentHistoryService.getEnvironmentHistorySummary({
       path: { environmentId: entry.environmentId },
-      query: { limit: 5000 },
+      query: { days: ENVIRONMENT_HISTORY_SUMMARY_DAYS },
     });
     if (result.error) throw result.error;
     if (entries.get(entry.environmentId) !== entry) return;
-    entry.records.value = result.data ?? [];
+    entry.days.value = result.data?.days ?? [];
+    entry.events.value = result.data?.events ?? [];
   } catch (err) {
     console.error(err);
   }
 }
 
-function acquireEntry(environmentId: number): EnvironmentHistoryEntry {
+function acquireEntry(environmentId: number): EnvironmentHistorySummaryEntry {
   const existing = entries.get(environmentId);
   if (existing) {
     existing.consumers += 1;
@@ -61,10 +61,10 @@ function acquireEntry(environmentId: number): EnvironmentHistoryEntry {
   const entry = createEntry(environmentId);
   entries.set(environmentId, entry);
   entry.consumers = 1;
-  void loadHistory(entry);
+  void loadSummary(entry);
   if (typeof window !== 'undefined') {
     entry.pollTimer = window.setInterval(() => {
-      void loadHistory(entry);
+      void loadSummary(entry);
     }, ENVIRONMENT_HISTORY_POLL_INTERVAL_MS);
   }
   return entry;
@@ -83,13 +83,13 @@ function releaseEntry(environmentId: number): void {
 }
 
 /**
- * Owns persisted environment history and minute polling. Consumers for the same
- * environment share one fetch and one polling timer.
+ * Owns the 7-day daily summary and event log for one environment. Consumers
+ * for the same environment share one fetch and one polling timer.
  */
-export function useEnvironmentHistoryData(
+export function useEnvironmentHistorySummary(
   environmentId: MaybeRefOrGetter<number | null>,
 ) {
-  const current = shallowRef<EnvironmentHistoryEntry | null>(null);
+  const current = shallowRef<EnvironmentHistorySummaryEntry | null>(null);
   let heldId: number | null = null;
 
   function releaseHeld(): void {
@@ -115,18 +115,18 @@ export function useEnvironmentHistoryData(
     releaseHeld();
   });
 
-  const records = computed<EnvironmentHistoryPublic[]>(
-    () => current.value?.records.value ?? [],
+  const days = computed<EnvironmentHistoryDay[]>(
+    () => current.value?.days.value ?? [],
   );
-  const recordsNewestFirst = computed<EnvironmentHistoryPublic[]>(
-    () => current.value?.recordsNewestFirst.value ?? [],
+  const events = computed<EnvironmentHistoryEvent[]>(
+    () => current.value?.events.value ?? [],
   );
 
   async function refresh(): Promise<void> {
     const entry = current.value;
     if (!entry) return;
-    await loadHistory(entry);
+    await loadSummary(entry);
   }
 
-  return { records, recordsNewestFirst, refresh };
+  return { days, events, refresh };
 }

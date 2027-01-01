@@ -26,7 +26,15 @@ from .crop_stage import (
 )
 from .crop_type import CropType, CropTypeCreate, CropTypePatch, CropTypePublic
 from .environment import Environment, EnvironmentCreate, EnvironmentPatch, EnvironmentPublic
-from .environment_history import EnvironmentHistory, EnvironmentHistoryCreate, EnvironmentHistoryPublic, EnvironmentSnapshot
+from .environment_history import (
+    EnvironmentHistory,
+    EnvironmentHistoryCreate,
+    EnvironmentHistoryDay,
+    EnvironmentHistoryEvent,
+    EnvironmentHistoryPublic,
+    EnvironmentHistorySummary,
+    EnvironmentSnapshot,
+)
 from .environment_target import (
     ActiveTargets,
     ScheduleBandInput,
