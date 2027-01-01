@@ -139,7 +139,7 @@ Reading, searching, and editing source as part of the assigned task are allowed.
 11. **Do not add or rewrite tests unless asked.** Do not delete or disable tests
     to make a run pass.
 12. **Schema via `create_all` only.** Before changing a model, back up
-    `src/farm/database/cangrow.db` and warn that existing tables may need a reset.
+    `src/farm/data/cangrow.db` and warn that existing tables may need a reset.
 13. **Dev servers stay in a human-visible terminal.** Until prod, the API, CAN
     service, web UI, and any local broker must run in a terminal the owner can
     see — e.g. `scripts/dev.sh` or a tmux session attached in a real terminal

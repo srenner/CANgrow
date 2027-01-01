@@ -4,11 +4,11 @@ from typing import Any, Dict
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings
 
-# src/farm/database/cangrow.db, resolved from this file so the path does not
+# src/farm/data/cangrow.db, resolved from this file so the path does not
 # depend on the process working directory.
-_DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[3] / "database" / "cangrow.db"
+_DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[3] / "data" / "cangrow.db"
 _DEFAULT_RELEASES_PATH = (
-    Path(__file__).resolve().parents[3] / "database" / "firmware-releases"
+    Path(__file__).resolve().parents[3] / "data" / "firmware-releases"
 )
 
 

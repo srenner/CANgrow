@@ -1,5 +1,6 @@
 *.pyc
-src/farm/database/cangrow*.db*
+src/farm/data/*.db*
+src/farm/data/firmware-releases/
 dist/
 .vscode/*
 doc/private/*
