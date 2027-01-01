@@ -15,10 +15,10 @@ const rendered = await Promise.all(
 );
 ---
 
-<BaseLayout title="Releases" description="CANgrow firmware releases and notes." current="releases">
+<BaseLayout title="Firmware" description="CANgrow firmware releases and notes." current="firmware">
   <article>
     <h1>Firmware releases</h1>
-    <p>Download a generic release and upload it to your local CANgrow farm.</p>
+    <p>Download a release and upload it to your local CANgrow farm.</p>
     {
       rendered.map(({ entry, Content }) => (
         <section class="release">
@@ -29,7 +29,7 @@ const rendered = await Promise.all(
             {' · '}{entry.data.release_date}
           </p>
           <p>
-            <a href={entry.data.zip}>Download {entry.data.zip.split('/').pop()}</a>
+            Download <a href={entry.data.zip}>{entry.data.zip.split('/').pop()}</a>
           </p>
           <Content />
         </section>

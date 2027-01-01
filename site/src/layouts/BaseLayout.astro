@@ -4,7 +4,7 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description: string;
-  current: 'home' | 'hardware' | 'software' | 'releases';
+  current: 'home' | 'hardware' | 'firmware';
 }
 
 const { title, description, current } = Astro.props;
@@ -13,8 +13,7 @@ const pageTitle = current === 'home' ? siteTitle : `${title} — ${siteTitle}`;
 const nav = [
   { id: 'home', label: 'Home', href: '/' },
   { id: 'hardware', label: 'Hardware', href: '/hardware' },
-  { id: 'software', label: 'Software', href: '/software' },
-  { id: 'releases', label: 'Releases', href: '/releases' },
+  { id: 'firmware', label: 'Firmware', href: '/firmware' },
 ];
 ---
 
@@ -51,7 +50,6 @@ const nav = [
     </main>
     <footer>
       <div class="wrap">
-        <span>Placeholder footer text.</span>
         <a href="https://github.com/srenner/CANgrow">github.com/srenner/CANgrow</a>
       </div>
     </footer>
