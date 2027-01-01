@@ -11,12 +11,6 @@ defineOptions({ name: 'FirmwareBody' });
 const { nodes } = useDashboardLive(['nodes']);
 const nodeList = computed(() => nodes.value ?? []);
 
-const reported = computed(() =>
-  nodeList.value.filter((node) => node.build_seq != null).length,
-);
-
-const unknown = computed(() => nodeList.value.length - reported.value);
-
 const nodeGroups = computed(() => [
   {
     key: 'environment',
@@ -46,27 +40,6 @@ const mixedTypes = computed(() => {
 
 <template>
   <div class="space-y-3 pt-3">
-    <dl class="grid grid-cols-3 gap-2 text-sm">
-      <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-        <dt class="text-xs text-gray-500 dark:text-gray-400">Reported</dt>
-        <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-          {{ reported }}
-        </dd>
-      </div>
-      <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-        <dt class="text-xs text-gray-500 dark:text-gray-400">Unknown</dt>
-        <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-          {{ unknown }}
-        </dd>
-      </div>
-      <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-        <dt class="text-xs text-gray-500 dark:text-gray-400">Mixed version types</dt>
-        <dd class="font-semibold text-gray-900 dark:text-gray-100">
-          {{ mixedTypes.length }}
-        </dd>
-      </div>
-    </dl>
-
     <p
       v-if="mixedTypes.length"
       class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
