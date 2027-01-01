@@ -2,7 +2,7 @@
 # Launch the complete farm stack in one tmux session: api, service, and web.
 # Starts a local mosquitto too when nothing is listening on port 1883.
 #
-# Usage: ./scripts/dev.sh [--restart] [--can-channel IFACE | --simulate] [ENVIRONMENT_ID ...]
+# Usage: ./scripts/dev.sh [--restart] [--no-lan] [--can-channel IFACE | --simulate] [ENVIRONMENT_ID ...]
 #        CANGROW_ENVIRONMENTS="1 2" ./scripts/dev.sh --simulate
 #
 # Examples:
@@ -17,7 +17,7 @@ SESSION="${CANGROW_SESSION:-cangrow}"
 
 usage() {
   cat <<EOF
-Usage: ./scripts/dev.sh [--restart] [--can-channel IFACE | --simulate] [ENVIRONMENT_ID ...]
+Usage: ./scripts/dev.sh [--restart] [--no-lan] [--can-channel IFACE | --simulate] [ENVIRONMENT_ID ...]
 
 Starts api, service, and web in the '$SESSION' tmux session, plus a local
 mosquitto window when no broker is listening on port 1883. Defaults to the
@@ -27,6 +27,7 @@ Options:
   --can-channel IFACE   bridge a SocketCAN interface (default: can0)
   --simulate            simulate environments instead of using CAN
   --restart             recreate the tmux session if it already exists
+  --no-lan              skip the cangrow.local LAN proxy window
   -h, --help            show this help
 
 Simulation examples:
@@ -41,12 +42,17 @@ EOF
 }
 
 RESTART=0
+NO_LAN=0
 CAN_CHANNEL="${CANGROW_CAN_CHANNEL:-can0}"
 ENV_ARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --restart)
       RESTART=1
+      shift
+      ;;
+    --no-lan)
+      NO_LAN=1
       shift
       ;;
     --simulate)
@@ -181,7 +187,9 @@ if [[ -z "$LAN_IP" ]] && command -v ip >/dev/null 2>&1; then
 fi
 
 LAN_ENABLED=1
-if [[ -z "$LAN_IP" ]]; then
+if [[ "$NO_LAN" -eq 1 ]]; then
+  LAN_ENABLED=0
+elif [[ -z "$LAN_IP" ]]; then
   echo "warning: could not determine LAN IP; cangrow.local will be unavailable" >&2
   LAN_ENABLED=0
 elif ! command -v socat >/dev/null 2>&1; then
