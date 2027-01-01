@@ -33,6 +33,7 @@ from .environment_target import (
     ScheduleTargets,
 )
 from .firmware import (
+    BoardDefaultPins,
     BoardInfo,
     BoardPin,
     BoardReservedPin,

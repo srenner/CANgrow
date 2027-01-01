@@ -36,6 +36,14 @@
       { "pin": "GPIO21", "name": "NEOPIXEL", "reason": "Onboard NeoPixel data" },
       { "pin": "GPIO20", "name": "NEOPIXEL POWER", "reason": "Onboard NeoPixel power enable" },
       { "pin": "GPIO13", "name": "LED", "reason": "Shared with header pin D13 and the onboard LED" }
-    ]
+    ],
+    "default_pins": {
+      "light_relay_pin": "D5",
+      "heat_relay_pin": "D6",
+      "humidity_relay_pin": "D9",
+      "valve_pin": "D4",
+      "flow_meter_pin": "D5"
+    },
+    "default_relay_active_low": false
   }
 ]

@@ -17,11 +17,21 @@ class BoardReservedPin(SQLModel):
     reason: str
 
 
+class BoardDefaultPins(SQLModel):
+    light_relay_pin: str | None = None
+    heat_relay_pin: str | None = None
+    humidity_relay_pin: str | None = None
+    valve_pin: str | None = None
+    flow_meter_pin: str | None = None
+
+
 class BoardInfo(SQLModel):
     board_id: str
     name: str
     pins: list[BoardPin]
     reserved: list[BoardReservedPin] = Field(default_factory=list)
+    default_pins: BoardDefaultPins = Field(default_factory=BoardDefaultPins)
+    default_relay_active_low: bool = False
 
 
 class PwmOutputConfig(SQLModel):

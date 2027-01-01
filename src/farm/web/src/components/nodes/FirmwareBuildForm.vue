@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import type { BoardInfo, FirmwareReleasePublic, NodeConfigInput } from '@/api/types.gen';
+import { computed, onMounted, ref, watch, type Ref } from 'vue';
+import type {
+  BoardDefaultPins,
+  BoardInfo,
+  FirmwareReleasePublic,
+  NodeConfigInput,
+} from '@/api/types.gen';
 import { Firmware as FirmwareService } from '@/api/sdk.gen';
 import { apiErrorMessage } from '@/util/apiError';
 import { downloadBase64File } from '@/util/firmwareDownload';
@@ -39,6 +44,36 @@ const board = computed(
 );
 const pins = computed(() => board.value?.pins ?? []);
 const pwmPins = computed(() => pins.value.filter((pin) => pin.pwm !== false));
+
+type BoardPinField = keyof BoardDefaultPins;
+
+function defaultPin(field: BoardPinField): string {
+  return board.value?.default_pins?.[field] ?? '';
+}
+
+function applyDefaultPin(enabled: boolean, pin: Ref<string>, field: BoardPinField): void {
+  if (enabled && !pin.value) pin.value = defaultPin(field);
+}
+
+function resetPinsToBoardDefaults(): void {
+  lightPin.value = lightEnabled.value ? defaultPin('light_relay_pin') : '';
+  heatPin.value = heatEnabled.value ? defaultPin('heat_relay_pin') : '';
+  humidityPin.value = humidityEnabled.value ? defaultPin('humidity_relay_pin') : '';
+  valvePin.value = valveEnabled.value ? defaultPin('valve_pin') : '';
+  flowPin.value = flowEnabled.value ? defaultPin('flow_meter_pin') : '';
+}
+
+function applyBoardDefaults(): void {
+  relayActiveLow.value = board.value?.default_relay_active_low ?? null;
+  resetPinsToBoardDefaults();
+}
+
+watch(selectedBoardId, applyBoardDefaults);
+watch(lightEnabled, (enabled) => applyDefaultPin(enabled, lightPin, 'light_relay_pin'));
+watch(heatEnabled, (enabled) => applyDefaultPin(enabled, heatPin, 'heat_relay_pin'));
+watch(humidityEnabled, (enabled) => applyDefaultPin(enabled, humidityPin, 'humidity_relay_pin'));
+watch(valveEnabled, (enabled) => applyDefaultPin(enabled, valvePin, 'valve_pin'));
+watch(flowEnabled, (enabled) => applyDefaultPin(enabled, flowPin, 'flow_meter_pin'));
 
 function addPwmOutput(): void {
   pwmOutputs.value.push({ name: '', pin: '' });

@@ -14,8 +14,8 @@
 1. On **Nodes**, click **Build node firmware**.
 2. Pick **Environment Controller** or **Plant Monitor**.
 3. Confirm the board.
-4. Pick **Active-high** or **Active-low** for the relay trigger.
-5. Tick what you wired and choose the pins.
+4. Relay trigger type starts at the board's default; change **Active-high** or **Active-low** if your relay module differs.
+5. Tick what you wired. Pins start with the board's defaults; change them if your wiring differs.
    - Environment: light relay, heat relay, humidity relay.
    - Plant: water valve, flow meter.
    - Add a PWM output if you have one.

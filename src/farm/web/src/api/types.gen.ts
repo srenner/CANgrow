@@ -41,6 +41,32 @@ export type ActiveTargets = {
 };
 
 /**
+ * BoardDefaultPins
+ */
+export type BoardDefaultPins = {
+    /**
+     * Light Relay Pin
+     */
+    light_relay_pin?: string | null;
+    /**
+     * Heat Relay Pin
+     */
+    heat_relay_pin?: string | null;
+    /**
+     * Humidity Relay Pin
+     */
+    humidity_relay_pin?: string | null;
+    /**
+     * Valve Pin
+     */
+    valve_pin?: string | null;
+    /**
+     * Flow Meter Pin
+     */
+    flow_meter_pin?: string | null;
+};
+
+/**
  * BoardInfo
  */
 export type BoardInfo = {
@@ -60,6 +86,11 @@ export type BoardInfo = {
      * Reserved
      */
     reserved?: Array<BoardReservedPin>;
+    default_pins?: BoardDefaultPins;
+    /**
+     * Default Relay Active Low
+     */
+    default_relay_active_low?: boolean;
 };
 
 /**
