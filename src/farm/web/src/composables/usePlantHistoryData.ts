@@ -145,7 +145,11 @@ async function loadHistory(entry: PlantHistoryEntry): Promise<void> {
     entry.records.value = (result.data ?? []).map(toHistoryRow);
     const latest = entry.records.value[entry.records.value.length - 1];
     if (latest) {
-      entry.latestFromHistory.value = { ...latest, sensor_fault: false };
+      entry.latestFromHistory.value = {
+        ...latest,
+        sensor_fault: false,
+        flow_stalled: false,
+      };
     }
   } catch (err) {
     console.error(err);

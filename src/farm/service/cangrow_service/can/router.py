@@ -143,6 +143,7 @@ class TelemetryRouter:
             return
 
         sensor_fault = bool(flags & protocol.PLANT_FLAG_SENSOR_FAULT)
+        flow_stalled = bool(flags & protocol.PLANT_FLAG_FLOW_STALLED)
         self._log_sensor_fault(node.id, sensor_fault)
         plant_id = self._registry.find_plant_id_for_node(node.id)
         if plant_id is None:
@@ -181,6 +182,7 @@ class TelemetryRouter:
                 None if sensor_fault else soil_temperature_centi / 100.0
             ),
             sensor_fault=sensor_fault,
+            flow_stalled=flow_stalled,
             captured_at=datetime.now(),
         )
         for sink in self._plant_sinks:

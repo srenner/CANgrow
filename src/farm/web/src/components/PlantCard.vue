@@ -24,6 +24,7 @@ const connectivityDotClass = computed(() => {
 });
 
 const sensorFault = computed(() => props.reading?.sensor_fault === true);
+const flowStalled = computed(() => props.reading?.flow_stalled === true);
 const cardLabel = computed(() => `Open ${props.plant.name}, ${connectivityLabel.value}`);
 </script>
 
@@ -55,12 +56,22 @@ const cardLabel = computed(() => `Open ${props.plant.name}, ${connectivityLabel.
     />
 
     <span
-      v-if="sensorFault"
-      class="flex w-full shrink-0 items-center justify-center"
+      v-if="sensorFault || flowStalled"
+      class="flex w-full shrink-0 flex-wrap items-center justify-center gap-1"
     >
-      <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+      <span
+        v-if="sensorFault"
+        class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+      >
         <ExclamationTriangleIcon class="size-3" aria-hidden="true" />
         Fault
+      </span>
+      <span
+        v-if="flowStalled"
+        class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+      >
+        <ExclamationTriangleIcon class="size-3" aria-hidden="true" />
+        No water flow
       </span>
     </span>
   </RouterLink>

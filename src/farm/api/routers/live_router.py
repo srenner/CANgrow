@@ -154,6 +154,7 @@ async def ingest_plant(reading: PlantReadingMessage) -> None:
             soil_moisture_percent=moisture_percent(reading.soil_moisture),
             soil_temperature=reading.soil_temperature,
             sensor_fault=reading.sensor_fault,
+            flow_stalled=reading.flow_stalled,
             datetime=reading.at,
         )
     )

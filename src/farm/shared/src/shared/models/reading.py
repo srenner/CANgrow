@@ -25,4 +25,5 @@ class PlantReadingMessage(SQLModel):
     soil_moisture: float | None
     soil_temperature: float | None
     sensor_fault: bool = False
+    flow_stalled: bool = False
     at: int  # epoch milliseconds

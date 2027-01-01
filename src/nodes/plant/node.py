@@ -5,8 +5,9 @@ imported on a host. ``code.py`` wires the real adapters.
 
 The node reports soil moisture, soil temperature, and water flow, and opens the
 water valve only when the farm sends a command. Every opening is bounded by a
-local deadline, and an open valve with no flow for ``FLOW_STALL_MS`` is closed
-and flagged.
+local deadline. An open valve with no flow for ``FLOW_STALL_MS`` is flagged as
+flow stalled; the valve stays under farm control. The flag clears when flow is
+seen again or the node reboots.
 
 Provisioning is windowed on the farm side. The node announces itself with HELLO
 and backs off until an ASSIGN for its token arrives. Outside a provisioning
@@ -237,17 +238,17 @@ class Node:
 
         if subtype == protocol.CMD_VALVE_ON:
             if self.valve.set(True, now, (arg * 1000) if arg else None):
-                self.flow_stalled = False
-                self._stall_deadline = now + FLOW_STALL_MS
                 self._stall_baseline = self.flow.pulses
+                if self.flow.enabled:
+                    self._stall_deadline = now + FLOW_STALL_MS
+                else:
+                    self._stall_deadline = None
         elif subtype == protocol.CMD_VALVE_OFF:
             self._close_valve()
-            self.flow_stalled = False
         elif subtype == protocol.CMD_ALL_OFF:
             self._close_valve()
             if self.pwm_outputs:
                 self.pwm_outputs.all_off()
-            self.flow_stalled = False
         elif subtype == protocol.CMD_IDENTIFY:
             self.identify_until = now + IDENTIFY_MS
         elif subtype == protocol.CMD_FACTORY_RESET:
@@ -401,6 +402,15 @@ class Node:
     # Valve stall, sensor and LED ------------------------------------------
 
     def _check_flow_stall(self, now):
+        if not self.flow.enabled:
+            return
+        if self.flow.pulses != self._stall_baseline:
+            # Flow is back: clear the latch and re-arm while the valve is open.
+            self.flow_stalled = False
+            self._stall_baseline = self.flow.pulses
+            if self._stall_deadline is not None:
+                self._stall_deadline = now + FLOW_STALL_MS
+            return
         if self._stall_deadline is None:
             return
         if not self.valve.is_open:
@@ -409,10 +419,7 @@ class Node:
         if now < self._stall_deadline:
             return
 
-        self._stall_deadline = None
-        if self.flow.enabled and self.flow.pulses == self._stall_baseline:
-            self.valve.all_off()
-            self.flow_stalled = True
+        self.flow_stalled = True
 
     def _read_sensor(self, now):
         if now < self.next_read:

@@ -12,11 +12,13 @@ const LIVE_WINDOW_MS = 15 * 60 * 1000;
 function toPlantLiveReading(reading: ApiPlantLiveReading): PlantLiveReading {
   const extra = reading as ApiPlantLiveReading & {
     soil_moisture_percent?: number | null;
+    flow_stalled?: boolean;
   };
   return {
     ...reading,
     soil_moisture_percent: extra.soil_moisture_percent ?? null,
     sensor_fault: reading.sensor_fault ?? false,
+    flow_stalled: extra.flow_stalled ?? false,
   };
 }
 

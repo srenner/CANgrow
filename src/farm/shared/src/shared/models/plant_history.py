@@ -41,4 +41,5 @@ class PlantLiveReading(SQLModel):
     soil_moisture_percent: float | None = None
     soil_temperature: float | None
     sensor_fault: bool = False
+    flow_stalled: bool = False
     datetime: int

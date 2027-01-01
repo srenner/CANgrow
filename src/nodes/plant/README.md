@@ -103,8 +103,9 @@ the first good reading after boot, reprovisioning, or a sensor fault.
   sets the sensor-fault flag. The flag clears on a good read; the valve does not
   reopen on its own.
 - With the flow meter enabled, a valve open for `FLOW_STALL_MS` (3_000 ms) with zero
-  pulses is closed and flagged as stalled. The flag clears on the next valve
-  command.
+  pulses is flagged as flow stalled. The node does not close the valve; it stays
+  under farm control and is still bounded by the max-on deadline. The flag clears
+  when flow is seen again or on reboot, and re-arms when flow stops again.
 - Revoke and factory reset close the valve.
 - The node never waters on its own; only a farm command opens the valve.
 

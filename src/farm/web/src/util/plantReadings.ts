@@ -4,6 +4,7 @@ export interface PlantLiveReading {
   soil_moisture_percent: number | null;
   soil_temperature: number | null;
   sensor_fault: boolean;
+  flow_stalled: boolean;
   datetime: number;
 }
 

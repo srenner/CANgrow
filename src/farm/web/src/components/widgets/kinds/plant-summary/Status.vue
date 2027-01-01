@@ -74,5 +74,8 @@ function formatMeasurement(value: number | null | undefined, digits = 1): string
     <StatusChip v-if="reading?.sensor_fault" tone="warning">
       Sensor fault
     </StatusChip>
+    <StatusChip v-if="reading?.flow_stalled" tone="warning">
+      No water flow
+    </StatusChip>
   </WidgetStatusBar>
 </template>

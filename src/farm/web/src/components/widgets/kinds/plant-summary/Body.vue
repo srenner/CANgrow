@@ -162,13 +162,23 @@ const environmentHumidityAriaLabel = computed(() => {
       :schedule="schedule"
       :label="environment.name"
     />
-    <div v-if="reading?.sensor_fault || !reading" class="flex flex-wrap items-center gap-3">
+    <div
+      v-if="reading?.sensor_fault || reading?.flow_stalled || !reading"
+      class="flex flex-wrap items-center gap-3"
+    >
       <span
         v-if="reading?.sensor_fault"
         class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
       >
         <ExclamationTriangleIcon class="size-3.5" aria-hidden="true" />
         Sensor fault
+      </span>
+      <span
+        v-if="reading?.flow_stalled"
+        class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+      >
+        <ExclamationTriangleIcon class="size-3.5" aria-hidden="true" />
+        No water flow
       </span>
       <span v-if="!reading" class="text-xs text-gray-500 dark:text-gray-400">
         Waiting for soil readings from this plant node.

@@ -54,6 +54,7 @@ class PlantSample:
     soil_moisture: float | None
     soil_temperature: float | None
     sensor_fault: bool
+    flow_stalled: bool
     captured_at: datetime
 
     def to_payload(self) -> dict[str, object]:
@@ -65,5 +66,6 @@ class PlantSample:
             soil_moisture=self.soil_moisture,
             soil_temperature=self.soil_temperature,
             sensor_fault=self.sensor_fault,
+            flow_stalled=self.flow_stalled,
             at=int(self.captured_at.timestamp() * 1000),
         )

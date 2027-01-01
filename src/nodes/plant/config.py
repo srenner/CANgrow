@@ -34,5 +34,5 @@ SENSOR_FAIL_LIMIT = 3
 
 VALVE_MAX_ON_MS = 120_000  # hard cap; CAN arg is seconds, one byte
 VALVE_DEFAULT_ON_MS = 30_000  # used when VALVE_ON carries arg 0
-FLOW_STALL_MS = 3_000  # valve open this long with no pulses -> close
+FLOW_STALL_MS = 3_000  # valve open this long with no pulses -> flow_stalled
 PWM_OUTPUTS = []  # list of {"name": str, "pin": str}
