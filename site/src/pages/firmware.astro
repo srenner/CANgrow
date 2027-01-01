@@ -14,47 +14,181 @@ const rendered = await Promise.all(
   })),
 );
 const groups = [
-  { id: 'plant', label: 'Plant firmware' },
   { id: 'environment', label: 'Environment firmware' },
-].map((group) => ({
-  ...group,
-  rows: rendered.filter(({ entry }) => entry.data.node_type === group.id),
-}));
+  { id: 'plant', label: 'Plant firmware' },
+].map((group) => {
+  const rows = rendered.filter(({ entry }) => entry.data.node_type === group.id);
+  return {
+    ...group,
+    current: rows[0],
+    older: rows.slice(1),
+  };
+});
 ---
 
 <BaseLayout title="Firmware" description="CANgrow firmware releases and notes." current="firmware">
   <article>
     <h1>Firmware releases</h1>
-    {
-      groups.map((group) => (
-        <section class="release-group">
-          <h2>{group.label}</h2>
-          <table class="releases">
-            <thead>
-              <tr>
-                <th>Version</th>
-                <th>Released</th>
-                <th>Download</th>
-                <th>Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {group.rows.map(({ entry, Content }) => (
-                <tr>
-                  <td>v{entry.data.protocol_version}.{entry.data.build_seq}</td>
-                  <td>{entry.data.release_date}</td>
-                  <td>
-                    <a href={entry.data.zip}>{entry.data.zip.split('/').pop()}</a>
-                  </td>
-                  <td>
+    <div class="release-groups">
+      {
+        groups.map((group) => (
+          <section class="release-group">
+            <h2>{group.label}</h2>
+            <div class="release-cards">
+              {group.current && (
+                <article class="release-card current">
+                  <header class="release-head">
+                    <span class="badge">Current release</span>
+                    <h3>{group.current.entry.data.title}</h3>
+                    <p class="meta">Released {group.current.entry.data.release_date}</p>
+                  </header>
+                  <div class="notes">
+                    <group.current.Content />
+                  </div>
+                  <a class="download" href={group.current.entry.data.zip}>
+                    {group.current.entry.data.zip.split('/').pop()}
+                  </a>
+                </article>
+              )}
+              {group.older.map(({ entry, Content }) => (
+                <article class="release-card">
+                  <header class="release-head">
+                    <h3>{entry.data.title}</h3>
+                    <p class="meta">Released {entry.data.release_date}</p>
+                  </header>
+                  <div class="notes">
                     <Content />
-                  </td>
-                </tr>
+                  </div>
+                  <a class="download" href={entry.data.zip}>
+                    {entry.data.zip.split('/').pop()}
+                  </a>
+                </article>
               ))}
-            </tbody>
-          </table>
-        </section>
-      ))
-    }
+            </div>
+          </section>
+        ))
+      }
+    </div>
   </article>
 </BaseLayout>
+
+<style>
+  :global(.wrap) {
+    max-width: 60rem;
+  }
+
+  .release-groups {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    margin-top: 2.5rem;
+  }
+
+  .release-group h2 {
+    margin-top: 0;
+  }
+
+  @media (min-width: 48rem) {
+    .release-groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .release-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .release-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.75rem;
+  }
+
+  .release-card.current {
+    gap: 0.75rem;
+    padding: 1.5rem 1.75rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  }
+
+  .release-card:not(.current) {
+    opacity: 0.75;
+  }
+
+  .release-card:not(.current):hover {
+    opacity: 1;
+  }
+
+  .release-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .badge {
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .release-card h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+  }
+
+  .release-card.current h3 {
+    font-size: 1.4rem;
+  }
+
+  .meta {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .notes {
+    font-size: 0.95rem;
+  }
+
+  .notes :global(ul) {
+    margin: 0;
+    padding-left: 1.15rem;
+  }
+
+  .notes :global(p) {
+    margin: 0;
+  }
+
+  .notes :global(li + li) {
+    margin-top: 0.25rem;
+  }
+
+  .download {
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .download:hover {
+    border-color: var(--accent);
+  }
+
+  .release-card.current .download {
+    padding: 0.6rem 1.1rem;
+    border-color: var(--accent);
+    font-size: 0.95rem;
+  }
+</style>
