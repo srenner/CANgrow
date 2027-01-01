@@ -13,6 +13,7 @@ CircuitPython firmware for the CANgrow Environment node: RP2040 CAN Feather
 | `sensors.py` | BME688 adapter |
 | `relays.py` | Light/heat/humidity outputs with farm-owned state |
 | `can_link.py` (common) | MCP2515 transport and bus-off recovery |
+| `health.py` (common) | Work-time window statistics |
 | `node.py` | Provisioning and control state machine |
 | `code.py` | Hardware wiring and loop |
 
@@ -23,6 +24,7 @@ CircuitPython firmware for the CANgrow Environment node: RP2040 CAN Feather
    - `src/nodes/common/protocol.py`
    - `src/nodes/common/identity.py`
    - `src/nodes/common/can_link.py`
+   - `src/nodes/common/health.py`
    - every `.py` file in `src/nodes/environment/`
 3. Copy these libraries to `CIRCUITPY/lib/`:
    - `adafruit_bme680`
@@ -91,12 +93,16 @@ bits 5..0    subtype    (6)
 | `0x1` | `0x0C` REQUEST_STATE | node to farm | arg(1), seq(1), reserved(6 bytes) |
 | `0x2` | `0x01` TELEMETRY | node to farm | temp int16 (0.01 degC), hum uint16 (0.01 %), gas uint16 (kOhm), flags(1), seq(1) |
 | `0x3` | `0x01` VERSION | node to farm | fw_version(uint16), protocol_version(1), reserved(1), build_id(uint32) |
+| `0x3` | `0x02` TIME | farm to node (broadcast) | epoch_ms(uint64, UTC); node field 0 |
+| `0x3` | `0x03` DIAG | node to farm | uptime_ms(uint32), min_ms(1), avg_ms(1), max_ms(1), flags(1) |
 
 HELLO and ASSIGN use the 16-bit FNV-1a token hash in the node field, folded to
 16 bits by XOR-ing the halves and mapped to 1 if zero. ASSIGN_ACK, HEARTBEAT,
-VERSION, commands, and telemetry use the assigned node ID. VERSION frames are
-sent with each heartbeat so provisioned nodes keep the farm's firmware report
-current; heartbeat itself is liveness only.
+VERSION, DIAG, commands, and telemetry use the assigned node ID. VERSION frames
+are sent with each heartbeat so provisioned nodes keep the farm's firmware
+report current; heartbeat itself is liveness only. DIAG reports the 5 s
+main-loop work-time min/avg/max in ms and uptime; work values clamp at 255 ms
+and set flags bit 0 when saturated.
 
 Status values: `0x00` ok, `0x01` unknown node, `0x02` conflict, `0x03` rejected,
 `0x04` reassign, `0x05` revoke.

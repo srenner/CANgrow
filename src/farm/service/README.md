@@ -77,7 +77,10 @@ fields stay in service memory and are pushed to the API's live overlay about onc
 per second; SQLite is updated in one batched write-behind flush every 60 s and
 on shutdown. VERSION frames update the node's firmware version, protocol version,
 and report time immediately in memory; the latest report is kept, with no
-firmware history. The dashboard uses one topic-based socket
+firmware history. In CAN mode the worker broadcasts a TIME frame every 1 s with
+epoch milliseconds (UTC), and decodes node DIAG frames to expose uptime and
+5 s main-loop work-time min/avg/max in the live node overlay (plus a short
+in-memory avg history per node). The dashboard uses one topic-based socket
 (`/live/ws/dashboard`) whose subscriptions follow the status/full views of
 its widgets: it receives CAN frames only while the CAN bus terminal is in its
 full view, the CAN summary only while the status bar is active, and no live

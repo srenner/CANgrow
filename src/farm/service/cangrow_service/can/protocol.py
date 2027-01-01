@@ -38,6 +38,9 @@ SUBTYPE_HEARTBEAT = 0x04
 SUBTYPE_TELEMETRY = 0x01
 SUBTYPE_PWM_TELEMETRY = 0x02
 SUBTYPE_VERSION = 0x01
+SUBTYPE_TIME = 0x02
+SUBTYPE_DIAG = 0x03
+DIAG_FLAG_SATURATED = 1 << 0
 
 STATUS_OK = 0x00
 STATUS_UNKNOWN_NODE = 0x01
@@ -204,6 +207,44 @@ def decode_version(data):
         return None
     protocol_version, build_seq, _reserved = struct.unpack("<BI3s", data)
     return build_seq, protocol_version
+
+
+def encode_time(epoch_ms):
+    """Farm TIME broadcast: epoch milliseconds, UTC (uint64)."""
+    return struct.pack("<Q", epoch_ms & 0xFFFFFFFFFFFFFFFF)
+
+
+def decode_time(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    (epoch_ms,) = struct.unpack("<Q", data)
+    return epoch_ms
+
+
+def encode_diag(uptime_ms, min_ms, avg_ms, max_ms, flags=0):
+    """Node DIAG: uptime_ms(uint32), min/avg/max work ms(uint8), flags(uint8).
+
+    Work values clamp at 255 ms and set DIAG_FLAG_SATURATED when clipped.
+    """
+    saturated = min_ms > 255 or avg_ms > 255 or max_ms > 255
+    if saturated:
+        flags |= DIAG_FLAG_SATURATED
+    return struct.pack(
+        "<IBBBB",
+        uptime_ms & 0xFFFFFFFF,
+        max(0, min(255, min_ms)),
+        max(0, min(255, avg_ms)),
+        max(0, min(255, max_ms)),
+        flags & 0xFF,
+    )
+
+
+def decode_diag(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<IBBBB", data)
 
 
 def encode_pwm_set(index, duty, seq):

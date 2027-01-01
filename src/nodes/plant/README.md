@@ -11,6 +11,7 @@ Copy these files flat into `CIRCUITPY/` (CircuitPython runs `code.py` on boot):
 - `src/nodes/common/protocol.py`
 - `src/nodes/common/identity.py`
 - `src/nodes/common/can_link.py`
+- `src/nodes/common/health.py`
 - every `.py` file in `src/nodes/plant/`
 
 Also copy the libraries into `CIRCUITPY/lib/`:
@@ -50,6 +51,7 @@ an existing `config.py` unless `--reset-config` is passed.
 | `flow.py` | logic + `countio` | no | Pulse counter, flow rate |
 | `sensors.py` | adapter | no | STEMMA soil sensor wrapper |
 | `can_link.py` (common) | adapter | no | MCP2515 setup, send/poll, bus-off restart |
+| `health.py` (common) | pure | yes | Work-time window statistics |
 | `code.py` | wiring | no | Boot order + main loop |
 
 Shared modules take node-specific values as arguments and never import
@@ -57,8 +59,11 @@ Shared modules take node-specific values as arguments and never import
 
 ## Wire protocol
 
-Discovery, ASSIGN/ACK, heartbeat, VERSION reporting, and conflict resolution are
-identical to the environment node. Plant-specific parts:
+Discovery, ASSIGN/ACK, heartbeat, VERSION/TIME/DIAG reporting, and conflict
+resolution are identical to the environment node. TIME is a broadcast every 1 s
+with epoch milliseconds (UTC); DIAG reports the 5 s main-loop work-time
+min/avg/max in ms and uptime, sent every 5 s while provisioned. Plant-specific
+parts:
 
 - Node type code `0x02`, token name `cangrow-plant-<8 charset>`.
 - Commands:

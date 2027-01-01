@@ -5,6 +5,7 @@ import type { NodePublic } from '@/api/types.gen';
 import BandwidthBlocks from '@/components/widgets/BandwidthBlocks.vue';
 import StatusChip from '@/components/widgets/StatusChip.vue';
 import WidgetStatusBar from '@/components/widgets/WidgetStatusBar.vue';
+import WorkTimeGauge from '@/components/widgets/WorkTimeGauge.vue';
 import {
   useDashboardLive,
   type DashboardTopic,
@@ -12,6 +13,7 @@ import {
 import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
 import { firmwareVersionLabel } from '@/util/canTelemetry';
 import { canBusUnavailableMessage } from '@/util/canBus';
+import { formatUptime, nodeHealthView } from '@/util/nodeHealth';
 
 defineOptions({ name: 'NodeStatus' });
 
@@ -66,6 +68,29 @@ const rxTxLabel = computed(() =>
 const fpsLabel = computed(() =>
   stats.value ? `${stats.value.frames_per_second.toFixed(1)} fps` : '',
 );
+const health = computed(() => nodeHealthView(node.value));
+const work = computed(() => {
+  const current = health.value;
+  if (
+    current == null ||
+    current.minMs == null ||
+    current.avgMs == null ||
+    current.maxMs == null
+  ) {
+    return null;
+  }
+  return {
+    minMs: current.minMs,
+    avgMs: current.avgMs,
+    maxMs: current.maxMs,
+    history: current.history,
+  };
+});
+const workTitle = computed(() => {
+  const current = work.value;
+  if (current == null) return '';
+  return `Work per loop: min ${current.minMs} ms, avg ${current.avgMs} ms, max ${current.maxMs} ms`;
+});
 </script>
 
 <template>
@@ -87,6 +112,20 @@ const fpsLabel = computed(() =>
       {{ node.node_id ?? '—' }}
     </StatusChip>
     <StatusChip>FW {{ firmwareVersionLabel(node) }}</StatusChip>
+    <StatusChip
+      v-if="health?.uptimeMs != null"
+      :title="`Uptime ${formatUptime(health.uptimeMs)}`"
+    >
+      Up {{ formatUptime(health.uptimeMs) }}
+    </StatusChip>
+    <StatusChip v-if="work" :title="workTitle">
+      <WorkTimeGauge
+        :min-ms="work.minMs"
+        :avg-ms="work.avgMs"
+        :max-ms="work.maxMs"
+        :history="work.history"
+      />
+    </StatusChip>
     <StatusChip v-if="trafficMessage" :tone="trafficMessage.tone">
       {{ trafficMessage.label }}
     </StatusChip>

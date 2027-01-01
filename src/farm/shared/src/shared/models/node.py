@@ -67,6 +67,13 @@ class NodePublic(SQLModel):
     protocol_version: int | None
     firmware_reported_at: int | None
     token: str | None
+    uptime_ms: int | None = None
+    work_min_ms: int | None = None
+    work_avg_ms: int | None = None
+    work_max_ms: int | None = None
+    work_flags: int | None = None
+    health_reported_at: int | None = None
+    work_history: list[int] | None = None
 
 
 class NodeSetHeartbeatRequest(SQLModel):
@@ -93,3 +100,10 @@ class NodeLiveState(SQLModel):
     build_seq: int | None = None
     protocol_version: int | None = None
     firmware_reported_at: int | None = None
+    uptime_ms: int | None = None
+    work_min_ms: int | None = None
+    work_avg_ms: int | None = None
+    work_max_ms: int | None = None
+    work_flags: int | None = None
+    health_reported_at: int | None = None
+    work_history: list[int] | None = None
