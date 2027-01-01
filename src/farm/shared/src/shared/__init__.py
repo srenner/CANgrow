@@ -57,7 +57,16 @@ from .models.node import (
     NodeType,
 )
 from .models.plant import Plant, PlantCreate, PlantPatch, PlantPublic
-from .models.plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic, PlantLiveReading
+from .models.plant_history import (
+    PlantHistory,
+    PlantHistoryCreate,
+    PlantHistoryDay,
+    PlantHistoryEvent,
+    PlantHistoryPublic,
+    PlantHistoryStageSummary,
+    PlantHistorySummary,
+    PlantLiveReading,
+)
 from .models.plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
 from .models.reading import PlantReadingMessage, ReadingMessage
 from .models.system_defaults import SystemDefaultsPublic

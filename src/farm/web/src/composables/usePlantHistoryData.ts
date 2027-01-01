@@ -5,204 +5,77 @@ import {
   shallowRef,
   toValue,
   watch,
-  type ComputedRef,
   type MaybeRefOrGetter,
   type Ref,
 } from 'vue';
 import type {
-  CropStageHistoryPublic,
-  PlantHistoryPublic,
+  PlantHistoryDay,
+  PlantHistoryEvent,
+  PlantHistoryStageSummary,
 } from '@/api/types.gen';
-import {
-  Crop as CropService,
-  Plant as PlantService,
-} from '@/api/sdk.gen';
-import type { PlantLiveReading } from '@/util/plantReadings';
+import { Plant as PlantService } from '@/api/sdk.gen';
 
+export const PLANT_HISTORY_SUMMARY_DAYS = 7;
 export const PLANT_HISTORY_POLL_INTERVAL_MS = 60_000;
 
-export type PlantHistoryRow = PlantHistoryPublic & {
-  soil_moisture_percent: number | null;
-};
-
-export interface StageSummary {
-  id: number;
-  stageName: string;
-  enteredAt: number;
-  leftAt: number | null;
-  count: number;
-  moistureAvg: number | null;
-  moistureMin: number | null;
-  moistureMax: number | null;
-  temperatureAvg: number | null;
-  temperatureMin: number | null;
-  temperatureMax: number | null;
-}
-
-function toHistoryRow(row: PlantHistoryPublic): PlantHistoryRow {
-  const extra = row as PlantHistoryPublic & {
-    soil_moisture_percent?: number | null;
-  };
-  return {
-    ...row,
-    soil_moisture_percent: extra.soil_moisture_percent ?? null,
-  };
-}
-
-function aggregate(values: (number | null)[]): {
-  avg: number | null;
-  min: number | null;
-  max: number | null;
-} {
-  const present = values.filter((value): value is number => value != null);
-  if (!present.length) return { avg: null, min: null, max: null };
-  return {
-    avg: present.reduce((sum, value) => sum + value, 0) / present.length,
-    min: Math.min(...present),
-    max: Math.max(...present),
-  };
-}
-
-interface PlantHistoryEntry {
-  key: string;
+interface PlantHistorySummaryEntry {
   plantId: number;
-  cropId: number | null;
-  records: Ref<PlantHistoryRow[]>;
-  stageHistory: Ref<CropStageHistoryPublic[]>;
-  latestFromHistory: Ref<PlantLiveReading | null>;
-  recordsNewestFirst: ComputedRef<PlantHistoryRow[]>;
-  stageSummaries: ComputedRef<StageSummary[]>;
+  days: Ref<PlantHistoryDay[]>;
+  events: Ref<PlantHistoryEvent[]>;
+  stages: Ref<PlantHistoryStageSummary[]>;
   consumers: number;
   pollTimer: number | null;
 }
 
-const entries = new Map<string, PlantHistoryEntry>();
+const entries = new Map<number, PlantHistorySummaryEntry>();
 
-function entryKey(plantId: number, cropId: number | null): string {
-  return `${plantId}:${cropId ?? ''}`;
-}
-
-function createEntry(
-  key: string,
-  plantId: number,
-  cropId: number | null,
-): PlantHistoryEntry {
-  const records = ref<PlantHistoryRow[]>([]);
-  const stageHistory = ref<CropStageHistoryPublic[]>([]);
-  const latestFromHistory = ref<PlantLiveReading | null>(null);
-
-  const recordsNewestFirst = computed(() =>
-    [...records.value].sort((a, b) => b.datetime - a.datetime),
-  );
-
-  const stageSummaries = computed<StageSummary[]>(() =>
-    stageHistory.value.map((entry) => {
-      const rows = records.value.filter(
-        (row) =>
-          row.datetime >= entry.entered_at &&
-          (entry.left_at == null || row.datetime < entry.left_at),
-      );
-      const moisture = aggregate(rows.map((row) => row.soil_moisture));
-      const temperature = aggregate(rows.map((row) => row.soil_temperature));
-      return {
-        id: entry.id,
-        stageName: entry.stage_name ?? `Stage ${entry.stage_id}`,
-        enteredAt: entry.entered_at,
-        leftAt: entry.left_at ?? null,
-        count: rows.length,
-        moistureAvg: moisture.avg,
-        moistureMin: moisture.min,
-        moistureMax: moisture.max,
-        temperatureAvg: temperature.avg,
-        temperatureMin: temperature.min,
-        temperatureMax: temperature.max,
-      };
-    }),
-  );
-
+function createEntry(plantId: number): PlantHistorySummaryEntry {
   return {
-    key,
     plantId,
-    cropId,
-    records,
-    stageHistory,
-    latestFromHistory,
-    recordsNewestFirst,
-    stageSummaries,
+    days: ref<PlantHistoryDay[]>([]),
+    events: ref<PlantHistoryEvent[]>([]),
+    stages: ref<PlantHistoryStageSummary[]>([]),
     consumers: 0,
     pollTimer: null,
   };
 }
 
-async function loadHistory(entry: PlantHistoryEntry): Promise<void> {
+async function loadSummary(entry: PlantHistorySummaryEntry): Promise<void> {
   try {
-    const result = await PlantService.listPlantHistory({
+    const result = await PlantService.getPlantHistorySummary({
       path: { id: entry.plantId },
-      query: { limit: 5000 },
+      query: { days: PLANT_HISTORY_SUMMARY_DAYS },
     });
     if (result.error) throw result.error;
-    if (entries.get(entry.key) !== entry) return;
-    entry.records.value = (result.data ?? []).map(toHistoryRow);
-    const latest = entry.records.value[entry.records.value.length - 1];
-    if (latest) {
-      entry.latestFromHistory.value = {
-        ...latest,
-        sensor_fault: false,
-        flow_stalled: false,
-      };
-    }
+    if (entries.get(entry.plantId) !== entry) return;
+    entry.days.value = result.data?.days ?? [];
+    entry.events.value = result.data?.events ?? [];
+    entry.stages.value = result.data?.stages ?? [];
   } catch (err) {
     console.error(err);
   }
 }
 
-async function loadStages(entry: PlantHistoryEntry): Promise<void> {
-  if (entry.cropId == null) {
-    entry.stageHistory.value = [];
-    return;
-  }
-  try {
-    const result = await CropService.listCropStageHistory({
-      path: { id: entry.cropId },
-    });
-    if (result.error) throw result.error;
-    if (entries.get(entry.key) !== entry) return;
-    entry.stageHistory.value = result.data ?? [];
-  } catch (err) {
-    console.error(err);
-  }
-}
-
-async function refreshEntry(entry: PlantHistoryEntry): Promise<void> {
-  await Promise.all([loadHistory(entry), loadStages(entry)]);
-}
-
-function acquireEntry(
-  plantId: number,
-  cropId: number | null,
-): PlantHistoryEntry {
-  const key = entryKey(plantId, cropId);
-  const existing = entries.get(key);
+function acquireEntry(plantId: number): PlantHistorySummaryEntry {
+  const existing = entries.get(plantId);
   if (existing) {
     existing.consumers += 1;
     return existing;
   }
-
-  const entry = createEntry(key, plantId, cropId);
-  entries.set(key, entry);
+  const entry = createEntry(plantId);
+  entries.set(plantId, entry);
   entry.consumers = 1;
-  void loadHistory(entry);
-  void loadStages(entry);
+  void loadSummary(entry);
   if (typeof window !== 'undefined') {
     entry.pollTimer = window.setInterval(() => {
-      void refreshEntry(entry);
+      void loadSummary(entry);
     }, PLANT_HISTORY_POLL_INTERVAL_MS);
   }
   return entry;
 }
 
-function releaseEntry(key: string): void {
-  const entry = entries.get(key);
+function releaseEntry(plantId: number): void {
+  const entry = entries.get(plantId);
   if (!entry) return;
   entry.consumers -= 1;
   if (entry.consumers > 0) return;
@@ -210,41 +83,34 @@ function releaseEntry(key: string): void {
     window.clearInterval(entry.pollTimer);
     entry.pollTimer = null;
   }
-  entries.delete(key);
+  entries.delete(plantId);
 }
 
 /**
- * Owns persisted plant history, stage history, aggregations, and minute polling.
- * Consumers for the same plant/crop share one fetch and one polling timer.
+ * Owns the 7-day daily summary, event log, and stage readings for one plant.
+ * Consumers for the same plant share one fetch and one polling timer.
  */
-export function usePlantHistoryData(
+export function usePlantHistorySummary(
   plantId: MaybeRefOrGetter<number | null>,
-  cropId: MaybeRefOrGetter<number | null>,
 ) {
-  const current = shallowRef<PlantHistoryEntry | null>(null);
-  let heldKey: string | null = null;
+  const current = shallowRef<PlantHistorySummaryEntry | null>(null);
+  let heldId: number | null = null;
 
   function releaseHeld(): void {
-    if (heldKey == null) return;
-    releaseEntry(heldKey);
-    heldKey = null;
+    if (heldId == null) return;
+    releaseEntry(heldId);
+    heldId = null;
     current.value = null;
   }
 
   watch(
-    () => {
-      const id = toValue(plantId);
-      if (id == null) return null;
-      return entryKey(id, toValue(cropId));
-    },
-    (key) => {
-      if (key === heldKey) return;
+    () => toValue(plantId),
+    (id) => {
+      if (id === heldId) return;
       releaseHeld();
-      if (key == null) return;
-      const id = toValue(plantId);
       if (id == null) return;
-      heldKey = key;
-      current.value = acquireEntry(id, toValue(cropId));
+      heldId = id;
+      current.value = acquireEntry(id);
     },
     { immediate: true },
   );
@@ -253,34 +119,21 @@ export function usePlantHistoryData(
     releaseHeld();
   });
 
-  const records = computed<PlantHistoryRow[]>(
-    () => current.value?.records.value ?? [],
+  const days = computed<PlantHistoryDay[]>(
+    () => current.value?.days.value ?? [],
   );
-  const recordsNewestFirst = computed<PlantHistoryRow[]>(
-    () => current.value?.recordsNewestFirst.value ?? [],
+  const events = computed<PlantHistoryEvent[]>(
+    () => current.value?.events.value ?? [],
   );
-  const stageHistory = computed<CropStageHistoryPublic[]>(
-    () => current.value?.stageHistory.value ?? [],
-  );
-  const stageSummaries = computed<StageSummary[]>(
-    () => current.value?.stageSummaries.value ?? [],
-  );
-  const latestFromHistory = computed<PlantLiveReading | null>(
-    () => current.value?.latestFromHistory.value ?? null,
+  const stages = computed<PlantHistoryStageSummary[]>(
+    () => current.value?.stages.value ?? [],
   );
 
   async function refresh(): Promise<void> {
     const entry = current.value;
     if (!entry) return;
-    await refreshEntry(entry);
+    await loadSummary(entry);
   }
 
-  return {
-    records,
-    recordsNewestFirst,
-    stageHistory,
-    stageSummaries,
-    latestFromHistory,
-    refresh,
-  };
+  return { days, events, stages, refresh };
 }

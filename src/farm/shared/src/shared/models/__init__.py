@@ -65,7 +65,16 @@ from .node import (
     NodeType,
 )
 from .plant import Plant, PlantCreate, PlantPatch, PlantPublic
-from .plant_history import PlantHistory, PlantHistoryCreate, PlantHistoryPublic, PlantLiveReading
+from .plant_history import (
+    PlantHistory,
+    PlantHistoryCreate,
+    PlantHistoryDay,
+    PlantHistoryEvent,
+    PlantHistoryPublic,
+    PlantHistoryStageSummary,
+    PlantHistorySummary,
+    PlantLiveReading,
+)
 from .plant_observation import PlantObservation, PlantObservationCreate, PlantObservationPublic
 from .reading import PlantReadingMessage, ReadingMessage
 from .system_defaults import SystemDefaultsPublic

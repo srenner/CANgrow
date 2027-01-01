@@ -64,7 +64,7 @@ src/farm/web/src/
     ├── useEnvironmentLiveCharts.ts
     ├── usePlantLiveFeed.ts       per-plant ref-counted live feed
     ├── usePlantLiveCharts.ts
-    ├── usePlantHistoryData.ts    shared persisted history + polling
+    ├── usePlantHistoryData.ts    shared plant history summary + polling
     ├── useFeedRate.ts            shared chart density
     ├── useWidgetLayout.ts        persistent board layout
     └── useDataRate.ts            global received-bytes rate
@@ -160,10 +160,11 @@ Both feed composables:
 
 ### Persisted plant history
 
-`usePlantHistoryData(plantId, cropId)` shares one fetch/entry and one 60-second
-polling timer per plant/crop key. `PlantHistoryStatus` and `PlantHistoryBody`
-both call it; they share the same entry instead of double-fetching or
-double-polling.
+`usePlantHistorySummary(plantId)` in `usePlantHistoryData.ts` shares one
+fetch/entry and one 60-second polling timer per plant key. It loads the 7-day
+daily summary, recent events, and per-stage aggregates from
+`GET /plant/{id}/summary`. `PlantHistoryStatus` and `PlantHistoryBody` both call
+it; they share the same entry instead of double-fetching or double-polling.
 
 ### Data-rate accounting
 
@@ -259,7 +260,7 @@ Current layout limitations (known behavior, not bugs introduced by new widgets):
 | `firmware` | `kinds/firmware` | dashboard `nodes` |
 | `plant-summary` | `kinds/plant-summary` | dashboard `plant-snapshots`, `snapshots`, schedule |
 | `plant-live-sensors` | `kinds/plant-live-sensors` | dashboard `plant-snapshots`, `snapshots`, schedule; plant/environment live charts/feeds |
-| `plant-history` | `kinds/plant-history` | shared `usePlantHistoryData` |
+| `plant-history` | `kinds/plant-history` | shared `usePlantHistorySummary` |
 
 ## 7. Durability rules
 

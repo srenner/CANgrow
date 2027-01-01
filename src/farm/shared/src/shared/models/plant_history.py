@@ -43,3 +43,48 @@ class PlantLiveReading(SQLModel):
     sensor_fault: bool = False
     flow_stalled: bool = False
     datetime: int
+
+
+class PlantHistoryDay(SQLModel):
+    """Aggregated soil readings for one local calendar day."""
+
+    day_start: int
+    sample_minutes: int
+    soil_moisture_min: float | None
+    soil_moisture_avg: float | None
+    soil_moisture_max: float | None
+    soil_temperature_min: float | None
+    soil_temperature_avg: float | None
+    soil_temperature_max: float | None
+
+
+class PlantHistoryEvent(SQLModel):
+    """Notable change in persisted history. `value` is gap minutes for data_gap."""
+
+    datetime: int
+    kind: str
+    value: int | None
+
+
+class PlantHistoryStageSummary(SQLModel):
+    """Aggregated soil readings for one crop stage."""
+
+    id: int
+    stage_name: str | None
+    entered_at: int
+    left_at: int | None
+    sample_minutes: int
+    soil_moisture_min: float | None
+    soil_moisture_avg: float | None
+    soil_moisture_max: float | None
+    soil_temperature_min: float | None
+    soil_temperature_avg: float | None
+    soil_temperature_max: float | None
+
+
+class PlantHistorySummary(SQLModel):
+    """Daily soil totals, recent events, and stage readings for one plant."""
+
+    days: list[PlantHistoryDay]
+    events: list[PlantHistoryEvent]
+    stages: list[PlantHistoryStageSummary]
