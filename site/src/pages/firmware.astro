@@ -13,6 +13,13 @@ const rendered = await Promise.all(
     Content: (await render(entry)).Content,
   })),
 );
+const groups = [
+  { id: 'plant', label: 'Plant firmware' },
+  { id: 'environment', label: 'Environment firmware' },
+].map((group) => ({
+  ...group,
+  rows: rendered.filter(({ entry }) => entry.data.node_type === group.id),
+}));
 ---
 
 <BaseLayout title="Firmware" description="CANgrow firmware releases and notes." current="firmware">
@@ -20,18 +27,33 @@ const rendered = await Promise.all(
     <h1>Firmware releases</h1>
     <p>Download a release and upload it to your local CANgrow farm.</p>
     {
-      rendered.map(({ entry, Content }) => (
-        <section class="release">
-          <h2>{entry.data.title}</h2>
-          <p>
-            <strong>{entry.data.node_type === 'environment' ? 'Environment' : 'Plant'}</strong>
-            {' · '}v{entry.data.protocol_version}.{entry.data.build_seq}
-            {' · '}{entry.data.release_date}
-          </p>
-          <p>
-            Download <a href={entry.data.zip}>{entry.data.zip.split('/').pop()}</a>
-          </p>
-          <Content />
+      groups.map((group) => (
+        <section class="release-group">
+          <h2>{group.label}</h2>
+          <table class="releases">
+            <thead>
+              <tr>
+                <th>Version</th>
+                <th>Released</th>
+                <th>Download</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {group.rows.map(({ entry, Content }) => (
+                <tr>
+                  <td>v{entry.data.protocol_version}.{entry.data.build_seq}</td>
+                  <td>{entry.data.release_date}</td>
+                  <td>
+                    <a href={entry.data.zip}>{entry.data.zip.split('/').pop()}</a>
+                  </td>
+                  <td>
+                    <Content />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
       ))
     }
