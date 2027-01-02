@@ -30,7 +30,7 @@ HELLO_TX_JITTER_MS = 250
 ASSIGN_TIMEOUT_MS = 500
 HELLO_RETRY_MIN_MS = 500
 HELLO_RETRY_MAX_MS = 30_000
-LOOP_MAX_SLEEP_MS = 50  # sleep shrinks by the work time
+LOOP_MAX_SLEEP_MS = 20  # sleep shrinks by the work time
 LOOP_MIN_SLEEP_MS = 1  # always yield at least this long
 SENSOR_FAIL_LIMIT = 3
 
