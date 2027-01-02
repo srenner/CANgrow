@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CpuChipIcon } from '@heroicons/vue/24/outline';
 import type { NodePublic } from '@/api/types.gen';
 import BandwidthBlocks from '@/components/widgets/BandwidthBlocks.vue';
 import StatusChip from '@/components/widgets/StatusChip.vue';
 import WidgetStatusBar from '@/components/widgets/WidgetStatusBar.vue';
+import WorkTimeGauge from '@/components/widgets/WorkTimeGauge.vue';
 import {
   useDashboardLive,
   type DashboardTopic,
@@ -12,6 +12,7 @@ import {
 import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
 import { firmwareVersionLabel } from '@/util/canTelemetry';
 import { canBusUnavailableMessage } from '@/util/canBus';
+import { formatUptimeSeconds, nodeHealthView, spikeDensity } from '@/util/nodeHealth';
 
 defineOptions({ name: 'NodeStatus' });
 
@@ -66,6 +67,27 @@ const rxTxLabel = computed(() =>
 const fpsLabel = computed(() =>
   stats.value ? `${stats.value.frames_per_second.toFixed(1)} fps` : '',
 );
+const health = computed(() => nodeHealthView(node.value));
+const cpu = computed(() => {
+  const current = health.value;
+  if (current == null || current.loops == null || current.spikes == null) {
+    return null;
+  }
+  return {
+    loops: current.loops,
+    spikes: current.spikes,
+    ...spikeDensity(current.loops, current.spikes),
+  };
+});
+const cpuTitle = computed(() => {
+  const current = cpu.value;
+  if (current == null) return '';
+  const suffix = current.saturated ? ' · saturated' : '';
+  return (
+    `CPU spike density: ${Math.round(current.percent)}% ` +
+    `(${current.spikes}/${current.loops} loops)${suffix}`
+  );
+});
 </script>
 
 <template>
@@ -77,16 +99,17 @@ const fpsLabel = computed(() =>
     >
       {{ connectivity?.label }}
     </StatusChip>
+    <StatusChip>{{ firmwareVersionLabel(node) }}</StatusChip>
     <StatusChip
-      :aria-label="`CAN node ${node.node_id ?? 'unknown'}`"
-      :title="`CAN node ${node.node_id ?? '—'}`"
+      v-if="health?.uptimeS != null"
+      :title="`Uptime ${formatUptimeSeconds(health.uptimeS)}`"
     >
-      <template #icons>
-        <CpuChipIcon class="size-4 shrink-0" aria-hidden="true" />
-      </template>
-      {{ node.node_id ?? '—' }}
+      Up {{ formatUptimeSeconds(health.uptimeS) }}
     </StatusChip>
-    <StatusChip>FW {{ firmwareVersionLabel(node) }}</StatusChip>
+    <StatusChip v-if="cpu" :title="cpuTitle">
+      CPU
+      <WorkTimeGauge :loops="cpu.loops" :spikes="cpu.spikes" />
+    </StatusChip>
     <StatusChip v-if="trafficMessage" :tone="trafficMessage.tone">
       {{ trafficMessage.label }}
     </StatusChip>

@@ -16,6 +16,11 @@ _LIVE_FIELDS = (
     "build_seq",
     "protocol_version",
     "firmware_reported_at",
+    "uptime_s",
+    "loops",
+    "spikes",
+    "flags",
+    "diag_reported_at",
 )
 
 _lock = threading.Lock()

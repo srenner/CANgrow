@@ -69,8 +69,13 @@ def frame_label(can_id: int) -> str:
     if frame_class == protocol.CLASS_COMMAND:
         name = _COMMAND_LABELS.get(subtype)
         return f"COMMAND {name}" if name else f"COMMAND 0x{subtype:02X}"
-    if frame_class == protocol.CLASS_CONFIG and subtype == protocol.SUBTYPE_VERSION:
-        return "VERSION"
+    if frame_class == protocol.CLASS_CONFIG:
+        if subtype == protocol.SUBTYPE_VERSION:
+            return "VERSION"
+        if subtype == protocol.SUBTYPE_TIME:
+            return "TIME"
+        if subtype == protocol.SUBTYPE_DIAG:
+            return "DIAG"
     if frame_class == protocol.CLASS_TELEMETRY and subtype == protocol.SUBTYPE_TELEMETRY:
         return "TELEMETRY"
     if frame_class == protocol.CLASS_TELEMETRY and subtype == protocol.SUBTYPE_PWM_TELEMETRY:
@@ -153,6 +158,18 @@ def frame_summary(
                 return ""
             build_seq, protocol_version = decoded
             return f"v{protocol_version}.{build_seq}"
+        if subtype == protocol.SUBTYPE_TIME:
+            epoch_ms = protocol.decode_time(data)
+            if epoch_ms is None:
+                return ""
+            return f"epoch {epoch_ms} ms"
+        if subtype == protocol.SUBTYPE_DIAG:
+            decoded = protocol.decode_diag(data)
+            if decoded is None:
+                return ""
+            uptime_s, loops, spikes, _flags = decoded
+            saturated = " (saturated)" if spikes >= 255 else ""
+            return f"uptime {uptime_s} s, loops {loops}, spikes {spikes}{saturated}"
         return ""
 
     if frame_class == protocol.CLASS_TELEMETRY:

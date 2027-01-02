@@ -61,6 +61,9 @@ class Node:
         self.retry_at = 0.0
         self.backoff = HELLO_RETRY_MIN_MS
 
+        self.last_farm_rx = None
+        self.farm_time_ms = None
+
         self.identify_until = 0.0
         self.next_led_toggle = 0.0
 
@@ -109,6 +112,12 @@ class Node:
             elif frame_class == protocol.CLASS_COMMAND:
                 if self.provisioned and node_id == self.node_id:
                     self._handle_command(subtype, data, now)
+            elif frame_class == protocol.CLASS_CONFIG:
+                if node_id == 0 and subtype == protocol.SUBTYPE_TIME:
+                    epoch_ms = protocol.decode_time(data)
+                    if epoch_ms is not None:
+                        self.last_farm_rx = now
+                        self.farm_time_ms = epoch_ms
 
     def _handle_discovery(self, subtype, node_id, data, now):
         if subtype == protocol.SUBTYPE_ASSIGN:
@@ -204,8 +213,9 @@ class Node:
             if decoded_interval is None:
                 return
             interval_ms, _seq = decoded_interval
-            self.heartbeat_interval_ms = max(
-                protocol.MIN_HEARTBEAT_INTERVAL_MS, interval_ms
+            self.heartbeat_interval_ms = min(
+                protocol.MAX_HEARTBEAT_INTERVAL_MS,
+                max(protocol.MIN_HEARTBEAT_INTERVAL_MS, interval_ms),
             )
             self.next_heartbeat = now + self.heartbeat_interval_ms
             return
@@ -312,6 +322,18 @@ class Node:
         self.link.send(can_id, payload)
         self._send_version()
         self._send_state_request()
+
+    def send_health(self, now_ms, loops, spikes):
+        if not self.provisioned:
+            return False
+        payload = protocol.encode_diag(now_ms // 1000, loops, spikes)
+        can_id = protocol.build_id(
+            protocol.PRIORITY_CONFIG,
+            protocol.CLASS_CONFIG,
+            self.node_id,
+            protocol.SUBTYPE_DIAG,
+        )
+        return self.link.send(can_id, payload)
 
     def _send_state_request(self):
         payload = protocol.encode_command(0, 0)

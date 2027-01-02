@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 from typing import Any
 
 from shared.crop_stages import current_stage_entry, stage_bands
@@ -36,6 +37,7 @@ _RELAY_OUTPUTS = (
     ("humidity", protocol.CMD_HUMIDITY_ON, protocol.CMD_HUMIDITY_OFF),
 )
 _DEFAULT_RELAY_STATE = {"light": False, "heat": False, "humidity": False}
+TIME_BROADCAST_INTERVAL_SECONDS = 1.0
 
 
 class CanWorker:
@@ -60,10 +62,16 @@ class CanWorker:
         self._last_relay_check: dict[
             int, tuple[dict[str, bool], dict[str, bool]]
         ] = {}
+        self._time_broadcast_failed = False
 
     def run(self, stop_event: threading.Event) -> None:
         """Poll the bus until shutdown; keep running through frame errors."""
+        next_time_broadcast = 0.0
         while not stop_event.is_set():
+            now = time.monotonic()
+            if now >= next_time_broadcast:
+                next_time_broadcast = now + TIME_BROADCAST_INTERVAL_SECONDS
+                self._send_time_broadcast()
             try:
                 frame = self._transport.receive(timeout=0.1)
             except Exception:
@@ -261,6 +269,8 @@ class CanWorker:
         if frame_class == protocol.CLASS_CONFIG:
             if subtype == protocol.SUBTYPE_VERSION:
                 return self._handle_version(node_field, data)
+            if subtype == protocol.SUBTYPE_DIAG:
+                return self._handle_diag(node_field, data)
         if frame_class == protocol.CLASS_TELEMETRY:
             if subtype == protocol.SUBTYPE_TELEMETRY:
                 return self._handle_telemetry(node_field, data)
@@ -397,6 +407,37 @@ class CanWorker:
         return self._registry.record_version(
             node_id, build_seq, protocol_version
         )
+
+    def _handle_diag(self, node_id: int, data: bytes) -> int | None:
+        decoded = protocol.decode_diag(data)
+        if decoded is None:
+            logger.warning("Ignoring malformed DIAG")
+            return None
+        uptime_s, loops, spikes, flags = decoded
+        return self._registry.record_health(
+            node_id, uptime_s, loops, spikes, flags
+        )
+
+    def _send_time_broadcast(self) -> None:
+        epoch_ms = int(time.time() * 1000)
+        payload = protocol.encode_time(epoch_ms)
+        can_id = protocol.build_id(
+            protocol.PRIORITY_CONFIG,
+            protocol.CLASS_CONFIG,
+            0,
+            protocol.SUBTYPE_TIME,
+        )
+        with self._tx_lock:
+            sent = self._transport.send(can_id, payload)
+        if not sent:
+            if not self._time_broadcast_failed:
+                logger.warning("Failed to send CAN TIME broadcast")
+                self._time_broadcast_failed = True
+            return
+        if self._time_broadcast_failed:
+            logger.info("CAN TIME broadcast recovered")
+            self._time_broadcast_failed = False
+        self._publish_frame("tx", can_id, payload, "TIME")
 
     def _handle_telemetry(self, node_id: int, data: bytes) -> int | None:
         node_record_id = self._router.route_telemetry(node_id, data)

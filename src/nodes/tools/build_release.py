@@ -37,7 +37,7 @@ NODE_SPECS = {
         "name": "cangrow-env",
         "node_type": "environment",
         "source_dir": "environment",
-        "common_files": ("protocol.py", "identity.py", "can_link.py", "pwm_output.py"),
+        "common_files": ("protocol.py", "identity.py", "can_link.py", "pwm_output.py", "health.py"),
         "libraries": ("adafruit_bme680.py", "adafruit_mcp2515", "adafruit_bus_device"),
         "required_libraries": (
             "adafruit_bme680.py",
@@ -54,7 +54,7 @@ NODE_SPECS = {
         "name": "cangrow-plant",
         "node_type": "plant",
         "source_dir": "plant",
-        "common_files": ("protocol.py", "identity.py", "can_link.py", "pwm_output.py"),
+        "common_files": ("protocol.py", "identity.py", "can_link.py", "pwm_output.py", "health.py"),
         "libraries": ("adafruit_seesaw", "adafruit_mcp2515", "adafruit_bus_device"),
         "required_libraries": (
             "adafruit_seesaw/__init__.py",

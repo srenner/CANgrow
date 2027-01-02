@@ -17,12 +17,15 @@ from can_link import CanLink
 from config import (
     CAN_BITRATE,
     CAN_CRYSTAL_HZ,
-    LOOP_SLEEP_MS,
+    HEALTH_REPORT_INTERVAL_MS,
+    LOOP_MAX_SLEEP_MS,
+    LOOP_MIN_SLEEP_MS,
     NODE_TYPE,
     NODE_TYPE_CODE,
     PWM_OUTPUTS,
 )
 from flow import FlowMeter
+from health import HealthWindow
 from identity import load_identity
 from node import Node
 from pwm_output import PwmOutputs
@@ -62,14 +65,27 @@ def main():
         identity, link, sensor, valve, flow, led=led, pwm_outputs=pwm_outputs
     )
     print("node type:", NODE_TYPE, "node id:", node.node_id, "provisioned:", node.provisioned)
+    health_window = HealthWindow(HEALTH_REPORT_INTERVAL_MS)
 
     while True:
         now = int(time.monotonic() * 1000)
+        started = time.monotonic()
         try:
             node.update(now)
         except Exception as error:  # keep the loop alive; report and continue
             print("loop error:", error)
-        time.sleep(LOOP_SLEEP_MS / 1000)
+        sleep_seconds = LOOP_MAX_SLEEP_MS / 1000 - (time.monotonic() - started)
+        min_sleep_seconds = LOOP_MIN_SLEEP_MS / 1000
+        is_spike = sleep_seconds <= min_sleep_seconds
+        if sleep_seconds < min_sleep_seconds:
+            sleep_seconds = min_sleep_seconds
+        report = health_window.record(now, is_spike)
+        if report is not None:
+            try:
+                node.send_health(now, report[0], report[1])
+            except Exception as error:
+                print("health error:", error)
+        time.sleep(sleep_seconds)
 
 
 main()

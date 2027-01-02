@@ -43,6 +43,8 @@ SUBTYPE_HEARTBEAT = 0x04
 SUBTYPE_TELEMETRY = 0x01
 SUBTYPE_PWM_TELEMETRY = 0x02
 SUBTYPE_VERSION = 0x01
+SUBTYPE_TIME = 0x02
+SUBTYPE_DIAG = 0x03
 
 STATUS_OK = 0x00
 STATUS_UNKNOWN_NODE = 0x01
@@ -96,7 +98,7 @@ PLANT_FLAG_FLOW_ACTIVE = 1 << 7
 PAYLOAD_SIZE = 8
 TOKEN_SIZE = 5
 MIN_HEARTBEAT_INTERVAL_MS = 100
-MAX_HEARTBEAT_INTERVAL_MS = 0xFFFFFFFF
+MAX_HEARTBEAT_INTERVAL_MS = 60_000
 
 
 def build_id(priority, frame_class, node_id, subtype):
@@ -208,6 +210,40 @@ def decode_version(data):
         return None
     protocol_version, build_seq, _reserved = struct.unpack("<BI3s", data)
     return build_seq, protocol_version
+
+
+def encode_time(epoch_ms):
+    """Farm TIME broadcast: epoch milliseconds, UTC (uint64)."""
+    return struct.pack("<Q", epoch_ms & 0xFFFFFFFFFFFFFFFF)
+
+
+def decode_time(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    (epoch_ms,) = struct.unpack("<Q", data)
+    return epoch_ms
+
+
+def encode_diag(uptime_s, loops, spikes, flags=0):
+    """Node DIAG: uptime_s(uint32), loops(uint16), spikes(uint8), flags(uint8).
+
+    uptime_s wraps; loops and spikes saturate (spikes 255 = fully saturated).
+    """
+    return struct.pack(
+        "<IHBB",
+        uptime_s & 0xFFFFFFFF,
+        max(0, min(0xFFFF, loops)),
+        max(0, min(0xFF, spikes)),
+        flags & 0xFF,
+    )
+
+
+def decode_diag(data):
+    data = _payload(data)
+    if data is None:
+        return None
+    return struct.unpack("<IHBB", data)
 
 
 def encode_pwm_set(index, duty, seq):

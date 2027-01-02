@@ -51,6 +51,11 @@ class _CachedNode:
     build_seq: int | None
     protocol_version: int | None
     firmware_reported_at: int | None
+    uptime_s: int | None = None
+    loops: int | None = None
+    spikes: int | None = None
+    flags: int | None = None
+    diag_reported_at: int | None = None
     token: str | None = None
     environment_id: int | None = None
     plant_id: int | None = None
@@ -238,6 +243,11 @@ class NodeRegistry:
                     build_seq=node.build_seq,
                     protocol_version=node.protocol_version,
                     firmware_reported_at=node.firmware_reported_at,
+                    uptime_s=node.uptime_s,
+                    loops=node.loops,
+                    spikes=node.spikes,
+                    flags=node.flags,
+                    diag_reported_at=node.diag_reported_at,
                 )
                 for node in self._nodes_by_id.values()
                 if node.is_active
@@ -409,6 +419,29 @@ class NodeRegistry:
             node.build_seq = build_seq
             node.protocol_version = protocol_version
             node.firmware_reported_at = now_ms
+            node.dirty = True
+            return node.id
+
+    def record_health(
+        self,
+        node_id: int,
+        uptime_s: int,
+        loops: int,
+        spikes: int,
+        flags: int,
+    ) -> int | None:
+        now_ms = int(time.time() * 1000)
+        with self._lock:
+            node = self._nodes_by_can_id.get(node_id)
+            if node is None or not node.is_active:
+                logger.info("Ignoring DIAG from unknown CAN node %d", node_id)
+                return None
+            node.uptime_s = uptime_s
+            node.loops = loops
+            node.spikes = spikes
+            node.flags = flags
+            node.diag_reported_at = now_ms
+            node.last_seen_at = now_ms
             node.dirty = True
             return node.id
 
