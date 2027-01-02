@@ -84,7 +84,7 @@ const cpuTitle = computed(() => {
   if (current == null) return '';
   const suffix = current.saturated ? ' · saturated' : '';
   return (
-    `CPU spike density: ${Math.round(current.percent)}% ` +
+    `Load spike density: ${Math.round(current.percent)}% ` +
     `(${current.spikes}/${current.loops} loops)${suffix}`
   );
 });
@@ -107,7 +107,7 @@ const cpuTitle = computed(() => {
       Up {{ formatUptimeSeconds(health.uptimeS) }}
     </StatusChip>
     <StatusChip v-if="cpu" :title="cpuTitle">
-      CPU
+      Load
       <WorkTimeGauge :loops="cpu.loops" :spikes="cpu.spikes" />
     </StatusChip>
     <StatusChip v-if="trafficMessage" :tone="trafficMessage.tone">

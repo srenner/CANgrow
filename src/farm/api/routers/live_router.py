@@ -47,7 +47,7 @@ _environment_broadcast_locks: dict[int, asyncio.Lock] = {}
 plant_ws_connections: dict[int, set[WebSocket]] = {}
 _plant_broadcast_locks: dict[int, asyncio.Lock] = {}
 
-CAN_FRAME_BUFFER_SIZE = 400
+CAN_FRAME_BUFFER_SIZE = 1024
 CAN_RATE_WINDOW_SECONDS = 5.0
 CAN_RATE_SAMPLE_LIMIT = 5000
 can_frame_buffer: deque[CanFrameMessage] = deque(maxlen=CAN_FRAME_BUFFER_SIZE)

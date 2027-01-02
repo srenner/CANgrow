@@ -6,7 +6,7 @@ import { nodeConnectivity } from '@/util/nodes';
 
 defineOptions({ name: 'NodeMapStatus' });
 
-const { nodes, errors } = useDashboardLive(['nodes']);
+const { nodes } = useDashboardLive(['nodes']);
 
 const activeNodes = computed(() => (nodes.value ?? []).filter((node) => node.is_active));
 
@@ -29,23 +29,8 @@ const nodeTone = computed(() => {
   if (onlineCount.value === 0) return 'danger';
   return 'warning';
 });
-
-const discoveredCount = computed(
-  () => activeNodes.value.filter((node) => node.status === 'discovered').length,
-);
-
-const liveError = computed(() => errors.value.nodes ?? null);
 </script>
 
 <template>
-  <div class="contents">
-    <StatusChip :tone="nodeTone">{{ nodeSummary }}</StatusChip>
-    <StatusChip v-if="discoveredCount" tone="warning">
-      {{ discoveredCount }} discovered
-    </StatusChip>
-    <StatusChip v-if="nodes !== null && !activeNodes.length">
-      No active nodes yet
-    </StatusChip>
-    <StatusChip v-if="liveError" tone="warning">{{ liveError }}</StatusChip>
-  </div>
+  <StatusChip :tone="nodeTone">{{ nodeSummary }}</StatusChip>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleStackIcon, CpuChipIcon, SignalIcon } from '@heroicons/vue/24/outline'
+import { CircleStackIcon, CpuChipIcon, MapIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import type { WidgetKind } from '@/components/widgets/types'
 
 defineOptions({ name: 'NodesWidgetIcon' })
@@ -15,6 +15,7 @@ defineProps<{
     aria-hidden="true"
   >
     <CpuChipIcon v-if="kind === 'node'" class="size-4" />
+    <MapIcon v-else-if="kind === 'node-map'" class="size-4" />
     <SignalIcon v-else-if="kind === 'can-bus'" class="size-4" />
     <CircleStackIcon v-else class="size-4" />
   </span>

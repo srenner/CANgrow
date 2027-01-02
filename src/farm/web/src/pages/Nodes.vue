@@ -13,6 +13,7 @@ import {
   CAN_BUS_WIDGET,
   FIRMWARE_WIDGET,
   NODES_LAYOUT_STORAGE_KEY,
+  NODE_MAP_WIDGET,
   nodeWidget,
   type NodesBoardWidget,
 } from '@/components/widgets/registries/nodes'
@@ -79,6 +80,7 @@ const widgets = computed<NodesBoardWidget[]>(() => [
       environmentSortOrder: environments.value.length + 1,
     })
   }),
+  NODE_MAP_WIDGET,
   CAN_BUS_WIDGET,
   FIRMWARE_WIDGET,
 ])

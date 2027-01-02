@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import FarmServiceStatus from '@/components/widgets/FarmServiceStatus.vue';
-import NodeMapStatus from '@/components/widgets/kinds/can-bus/parts/NodeMapStatus.vue';
 import CanBusStatusView from '@/components/widgets/kinds/can-bus/parts/CanBusSummaryStatus.vue';
 import WidgetStatusBar from '@/components/widgets/WidgetStatusBar.vue';
 import { useDashboardLive } from '@/composables/useDashboardLive';
@@ -25,8 +23,6 @@ const summaryError = computed(() => errors.value['can-summary'] ?? null);
 
 <template>
   <WidgetStatusBar>
-    <FarmServiceStatus />
-    <NodeMapStatus />
     <CanBusStatusView
       :summary="canSummary"
       :paused="canFramesPaused"

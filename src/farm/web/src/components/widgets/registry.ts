@@ -9,6 +9,8 @@ import EnvironmentHistoryBody from '@/components/widgets/kinds/environment-histo
 import EnvironmentHistoryStatus from '@/components/widgets/kinds/environment-history/Status.vue';
 import CanBusBody from '@/components/widgets/kinds/can-bus/Body.vue';
 import CanBusStatus from '@/components/widgets/kinds/can-bus/Status.vue';
+import NodeMapBody from '@/components/widgets/kinds/node-map/Body.vue';
+import NodeMapStatusView from '@/components/widgets/kinds/node-map/Status.vue';
 import NodeBody from '@/components/widgets/kinds/node/Body.vue';
 import NodeStatus from '@/components/widgets/kinds/node/Status.vue';
 import FirmwareBody from '@/components/widgets/kinds/firmware/Body.vue';
@@ -35,6 +37,7 @@ export const WIDGET_DEFINITIONS: Record<WidgetKind, WidgetDefinition> = {
     body: EnvironmentHistoryBody,
   },
   'can-bus': { status: CanBusStatus, body: CanBusBody },
+  'node-map': { status: NodeMapStatusView, body: NodeMapBody },
   'active-crops': { status: ActiveCropsStatus, body: ActiveCropsBody },
   node: { status: NodeStatus, body: NodeBody },
   firmware: { status: FirmwareStatus, body: FirmwareBody },

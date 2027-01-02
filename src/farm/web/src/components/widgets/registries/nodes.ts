@@ -2,6 +2,7 @@ import type { EnvironmentPublic, NodePublic, PlantPublic } from '@/api/types.gen
 import type {
   CanBusWidget,
   FirmwareWidget,
+  NodeMapWidget,
   NodeWidget,
 } from '@/components/widgets/types';
 
@@ -47,6 +48,13 @@ export function nodeWidget(
   };
 }
 
+export const NODE_MAP_WIDGET: NodeMapWidget = {
+  id: 'nodes-node-map',
+  kind: 'node-map',
+  title: 'Node map',
+  defaultState: 'full',
+};
+
 export const CAN_BUS_WIDGET: CanBusWidget = {
   id: 'nodes-can-bus',
   kind: 'can-bus',
@@ -61,4 +69,4 @@ export const FIRMWARE_WIDGET: FirmwareWidget = {
   defaultState: 'full',
 };
 
-export type NodesBoardWidget = NodeWidget | CanBusWidget | FirmwareWidget;
+export type NodesBoardWidget = NodeWidget | NodeMapWidget | CanBusWidget | FirmwareWidget;

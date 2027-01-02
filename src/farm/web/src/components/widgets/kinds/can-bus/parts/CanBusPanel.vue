@@ -8,11 +8,7 @@ import {
 import type { CanBusSummary, NodePublic, SystemStatusPublic } from '@/api/types.gen'
 import CanFrameTerminal from '@/components/can/CanFrameTerminal.vue'
 import type { CanBusFrame } from '@/composables/useCanBusStream'
-import {
-  estimateCanBusUtilizationPercent,
-  formatAge,
-  formatCanId,
-} from '@/util/canTelemetry'
+import { estimateCanBusUtilizationPercent } from '@/util/canTelemetry'
 
 defineOptions({ name: 'CanBusPanel' })
 
@@ -60,12 +56,6 @@ const busUtilizationBarClass = computed(() => {
   if (value >= 50) return 'bg-amber-500'
   return 'bg-emerald-500'
 })
-
-const heartbeatAge = computed(() => {
-  const lastSeen = props.systemStatus?.last_seen_at
-  if (lastSeen == null) return null
-  return Math.max(0, Date.now() - lastSeen)
-})
 </script>
 
 <template>
@@ -91,24 +81,9 @@ const heartbeatAge = computed(() => {
         </dd>
       </div>
       <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-        <dt class="text-xs text-gray-500 dark:text-gray-400">CAN channel</dt>
-        <dd class="font-medium text-gray-900 dark:text-gray-100">
-          <template v-if="systemStatus">
-            {{ systemStatus.can_connected ? 'Connected' : 'Unavailable' }}
-          </template>
-          <template v-else>—</template>
-        </dd>
-      </div>
-      <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
         <dt class="text-xs text-gray-500 dark:text-gray-400">Transport</dt>
         <dd class="font-medium text-gray-900 dark:text-gray-100">
           {{ systemStatus?.mode ? systemStatus.mode.toUpperCase() : '—' }}
-        </dd>
-      </div>
-      <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-        <dt class="text-xs text-gray-500 dark:text-gray-400">Heartbeat</dt>
-        <dd class="font-medium text-gray-900 dark:text-gray-100">
-          {{ formatAge(heartbeatAge) }}
         </dd>
       </div>
       <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
@@ -121,24 +96,6 @@ const heartbeatAge = computed(() => {
         <dt class="text-xs text-gray-500 dark:text-gray-400">Buffered</dt>
         <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
           {{ summary ? summary.buffered_frames : '—' }}
-        </dd>
-      </div>
-      <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-        <dt class="text-xs text-gray-500 dark:text-gray-400">Last frame</dt>
-        <dd class="font-semibold text-gray-900 dark:text-gray-100">
-          {{ formatAge(summary?.last_frame_age_ms) }}
-        </dd>
-      </div>
-      <div class="rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-        <dt class="text-xs text-gray-500 dark:text-gray-400">Latest message</dt>
-        <dd class="truncate font-medium text-gray-900 dark:text-gray-100">
-          <template v-if="summary?.last_frame">
-            {{ summary.last_frame.label }}
-            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">
-              {{ formatCanId(summary.last_frame.can_id) }}
-            </span>
-          </template>
-          <template v-else>—</template>
         </dd>
       </div>
     </dl>

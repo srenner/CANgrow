@@ -19,7 +19,7 @@ defineProps<{
     :kind="kind"
   />
   <NodesWidgetIcon
-    v-else-if="kind === 'node' || kind === 'firmware'"
+    v-else-if="kind === 'node' || kind === 'node-map' || kind === 'firmware'"
     :kind="kind"
   />
   <PlantWidgetIcon v-else :kind="kind" />
