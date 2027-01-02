@@ -77,6 +77,11 @@ class RelayBank:
     def set_humidity(self, on):
         return self._set(HUMIDITY, on)
 
+    def set_state(self, mask):
+        self.set_light(bool(mask & protocol.FLAG_LIGHT_ON))
+        self.set_heat(bool(mask & protocol.FLAG_HEAT_ON))
+        self.set_humidity(bool(mask & protocol.FLAG_HUMIDITY_ON))
+
     def all_off(self):
         for output in (LIGHT, HEAT, HUMIDITY):
             if self._pins[output] is not None:

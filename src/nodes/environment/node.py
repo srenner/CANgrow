@@ -223,9 +223,11 @@ class Node:
         decoded = protocol.decode_command(data)
         if decoded is None:
             return
-        _arg, _seq = decoded
+        arg, _seq = decoded
 
-        if subtype == protocol.CMD_LIGHT_ON:
+        if subtype == protocol.CMD_SET_RELAYS:
+            self.relays.set_state(arg)
+        elif subtype == protocol.CMD_LIGHT_ON:
             self.relays.set_light(True)
         elif subtype == protocol.CMD_LIGHT_OFF:
             self.relays.set_light(False)

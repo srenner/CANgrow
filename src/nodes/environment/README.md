@@ -112,8 +112,9 @@ Commands: `0x01` light on, `0x02` light off, `0x03` heat on, `0x04` heat off,
 `0x05` humidity on, `0x06` humidity off, `0x07` all off, `0x08` identify,
 `0x09` factory reset, `0x0A` factory reset and new token, `0x0B` set heartbeat
 interval (`interval_ms` uint32 in payload, clamped to 100 ms..60 s; runtime
-only, default 5 s), `0x0C` request state (node to farm; the farm replies with the
-current on/off command for each output). The command `arg` byte is unused.
+only, default 5 s), `0x0C` request state (node to farm; the farm replies with one
+`0x0D` set-relays frame), `0x0D` set relays (`arg` bits 0-2 are light, heat,
+and humidity). The command `arg` byte is unused for other commands.
 
 Telemetry flags: bit 0 light on, bit 1 heat on, bit 2 humidity on, bit 3 sensor
 fault, bit 4 registered, bit 6 relays disabled.

@@ -37,6 +37,7 @@ _COMMAND_LABELS = {
     protocol.CMD_HEAT_OFF: "heat-off",
     protocol.CMD_HUMIDITY_ON: "humidity-on",
     protocol.CMD_HUMIDITY_OFF: "humidity-off",
+    protocol.CMD_SET_RELAYS: "set-relays",
     protocol.CMD_VALVE_ON: "valve-on",
     protocol.CMD_VALVE_OFF: "valve-off",
     protocol.CMD_PWM_SET: "pwm-set",
@@ -145,6 +146,20 @@ def frame_summary(
                 return ""
             index, duty, seq = decoded
             return f"pwm {index}, duty {duty}%, #{seq}"
+        if subtype == protocol.CMD_SET_RELAYS:
+            decoded = protocol.decode_command(data)
+            if decoded is None:
+                return ""
+            state, seq = decoded
+            outputs = ", ".join(
+                f"{name} {'on' if state & flag else 'off'}"
+                for name, flag in (
+                    ("light", protocol.FLAG_LIGHT_ON),
+                    ("heat", protocol.FLAG_HEAT_ON),
+                    ("humidity", protocol.FLAG_HUMIDITY_ON),
+                )
+            )
+            return f"{outputs}, #{seq}"
         decoded = protocol.decode_command(data)
         if decoded is None:
             return ""

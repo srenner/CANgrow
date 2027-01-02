@@ -68,6 +68,8 @@ CMD_HEAT_ON = 0x03
 CMD_HEAT_OFF = 0x04
 CMD_HUMIDITY_ON = 0x05
 CMD_HUMIDITY_OFF = 0x06
+# Relay state mask: arg bits use FLAG_LIGHT_ON, FLAG_HEAT_ON, FLAG_HUMIDITY_ON.
+CMD_SET_RELAYS = 0x0D
 
 # Plant commands live in their own range so a stray environment command can
 # never open a water valve.

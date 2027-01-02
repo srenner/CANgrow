@@ -31,11 +31,6 @@ COMMAND_CODES = {
     "set-pwm": protocol.CMD_PWM_SET,
 }
 
-_RELAY_OUTPUTS = (
-    ("light", protocol.CMD_LIGHT_ON, protocol.CMD_LIGHT_OFF),
-    ("heat", protocol.CMD_HEAT_ON, protocol.CMD_HEAT_OFF),
-    ("humidity", protocol.CMD_HUMIDITY_ON, protocol.CMD_HUMIDITY_OFF),
-)
 _DEFAULT_RELAY_STATE = {"light": False, "heat": False, "humidity": False}
 TIME_BROADCAST_INTERVAL_SECONDS = 1.0
 
@@ -318,49 +313,46 @@ class CanWorker:
         if self._registry.node_type_for_record(node_record_id) != "environment":
             return None
         desired = self._desired_state(node_id, node_record_id)
-        self._send_relay_commands(desired, node_id, node_record_id)
+        self._send_relay_state(desired, node_id, node_record_id)
         return node_record_id
 
-    def _send_relay_commands(
+    def _send_relay_state(
         self,
         desired: dict[str, bool],
         node_id: int,
         node_record_id: int,
-        outputs: set[str] | None = None,
     ) -> None:
-        frames: list[tuple[int, bytes, str]] = []
+        arg = 0
+        for output, flag in (
+            ("light", protocol.FLAG_LIGHT_ON),
+            ("heat", protocol.FLAG_HEAT_ON),
+            ("humidity", protocol.FLAG_HUMIDITY_ON),
+        ):
+            if desired.get(output, False):
+                arg |= flag
         with self._tx_lock:
-            for output, on_code, off_code in _RELAY_OUTPUTS:
-                if outputs is not None and output not in outputs:
-                    continue
-                on = bool(desired.get(output, False))
-                code = on_code if on else off_code
-                sequence = self._next_sequence()
-                can_id = protocol.build_id(
-                    protocol.PRIORITY_COMMAND,
-                    protocol.CLASS_COMMAND,
-                    node_id,
-                    code,
-                )
-                data = protocol.encode_command(0, sequence)
-                sent = self._transport.send(can_id, data)
-                if not sent:
-                    logger.warning(
-                        "Failed to send %s state to CAN node %d",
-                        output,
-                        node_id,
-                    )
-                    continue
-                label = f"{output}-{'on' if on else 'off'}"
-                frames.append((can_id, data, label))
-        for can_id, data, label in frames:
-            self._publish_frame(
-                "tx",
-                can_id,
-                data,
-                f"COMMAND {label}",
-                node_record_id=node_record_id,
+            sequence = self._next_sequence()
+            can_id = protocol.build_id(
+                protocol.PRIORITY_COMMAND,
+                protocol.CLASS_COMMAND,
+                node_id,
+                protocol.CMD_SET_RELAYS,
             )
+            data = protocol.encode_command(arg, sequence)
+            sent = self._transport.send(can_id, data)
+        if not sent:
+            logger.warning(
+                "Failed to send relay state to CAN node %d",
+                node_id,
+            )
+            return
+        self._publish_frame(
+            "tx",
+            can_id,
+            data,
+            "COMMAND set-relays",
+            node_record_id=node_record_id,
+        )
 
     def _reconcile_relays(
         self, node_id: int, node_record_id: int, flags: int
@@ -394,9 +386,7 @@ class CanWorker:
                 for output in sorted(mismatched)
             ),
         )
-        self._send_relay_commands(
-            desired, node_id, node_record_id, outputs=mismatched
-        )
+        self._send_relay_state(desired, node_id, node_record_id)
 
     def _handle_version(self, node_id: int, data: bytes) -> int | None:
         decoded = protocol.decode_version(data)
