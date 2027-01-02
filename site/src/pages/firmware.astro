@@ -56,12 +56,17 @@ const groups = [
                     <h3>{entry.data.title}</h3>
                     <p class="meta">Released {entry.data.release_date}</p>
                   </header>
-                  <div class="notes">
-                    <Content />
-                  </div>
-                  <a class="download" href={entry.data.zip}>
-                    {entry.data.zip.split('/').pop()}
-                  </a>
+                  <details class="release-details">
+                    <summary>Details</summary>
+                    <div class="release-details-body">
+                      <div class="notes">
+                        <Content />
+                      </div>
+                      <a class="download" href={entry.data.zip}>
+                        {entry.data.zip.split('/').pop()}
+                      </a>
+                    </div>
+                  </details>
                 </article>
               ))}
             </div>
@@ -151,6 +156,24 @@ const groups = [
     margin: 0;
     color: var(--muted);
     font-size: 0.85rem;
+  }
+
+  .release-details summary {
+    cursor: pointer;
+    color: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .release-details summary:hover {
+    text-decoration: underline;
+  }
+
+  .release-details-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
   }
 
   .notes {
