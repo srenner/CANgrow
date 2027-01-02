@@ -234,8 +234,9 @@ class Node:
             if decoded_interval is None:
                 return
             interval_ms, _seq = decoded_interval
-            self.heartbeat_interval_ms = max(
-                protocol.MIN_HEARTBEAT_INTERVAL_MS, interval_ms
+            self.heartbeat_interval_ms = min(
+                protocol.MAX_HEARTBEAT_INTERVAL_MS,
+                max(protocol.MIN_HEARTBEAT_INTERVAL_MS, interval_ms),
             )
             self.next_heartbeat = now + self.heartbeat_interval_ms
             return
@@ -344,10 +345,10 @@ class Node:
         self.link.send(can_id, payload)
         self._send_version()
 
-    def send_health(self, now_ms, min_ms, avg_ms, max_ms):
+    def send_health(self, now_ms, loops, spikes):
         if not self.provisioned:
             return False
-        payload = protocol.encode_diag(now_ms, min_ms, avg_ms, max_ms)
+        payload = protocol.encode_diag(now_ms // 1000, loops, spikes)
         can_id = protocol.build_id(
             protocol.PRIORITY_CONFIG,
             protocol.CLASS_CONFIG,

@@ -45,7 +45,6 @@ SUBTYPE_PWM_TELEMETRY = 0x02
 SUBTYPE_VERSION = 0x01
 SUBTYPE_TIME = 0x02
 SUBTYPE_DIAG = 0x03
-DIAG_FLAG_SATURATED = 1 << 0
 
 STATUS_OK = 0x00
 STATUS_UNKNOWN_NODE = 0x01
@@ -99,7 +98,7 @@ PLANT_FLAG_FLOW_ACTIVE = 1 << 7
 PAYLOAD_SIZE = 8
 TOKEN_SIZE = 5
 MIN_HEARTBEAT_INTERVAL_MS = 100
-MAX_HEARTBEAT_INTERVAL_MS = 0xFFFFFFFF
+MAX_HEARTBEAT_INTERVAL_MS = 60_000
 
 
 def build_id(priority, frame_class, node_id, subtype):
@@ -226,20 +225,16 @@ def decode_time(data):
     return epoch_ms
 
 
-def encode_diag(uptime_ms, min_ms, avg_ms, max_ms, flags=0):
-    """Node DIAG: uptime_ms(uint32), min/avg/max work ms(uint8), flags(uint8).
+def encode_diag(uptime_s, loops, spikes, flags=0):
+    """Node DIAG: uptime_s(uint32), loops(uint16), spikes(uint8), flags(uint8).
 
-    Work values clamp at 255 ms and set DIAG_FLAG_SATURATED when clipped.
+    uptime_s wraps; loops and spikes saturate (spikes 255 = fully saturated).
     """
-    saturated = min_ms > 255 or avg_ms > 255 or max_ms > 255
-    if saturated:
-        flags |= DIAG_FLAG_SATURATED
     return struct.pack(
-        "<IBBBB",
-        uptime_ms & 0xFFFFFFFF,
-        max(0, min(255, min_ms)),
-        max(0, min(255, avg_ms)),
-        max(0, min(255, max_ms)),
+        "<IHBB",
+        uptime_s & 0xFFFFFFFF,
+        max(0, min(0xFFFF, loops)),
+        max(0, min(0xFF, spikes)),
         flags & 0xFF,
     )
 
@@ -248,7 +243,7 @@ def decode_diag(data):
     data = _payload(data)
     if data is None:
         return None
-    return struct.unpack("<IBBBB", data)
+    return struct.unpack("<IHBB", data)
 
 
 def encode_pwm_set(index, duty, seq):

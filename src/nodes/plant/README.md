@@ -61,9 +61,9 @@ Shared modules take node-specific values as arguments and never import
 
 Discovery, ASSIGN/ACK, heartbeat, VERSION/TIME/DIAG reporting, and conflict
 resolution are identical to the environment node. TIME is a broadcast every 1 s
-with epoch milliseconds (UTC); DIAG reports the 5 s main-loop work-time
-min/avg/max in ms and uptime, sent every 5 s while provisioned. Plant-specific
-parts:
+with epoch milliseconds (UTC); DIAG reports uptime in seconds plus the 5 s loop
+count and 1 ms-sleep CPU spike events (spikes saturate at 255 = fully
+saturated), sent every 5 s while provisioned. Plant-specific parts:
 
 - Node type code `0x02`, token name `cangrow-plant-<8 charset>`.
 - Commands:
@@ -71,7 +71,7 @@ parts:
   - `0x21 VALVE_OFF`
   - shared `0x07 ALL_OFF`, `0x08 IDENTIFY`, `0x09 FACTORY_RESET`,
     `0x0A FACTORY_RESET_NEW_TOKEN`, `0x0B SET_HEARTBEAT` (`interval_ms` uint32,
-    minimum 100 ms; runtime only, default 5 s)
+    clamped to 100 ms..60 s; runtime only, default 5 s)
 - Plant commands use their own range so a stray environment command cannot open
   the valve.
 - Telemetry (`CLASS_TELEMETRY`, subtype `0x01`), 8 bytes LE:

@@ -3,7 +3,7 @@
 import logging
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from sqlalchemy import Engine
 from sqlmodel import select
@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 WRITE_BEHIND_INTERVAL_MS = 60_000
 LINK_REFRESH_INTERVAL_MS = 5_000
 REGISTRY_TICK_MS = 1_000
-WORK_HISTORY_LIMIT = 20
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,13 +51,11 @@ class _CachedNode:
     build_seq: int | None
     protocol_version: int | None
     firmware_reported_at: int | None
-    uptime_ms: int | None = None
-    work_min_ms: int | None = None
-    work_avg_ms: int | None = None
-    work_max_ms: int | None = None
-    work_flags: int | None = None
-    health_reported_at: int | None = None
-    work_history: list[int] = field(default_factory=list)
+    uptime_s: int | None = None
+    loops: int | None = None
+    spikes: int | None = None
+    flags: int | None = None
+    diag_reported_at: int | None = None
     token: str | None = None
     environment_id: int | None = None
     plant_id: int | None = None
@@ -246,15 +243,11 @@ class NodeRegistry:
                     build_seq=node.build_seq,
                     protocol_version=node.protocol_version,
                     firmware_reported_at=node.firmware_reported_at,
-                    uptime_ms=node.uptime_ms,
-                    work_min_ms=node.work_min_ms,
-                    work_avg_ms=node.work_avg_ms,
-                    work_max_ms=node.work_max_ms,
-                    work_flags=node.work_flags,
-                    health_reported_at=node.health_reported_at,
-                    work_history=(
-                        list(node.work_history) if node.work_history else None
-                    ),
+                    uptime_s=node.uptime_s,
+                    loops=node.loops,
+                    spikes=node.spikes,
+                    flags=node.flags,
+                    diag_reported_at=node.diag_reported_at,
                 )
                 for node in self._nodes_by_id.values()
                 if node.is_active
@@ -432,10 +425,9 @@ class NodeRegistry:
     def record_health(
         self,
         node_id: int,
-        uptime_ms: int,
-        min_ms: int,
-        avg_ms: int,
-        max_ms: int,
+        uptime_s: int,
+        loops: int,
+        spikes: int,
         flags: int,
     ) -> int | None:
         now_ms = int(time.time() * 1000)
@@ -444,15 +436,11 @@ class NodeRegistry:
             if node is None or not node.is_active:
                 logger.info("Ignoring DIAG from unknown CAN node %d", node_id)
                 return None
-            node.uptime_ms = uptime_ms
-            node.work_min_ms = min_ms
-            node.work_avg_ms = avg_ms
-            node.work_max_ms = max_ms
-            node.work_flags = flags
-            node.health_reported_at = now_ms
-            node.work_history.append(avg_ms)
-            if len(node.work_history) > WORK_HISTORY_LIMIT:
-                del node.work_history[:-WORK_HISTORY_LIMIT]
+            node.uptime_s = uptime_s
+            node.loops = loops
+            node.spikes = spikes
+            node.flags = flags
+            node.diag_reported_at = now_ms
             node.last_seen_at = now_ms
             node.dirty = True
             return node.id

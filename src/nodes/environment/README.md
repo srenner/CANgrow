@@ -94,15 +94,16 @@ bits 5..0    subtype    (6)
 | `0x2` | `0x01` TELEMETRY | node to farm | temp int16 (0.01 degC), hum uint16 (0.01 %), gas uint16 (kOhm), flags(1), seq(1) |
 | `0x3` | `0x01` VERSION | node to farm | fw_version(uint16), protocol_version(1), reserved(1), build_id(uint32) |
 | `0x3` | `0x02` TIME | farm to node (broadcast) | epoch_ms(uint64, UTC); node field 0 |
-| `0x3` | `0x03` DIAG | node to farm | uptime_ms(uint32), min_ms(1), avg_ms(1), max_ms(1), flags(1) |
+| `0x3` | `0x03` DIAG | node to farm | uptime_s(uint32), loops(uint16), spikes(1), flags(1) |
 
 HELLO and ASSIGN use the 16-bit FNV-1a token hash in the node field, folded to
 16 bits by XOR-ing the halves and mapped to 1 if zero. ASSIGN_ACK, HEARTBEAT,
 VERSION, DIAG, commands, and telemetry use the assigned node ID. VERSION frames
 are sent with each heartbeat so provisioned nodes keep the farm's firmware
-report current; heartbeat itself is liveness only. DIAG reports the 5 s
-main-loop work-time min/avg/max in ms and uptime; work values clamp at 255 ms
-and set flags bit 0 when saturated.
+report current; heartbeat itself is liveness only. DIAG reports uptime in
+seconds plus the 5 s loop count and count of loops that hit the 1 ms sleep
+floor (CPU spike events); loops and spikes saturate, and 255 spikes means fully
+saturated.
 
 Status values: `0x00` ok, `0x01` unknown node, `0x02` conflict, `0x03` rejected,
 `0x04` reassign, `0x05` revoke.
@@ -110,8 +111,8 @@ Status values: `0x00` ok, `0x01` unknown node, `0x02` conflict, `0x03` rejected,
 Commands: `0x01` light on, `0x02` light off, `0x03` heat on, `0x04` heat off,
 `0x05` humidity on, `0x06` humidity off, `0x07` all off, `0x08` identify,
 `0x09` factory reset, `0x0A` factory reset and new token, `0x0B` set heartbeat
-interval (`interval_ms` uint32 in payload, minimum 100 ms; runtime only,
-default 5 s), `0x0C` request state (node to farm; the farm replies with the
+interval (`interval_ms` uint32 in payload, clamped to 100 ms..60 s; runtime
+only, default 5 s), `0x0C` request state (node to farm; the farm replies with the
 current on/off command for each output). The command `arg` byte is unused.
 
 Telemetry flags: bit 0 light on, bit 1 heat on, bit 2 humidity on, bit 3 sensor

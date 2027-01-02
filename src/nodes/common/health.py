@@ -1,36 +1,26 @@
-"""Fixed-window work-time statistics for node health diagnostics."""
+"""Loop-count and CPU-spike counters for node health diagnostics."""
 
 
-class WorkWindow:
-    """Accumulates main-loop work time and reports min/avg/max each window."""
+class HealthWindow:
+    """Counts loops and sleep-floor spike events per report window."""
 
     def __init__(self, interval_ms):
         self.interval_ms = int(interval_ms)
         self._deadline = None
-        self._min_ms = 0
-        self._max_ms = 0
-        self._sum_ms = 0
-        self._count = 0
+        self._loops = 0
+        self._spikes = 0
 
-    def record(self, now_ms, work_ms):
-        if work_ms < 0:
-            work_ms = 0
+    def record(self, now_ms, is_spike):
         if self._deadline is None:
             self._deadline = now_ms + self.interval_ms
-        if self._count == 0 or work_ms < self._min_ms:
-            self._min_ms = work_ms
-        if self._count == 0 or work_ms > self._max_ms:
-            self._max_ms = work_ms
-        self._sum_ms += work_ms
-        self._count += 1
+        self._loops += 1
+        if is_spike:
+            self._spikes += 1
         if now_ms < self._deadline:
             return None
 
-        avg_ms = self._sum_ms // self._count
-        report = (self._min_ms, avg_ms, self._max_ms)
+        report = (self._loops, self._spikes)
         self._deadline = now_ms + self.interval_ms
-        self._min_ms = 0
-        self._max_ms = 0
-        self._sum_ms = 0
-        self._count = 0
+        self._loops = 0
+        self._spikes = 0
         return report

@@ -167,12 +167,9 @@ def frame_summary(
             decoded = protocol.decode_diag(data)
             if decoded is None:
                 return ""
-            uptime_ms, min_ms, avg_ms, max_ms, flags = decoded
-            saturated = " (saturated)" if flags & protocol.DIAG_FLAG_SATURATED else ""
-            return (
-                f"uptime {uptime_ms} ms, work {min_ms}/{avg_ms}/{max_ms} ms"
-                f"{saturated}"
-            )
+            uptime_s, loops, spikes, _flags = decoded
+            saturated = " (saturated)" if spikes >= 255 else ""
+            return f"uptime {uptime_s} s, loops {loops}, spikes {spikes}{saturated}"
         return ""
 
     if frame_class == protocol.CLASS_TELEMETRY:

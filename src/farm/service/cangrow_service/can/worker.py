@@ -413,9 +413,9 @@ class CanWorker:
         if decoded is None:
             logger.warning("Ignoring malformed DIAG")
             return None
-        uptime_ms, min_ms, avg_ms, max_ms, flags = decoded
+        uptime_s, loops, spikes, flags = decoded
         return self._registry.record_health(
-            node_id, uptime_ms, min_ms, avg_ms, max_ms, flags
+            node_id, uptime_s, loops, spikes, flags
         )
 
     def _send_time_broadcast(self) -> None:
