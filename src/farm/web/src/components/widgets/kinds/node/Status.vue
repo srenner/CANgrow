@@ -12,7 +12,7 @@ import {
 import { connectivityMeta, nodeConnectivity } from '@/util/nodes';
 import { firmwareVersionLabel } from '@/util/canTelemetry';
 import { canBusUnavailableMessage } from '@/util/canBus';
-import { formatUptimeSeconds, nodeHealthView, spikeDensity } from '@/util/nodeHealth';
+import { formatUptimeSeconds, nodeHealthView, nodeLoad } from '@/util/nodeHealth';
 
 defineOptions({ name: 'NodeStatus' });
 
@@ -61,14 +61,11 @@ const trafficMessage = computed<{ label: string; tone: 'warning' | 'neutral' } |
   if (stats.value.stale) return { label: 'CAN stats stale', tone: 'warning' };
   return null;
 });
-const rxTxLabel = computed(() =>
-  stats.value ? `RX ${stats.value.rx_frames} · TX ${stats.value.tx_frames}` : '',
-);
 const fpsLabel = computed(() =>
   stats.value ? `${stats.value.frames_per_second.toFixed(1)} fps` : '',
 );
 const health = computed(() => nodeHealthView(node.value));
-const cpu = computed(() => {
+const load = computed(() => {
   const current = health.value;
   if (current == null || current.loops == null || current.spikes == null) {
     return null;
@@ -76,15 +73,17 @@ const cpu = computed(() => {
   return {
     loops: current.loops,
     spikes: current.spikes,
-    ...spikeDensity(current.loops, current.spikes),
+    ...nodeLoad(current.loops, current.spikes),
   };
 });
-const cpuTitle = computed(() => {
-  const current = cpu.value;
+const loadTitle = computed(() => {
+  const current = load.value;
   if (current == null) return '';
-  const suffix = current.saturated ? ' · saturated' : '';
+  const suffix = current.saturated ? ' · spikes saturated' : '';
   return (
-    `Load spike density: ${Math.round(current.percent)}% ` +
+    `Load ${Math.round(current.percent)}% ` +
+    `· throughput ${current.loops} loops/5 s ` +
+    `· spike density ${Math.round(current.spikeDensityPercent)}% ` +
     `(${current.spikes}/${current.loops} loops)${suffix}`
   );
 });
@@ -106,15 +105,15 @@ const cpuTitle = computed(() => {
     >
       Up {{ formatUptimeSeconds(health.uptimeS) }}
     </StatusChip>
-    <StatusChip v-if="cpu" :title="cpuTitle">
+    <span class="w-full sm:hidden" aria-hidden="true"></span>
+    <StatusChip v-if="load" :title="loadTitle">
       Load
-      <WorkTimeGauge :loops="cpu.loops" :spikes="cpu.spikes" />
+      <WorkTimeGauge :loops="load.loops" :spikes="load.spikes" />
     </StatusChip>
     <StatusChip v-if="trafficMessage" :tone="trafficMessage.tone">
       {{ trafficMessage.label }}
     </StatusChip>
     <template v-else>
-      <StatusChip>{{ rxTxLabel }}</StatusChip>
       <StatusChip>
         <BandwidthBlocks :fps="stats?.frames_per_second ?? null" />
         {{ fpsLabel }}

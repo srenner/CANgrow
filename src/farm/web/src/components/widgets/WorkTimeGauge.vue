@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { spikeDensity } from '@/util/nodeHealth';
+import { nodeLoad } from '@/util/nodeHealth';
 
 defineOptions({ name: 'WorkTimeGauge' });
 
@@ -12,12 +12,12 @@ const props = defineProps<{
 const BLOCK_COUNT = 6;
 
 const level = computed(() => {
-  const density = spikeDensity(props.loops, props.spikes);
-  if (density.saturated) return BLOCK_COUNT;
-  if (density.percent <= 0) return 0;
+  const load = nodeLoad(props.loops, props.spikes);
+  if (load.saturated) return BLOCK_COUNT;
+  if (load.percent <= 0) return 0;
   return Math.max(
     1,
-    Math.min(BLOCK_COUNT, Math.ceil((density.percent / 100) * BLOCK_COUNT)),
+    Math.min(BLOCK_COUNT, Math.ceil((load.percent / 100) * BLOCK_COUNT)),
   );
 });
 </script>

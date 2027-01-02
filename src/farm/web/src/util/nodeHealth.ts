@@ -17,9 +17,16 @@ export interface NodeHealthView {
   flags: number | null;
 }
 
+export const MAX_LOOPS_PER_5S = 250;
+
 export interface SpikeDensity {
   percent: number;
   saturated: boolean;
+}
+
+export interface NodeLoad extends SpikeDensity {
+  throughputDeficitPercent: number;
+  spikeDensityPercent: number;
 }
 
 export function nodeHealthView(node: NodePublic | null | undefined): NodeHealthView | null {
@@ -51,6 +58,26 @@ export function spikeDensity(
   }
   const percent = Math.max(0, Math.min(100, (spikes / loops) * 100));
   return { percent, saturated: false };
+}
+
+export function nodeLoad(
+  loops: number | null,
+  spikes: number | null,
+): NodeLoad {
+  const density = spikeDensity(loops, spikes);
+  const throughputDeficitPercent =
+    loops == null
+      ? 0
+      : Math.max(
+          0,
+          Math.min(100, (1 - loops / MAX_LOOPS_PER_5S) * 100),
+        );
+  return {
+    percent: Math.min(100, throughputDeficitPercent + density.percent),
+    saturated: density.saturated,
+    throughputDeficitPercent,
+    spikeDensityPercent: density.percent,
+  };
 }
 
 export function formatUptimeSeconds(seconds: number): string {

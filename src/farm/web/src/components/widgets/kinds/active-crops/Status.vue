@@ -33,8 +33,8 @@ const liveError = computed(
   <WidgetStatusBar>
     <StatusChip v-if="loading">Loading crops…</StatusChip>
     <template v-else>
-      <StatusChip :tone="activeCrops.length ? 'success' : 'neutral'">
-        {{ activeCrops.length }} active {{ activeCrops.length === 1 ? 'crop' : 'crops' }}
+      <StatusChip>
+        {{ activeCrops.length }} {{ activeCrops.length === 1 ? 'crop' : 'crops' }}
       </StatusChip>
       <StatusChip v-if="activeCrops.length">
         {{ cropPlantCount }} {{ cropPlantCount === 1 ? 'plant' : 'plants' }}

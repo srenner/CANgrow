@@ -40,7 +40,7 @@ function rangeLabel(range: { min: string | null; max: string | null }): string {
 <template>
   <WidgetStatusBar>
     <StatusChip :tone="environmentRange.mixed ? 'warning' : 'neutral'">
-      Environment {{ rangeLabel(environmentRange) }}
+      Env {{ rangeLabel(environmentRange) }}
     </StatusChip>
     <StatusChip :tone="plantRange.mixed ? 'warning' : 'neutral'">
       Plant {{ rangeLabel(plantRange) }}
